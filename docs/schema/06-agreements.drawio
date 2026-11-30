@@ -225,7 +225,7 @@ A retainer meters its use, and an unlimited one shows no cap.
 
 A period is charged when it begins, and can be given: covered, charged nothing, on purpose.
 
-agreement_service lists what an agreement covers, service by service, each with its own allotment. Any service can be put on a retainer, and one the agreement does not list bills as usual.
+agreement_service lists what an agreement covers, service by service, each with its own allotment. Any service charged by the hour or each can be put on a retainer, and one the agreement does not list bills as usual. One charged by the mile cannot: a retainer covers time, and a trip bills its miles.
 
 A capped pool is counted as its service is charged: hours, or how many of one charged each, every entry one and covered or billed whole. It is drawn in the order the work was done, within an agreement_period — a charged period. What it covers bills nothing and is paid as a share of that period&apos;s charge." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#7b8698;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="880" y="470" width="700" height="560" as="geometry"></mxGeometry></mxCell>
       </root>

@@ -107,9 +107,7 @@
 				<span class="sub"
 					>Covered by their agreement: not billed {s.unit === 'hour'
 						? 'by the hour'
-						: s.unit === 'mile'
-							? 'by the mile'
-							: 'at its flat rate'}</span
+						: 'at its flat rate'}</span
 				>
 			</span>
 			<span class="lab acc">Retainer</span>

@@ -347,7 +347,7 @@ Work done by the whole crew is one row with crew = team, so its billable quantit
 
 A team row has no worked_by. It names its crew in time_entry_crew, ticked when the timer starts, and is priced at that head count and pays each of them; created_by is whoever ran the timer, and user.role_id is what decides pay. A team row recorded before crews were named was given everyone who held a role when they began to be.
 
-trip_leg.service_id is what a billed leg bills as, so nothing has to assume that only one service is charged per mile.
+trip_leg.service_id is what a billed leg bills as: one charged by the mile, Mileage unless the trip names another.
 
 trip.vehicle_id is what it was driven in. The vehicle&apos;s owner is who its miles pay, by the service&apos;s vehicle rule, whoever drove; the business&apos;s own pays nobody. Whose a vehicle is never changes: one that changes hands is retired and added again.
 

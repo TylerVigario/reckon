@@ -78,12 +78,15 @@
 			: 'Not deleted — no connection.';
 	}
 
+	// Mileage is reckon's own: it stays, and stays offered.
 	const menu = $derived(
-		unused
-			? [{ label: 'Delete', danger: true, onselect: (): void => void (deleting = 'asking') }]
-			: s.active
-				? [{ label: 'Retire', onselect: (): void => void (retiring = true) }]
-				: [{ label: 'Offer again', onselect: (): void => void setOffered(true) }]
+		s.reckons_own !== null
+			? []
+			: unused
+				? [{ label: 'Delete', danger: true, onselect: (): void => void (deleting = 'asking') }]
+				: s.active
+					? [{ label: 'Retire', onselect: (): void => void (retiring = true) }]
+					: [{ label: 'Offer again', onselect: (): void => void setOffered(true) }]
 	);
 
 	const tabs = $derived([
@@ -112,7 +115,7 @@
 
 <Top title={s.name} back={resolve('/catalogue/services')} backLabel="Services">
 	{#snippet actions()}
-		<ActionMenu label="Actions for {s.name}" items={menu} />
+		{#if menu.length}<ActionMenu label="Actions for {s.name}" items={menu} />{/if}
 	{/snippet}
 </Top>
 
@@ -126,7 +129,9 @@
 					? ` · billed ${increment(s.bill_to_nearest_seconds)}`
 					: s.unit === 'each'
 						? ' · a flat charge each time'
-						: ''}{s.minimum_charge ? ` · at least ${money(s.minimum_charge)}` : ''}
+						: ''}{s.reckons_own !== null ? ' · reckon’s own' : ''}{s.minimum_charge
+					? ` · at least ${money(s.minimum_charge)}`
+					: ''}
 			</span>
 		{/snippet}
 	</RecordHead>

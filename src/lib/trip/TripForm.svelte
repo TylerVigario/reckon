@@ -66,8 +66,14 @@
 	};
 	let vehicleId = $state<string | null>(untrack(() => (was ? was.vehicleId : usual(driver))));
 	const lastOf = $derived(data.last[driver] === vehicleId && vehicleId !== null);
+	// Mileage unless the trip names another: a trip bills its miles as it.
 	let serviceId = $state<string | null>(
-		untrack(() => was?.serviceId ?? data.services[0]?.id ?? null)
+		untrack(
+			() =>
+				was?.serviceId ??
+				(data.services.find((s) => s.reckons_own === 'mileage') ?? data.services[0])?.id ??
+				null
+		)
 	);
 
 	let startAddress = $state<string | null>(was?.startAddress ?? null);

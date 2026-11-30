@@ -1617,6 +1617,164 @@ console.log('\n  retainers — a cap counts what its service charges by');
 	}
 }
 
+console.log('\n  mileage — reckon’s own, and its miles come from trips');
+{
+	const said = (
+		/** @type {boolean} */ ok,
+		/** @type {string} */ label,
+		/** @type {string} */ got
+	) => {
+		if (ok) passed++;
+		else failures.push(`${label}: ${got}`);
+		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+	};
+	const travel = await (await fetch(`${base}/settings/travel`, { headers: { cookie } })).text();
+	// "A client's own rate" goes to Mileage's own screen.
+	const mileage = /catalogue\/services\/([0-9a-f-]{36})"/.exec(travel)?.[1];
+	const services = optionsOf(manual, 'm-service');
+	const helpdesk = services.find((x) => x.label === 'Help desk')?.id;
+	const form = await (
+		await fetch(`${base}/catalogue/agreements/new`, { headers: { cookie } })
+	).text();
+	const today = /id="a-starts"[^>]*?value="(\d{4}-\d{2}-\d{2})"/.exec(form)?.[1];
+	const marisol = optionsOf(form, 'a-client').find((c) => c.label === 'Marisol Vega')?.id;
+	const added = await (
+		await fetch(`${base}/catalogue/services/new`, { headers: { cookie } })
+	).text();
+	const travelKind = optionsOf(added, 'n-kind').find((k) => k.label === 'Travel')?.id;
+	if (!mileage || !helpdesk || !today || !marisol || !travelKind || !myId) {
+		failures.push(
+			`mileage: nothing to check against (${mileage} ${helpdesk} ${today} ${marisol} ${travelKind})`
+		);
+	} else {
+		said(
+			/\$0\.66/.test(travel) && travel.includes('a mile') && travel.includes('Change'),
+			'Settings → Travel shows Mileage’s rate, and changes it',
+			travel.slice(0, 120)
+		);
+		said(
+			!services.some((x) => x.id === mileage),
+			'Mileage is not offered for time',
+			services.map((x) => x.label).join(', ')
+		);
+		await check(
+			'Mileage is renamed',
+			'PATCH',
+			`/api/services/${mileage}`,
+			{ fields: { name: 'Mileage and tolls' } },
+			200
+		);
+		await call('PATCH', `/api/services/${mileage}`, { fields: { name: 'Mileage' } });
+		await check(
+			'and stays charged by the mile',
+			'PATCH',
+			`/api/services/${mileage}`,
+			{ fields: { unit: 'hour' } },
+			(r) => r.status === 400 && /reckon[’']s own/.test(r.body?.errors?.unit ?? '')
+		);
+		await check(
+			'and stays offered',
+			'PATCH',
+			`/api/services/${mileage}`,
+			{ fields: { active: 'false' } },
+			(r) => r.status === 400 && /stays/.test(r.body?.errors?.active ?? '')
+		);
+		await check(
+			'and is not deleted',
+			'DELETE',
+			`/api/services/${mileage}`,
+			undefined,
+			refused(AS_IT_STANDS)
+		);
+		await check(
+			'an hour of time on Mileage is refused',
+			'POST',
+			'/api/time',
+			{
+				...entry,
+				client_uuid: crypto.randomUUID(),
+				worked_on: today,
+				minutes: 60,
+				billable: true,
+				worked_by: myId,
+				entity_id: marisol,
+				service_id: mileage,
+				note: 'write-check: time on mileage'
+			},
+			(r) => r.status === 400 && /charged by the mile/.test(r.body?.errors?.service_id ?? '')
+		);
+		const made = await check(
+			'an agreement is made to cover what it can',
+			'POST',
+			'/api/agreements',
+			{
+				fields: {
+					entity_id: marisol,
+					price: '100.00',
+					billing_interval: 'monthly',
+					starts_on: `${today.slice(0, 8)}01`
+				}
+			},
+			201
+		);
+		const covers = await (
+			await fetch(`${base}/catalogue/agreements/${made.body?.id}`, { headers: { cookie } })
+		).text();
+		said(!covers.includes(mileage), 'whose Covers tab does not offer Mileage', 'Mileage offered');
+		await check(
+			'and which cannot cover it',
+			'PUT',
+			`/api/agreements/${made.body?.id}/coverage/${mileage}`,
+			{ fields: { allotment: 'unlimited' } },
+			(r) => r.status === 400 && /an agreement covers time/.test(r.body?.errors?.service ?? '')
+		);
+		await check(
+			'the agreement is removed',
+			'DELETE',
+			`/api/agreements/${made.body?.id}`,
+			undefined,
+			200
+		);
+		await check(
+			'help desk, with time entered, is not moved to the mile',
+			'PATCH',
+			`/api/services/${helpdesk}`,
+			{ fields: { unit: 'mile' } },
+			(r) => r.status === 400 && /Time is entered/.test(r.body?.errors?.unit ?? '')
+		);
+		const courier = await check(
+			'a service of the business’s own is charged by the mile',
+			'POST',
+			'/api/services',
+			{
+				client_uuid: crypto.randomUUID(),
+				fields: { name: 'Courier runs', unit: 'mile', sale_kind_id: travelKind }
+			},
+			201
+		);
+		const shown = await (
+			await fetch(`${base}/catalogue/services/${courier.body?.id}/details`, {
+				headers: { cookie }
+			})
+		).text();
+		said(!shown.includes('On the timer'), 'and is not on the timer', 'On the timer shown');
+		await check(
+			'nor can be put on it',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { time_tracked: 'true' } },
+			(r) => r.status === 400 && /isn[’']t timed/.test(r.body?.errors?.time_tracked ?? '')
+		);
+		await check(
+			'and, unused, is deleted',
+			'DELETE',
+			`/api/services/${courier.body?.id}`,
+			undefined,
+			200
+		);
+	}
+}
+
 console.log('\n  people — who they are, and whether they sign in');
 
 if (myId && otherId) {

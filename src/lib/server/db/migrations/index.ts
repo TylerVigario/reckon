@@ -26,6 +26,7 @@ import * as aPieceForOneKind from './20261121T1701Z_a_piece_for_one_kind.ts';
 import * as aClientIsExemptInAState from './20261125T0423Z_a_client_is_exempt_in_a_state.ts';
 import * as aReturnAndAPayment from './20261127T0216Z_a_return_and_a_payment.ts';
 import * as aCapCountsWhatItsServiceChargesBy from './20261128T1950Z_a_cap_counts_what_its_service_charges_by.ts';
+import * as mileageIsReckonsOwn from './20261129T2344Z_mileage_is_reckons_own.ts';
 
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261117T1405Z_the_schema_as_it_stands': theSchemaAsItStands,
@@ -41,5 +42,6 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261121T1701Z_a_piece_for_one_kind': aPieceForOneKind,
 	'20261125T0423Z_a_client_is_exempt_in_a_state': aClientIsExemptInAState,
 	'20261127T0216Z_a_return_and_a_payment': aReturnAndAPayment,
-	'20261128T1950Z_a_cap_counts_what_its_service_charges_by': aCapCountsWhatItsServiceChargesBy
+	'20261128T1950Z_a_cap_counts_what_its_service_charges_by': aCapCountsWhatItsServiceChargesBy,
+	'20261129T2344Z_mileage_is_reckons_own': mileageIsReckonsOwn
 };

@@ -65,8 +65,6 @@ COMMIT;
 -- Each is a kind of sale: field service is repair labour, an assessment
 -- consulting, and internal projects, never billed, consulting too.
 INSERT INTO service (id, code, name, unit, bill_to_nearest_seconds, sale_kind_id) VALUES
-  ('6d24f906-197c-48c6-9522-b33f242d1c53','travel','Travel','mile',NULL,
-   (SELECT id FROM sale_kind WHERE code = 'travel')),
   ('f13e8550-7aec-431c-86e5-856cb36910d7','helpdesk','Help desk','hour',60,
    '019a0010-0000-7000-8000-000000000001'),
   ('08cc4be7-1955-4be8-a90c-0b95e4f31a9c','assessment','Network assessment','each',NULL,
@@ -81,7 +79,7 @@ INSERT INTO service_price (service_id, rate, additional_rate, effective_from) VA
   ('f13e8550-7aec-431c-86e5-856cb36910d7', 60.00,  0.00,'2025-11-01'),
   ('2d15bc02-d08e-4242-860c-5d461bf2b1c2',    95.00, 45.00,'2026-06-15'),
   ('08cc4be7-1955-4be8-a90c-0b95e4f31a9c',  180.00,  0.00,'2026-05-01'),
-  ('6d24f906-197c-48c6-9522-b33f242d1c53',    0.66,  0.00,'2026-02-15');
+  ((SELECT id FROM service WHERE reckons_own = 'mileage'),    0.66,  0.00,'2026-02-15');
 
 -- What each role is paid. The owner draws by the hour for field, help-desk and
 -- internal work -- the help-desk rate went up in late August -- and a flat $60
@@ -97,11 +95,11 @@ SELECT r.service, (SELECT id FROM role WHERE name = r.role), r.pays_for::pays_fo
     ('f13e8550-7aec-431c-86e5-856cb36910d7'::uuid, 'Partner',    'time',    'per_hour', 21.00, '2026-08-20'::date),
     ('423bddde-4f8e-4e98-aabc-529a817a57a0'::uuid, 'Partner',    'time',    'per_hour', 30.00, '2026-04-01'::date),
     ('08cc4be7-1955-4be8-a90c-0b95e4f31a9c'::uuid,   'Partner',    'time',    'fixed',    60.00, '2026-05-10'::date),
-    ('6d24f906-197c-48c6-9522-b33f242d1c53'::uuid,   'Partner',    'vehicle', 'percent',  90.00, '2026-02-15'::date),
+    ((SELECT id FROM service WHERE reckons_own = 'mileage'),   'Partner',    'vehicle', 'percent',  90.00, '2026-02-15'::date),
     ('2d15bc02-d08e-4242-860c-5d461bf2b1c2'::uuid,    'Employee',   'time',    'per_hour', 32.00, '2026-03-01'::date),
     ('f13e8550-7aec-431c-86e5-856cb36910d7'::uuid, 'Employee',   'time',    'per_hour', 24.00, '2026-03-01'::date),
     ('423bddde-4f8e-4e98-aabc-529a817a57a0'::uuid, 'Employee',   'time',    'per_hour', 24.00, '2026-03-01'::date),
-    ('6d24f906-197c-48c6-9522-b33f242d1c53'::uuid,   'Employee',   'vehicle', 'percent',  60.00, '2026-03-01'::date),
+    ((SELECT id FROM service WHERE reckons_own = 'mileage'),   'Employee',   'vehicle', 'percent',  60.00, '2026-03-01'::date),
     ('2d15bc02-d08e-4242-860c-5d461bf2b1c2'::uuid,    'Contractor', 'time',    'percent',  40.00, '2026-05-01'::date)
   ) AS r(service, role, pays_for, method, amount, day);
 
@@ -368,9 +366,9 @@ INSERT INTO trip_stop (trip_id, seq, site_id) VALUES
   ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 1, '52e62dcd-9dd8-4ddb-a985-a1ad40c24109'),
   ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 2, '75aea465-ad04-43e1-b6b4-d7132872a870');
 INSERT INTO trip_leg (trip_id, seq, miles, entity_id, site_id, rule, service_id) VALUES
-  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 1, 21.0,'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','house_to_a','6d24f906-197c-48c6-9522-b33f242d1c53'),
-  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 2, 22.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','a_to_b','6d24f906-197c-48c6-9522-b33f242d1c53'),
-  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 3, 14.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','b_to_house','6d24f906-197c-48c6-9522-b33f242d1c53');
+  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 1, 21.0,'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','house_to_a',(SELECT id FROM service WHERE reckons_own = 'mileage')),
+  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 2, 22.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','a_to_b',(SELECT id FROM service WHERE reckons_own = 'mileage')),
+  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 3, 14.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','b_to_house',(SELECT id FROM service WHERE reckons_own = 'mileage'));
 
 -- Each stop was for its site's client, and each leg of today's drive names the
 -- stop it drove to; the last is the way home.
@@ -393,7 +391,7 @@ SELECT ts.id, s.entity_id, s.id
   FROM trip_stop ts JOIN site s ON s.id = ts.site_id
  WHERE ts.trip_id = '57bd5f26-036a-4487-af85-2e9e2ac26c38';
 INSERT INTO trip_leg (id, trip_id, seq, miles, entity_id, site_id, rule, service_id)
-VALUES ('5ba955e1-ee5a-438b-9d26-40c097f20716','57bd5f26-036a-4487-af85-2e9e2ac26c38', 1, 28.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','round_trip','6d24f906-197c-48c6-9522-b33f242d1c53');
+VALUES ('5ba955e1-ee5a-438b-9d26-40c097f20716','57bd5f26-036a-4487-af85-2e9e2ac26c38', 1, 28.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','round_trip',(SELECT id FROM service WHERE reckons_own = 'mileage'));
 
 -- -------------------------------------------------------------- invoices --
 
@@ -415,13 +413,13 @@ INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit, unit_pr
                           taxable, tax_rate_pct, trip_leg_id, time_entry_id, sale_kind_id) VALUES
   ('ed02bc4d-1612-4a45-865a-2b5891620943',1,'service','Field service',1.25,'hour',95.00,118.75,false,0,NULL,NULL,
    (SELECT id FROM sale_kind WHERE code = 'repair')),
-  ('ed02bc4d-1612-4a45-865a-2b5891620943',2,'service','Travel',28.0,'mile',0.66,18.48,false,0,'5ba955e1-ee5a-438b-9d26-40c097f20716',NULL,
+  ('ed02bc4d-1612-4a45-865a-2b5891620943',2,'service','Mileage',28.0,'mile',0.66,18.48,false,0,'5ba955e1-ee5a-438b-9d26-40c097f20716',NULL,
    (SELECT id FROM sale_kind WHERE code = 'travel')),
   ('5aee3c6d-15d5-4856-9b44-4357ea9b901a',1,'service','Network assessment',1,'each',180.00,180.00,false,0,NULL,'7c9a60be-d9be-4472-b06c-415c6a235f35',
    '019a0010-0000-7000-8000-000000000002'),
   ('6f444d02-b482-4506-98fe-ee23f45d26c5',1,'service','Field service',1.5,'hour',95.00,142.50,false,0,NULL,NULL,
    (SELECT id FROM sale_kind WHERE code = 'repair')),
-  ('6f444d02-b482-4506-98fe-ee23f45d26c5',2,'service','Travel',18.0,'mile',0.66,11.88,false,0,NULL,NULL,
+  ('6f444d02-b482-4506-98fe-ee23f45d26c5',2,'service','Mileage',18.0,'mile',0.66,11.88,false,0,NULL,NULL,
    (SELECT id FROM sale_kind WHERE code = 'travel'));
 
 -- Goods lines name the site whose rate taxes them, with where that rate is

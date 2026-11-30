@@ -90,8 +90,11 @@ INSERT INTO entity (id, name, slug) VALUES
 INSERT INTO service (id, code, name, unit, bill_to_nearest_seconds, sale_kind_id)
 VALUES
   ('b5000000-0000-4000-8000-000000000055','field','Field service','hour',60, sold_as('repair')),
-  ('b5000000-0000-4000-8000-000000000056','helpdesk','Help desk','hour',60, sold_as('repair')),
-  ('b5000000-0000-4000-8000-000000000057','travel','Travel','mile',NULL, sold_as('travel'));
+  ('b5000000-0000-4000-8000-000000000056','helpdesk','Help desk','hour',60, sold_as('repair'));
+-- Charged by the mile beside reckon's own Mileage, as a business may add one,
+-- and so not on the timer.
+INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id)
+VALUES ('b5000000-0000-4000-8000-000000000057','travel','Travel','mile',false, sold_as('travel'));
 
 INSERT INTO material (id, name, unit_id, sale_kind_id) VALUES
   ('66666666-6666-6666-6666-666666666666','Coax - RG6 - Quad shield',
@@ -582,8 +585,8 @@ $$, 'a solo entry naming nobody');
 \echo '=== 14. every price has one home ==='
 
 SELECT must_pass($$
-  INSERT INTO service (id, code, name, unit, sale_kind_id)
-  VALUES ('b5000000-0000-4000-8000-00000000005a','delivery','Delivery','mile', sold_as('repair'))
+  INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id)
+  VALUES ('b5000000-0000-4000-8000-00000000005a','delivery','Delivery','mile',false, sold_as('repair'))
 $$, 'delivery by the mile is a service');
 
 SELECT must_pass($$
@@ -606,7 +609,10 @@ INSERT INTO agreement_period (agreement_id, period_start, period_end, amount)
 VALUES ('bbbbbbbb-0000-4000-8000-000000000001','2026-09-01','2026-09-30',210.00);
 
 \echo ''
-\echo '=== 15. whether a service is timed is separate from its unit ==='
+\echo '=== 15. a service charged by the mile is not timed ==='
+-- Whether the timer offers a service is its own question for one charged by
+-- the hour or each. One charged by the mile bills the miles a trip gives it,
+-- so it is never on the timer (a_mile_is_not_timed).
 
 DO $$
 DECLARE r text;
@@ -617,23 +623,17 @@ BEGIN
   RAISE NOTICE '  default   %', r;
 END $$;
 
-SELECT must_pass($$
+SELECT must_fail($$
   UPDATE service SET time_tracked = true WHERE code = 'delivery'
-$$, 'delivery may be timed while still charged per mile');
-
-DO $$
-DECLARE u text; t boolean;
-BEGIN
-  SELECT unit, time_tracked INTO u, t FROM service WHERE code = 'delivery';
-  IF u IS DISTINCT FROM 'mile' OR t IS NOT TRUE THEN
-    RAISE EXCEPTION 'GUARD MISSING: timing a service changed how it is charged (% / %)', u, t;
-  END IF;
-  RAISE NOTICE '  separate  still charged per mile, now on the timer';
-END $$;
+$$, 'delivery put on the timer while charged per mile');
 
 SELECT must_pass($$
-  UPDATE service SET time_tracked = false WHERE code = 'delivery'
-$$, 'and off the timer again without touching the charge');
+  UPDATE service SET time_tracked = false WHERE code = 'helpdesk'
+$$, 'help desk taken off the timer, still charged by the hour');
+
+SELECT must_pass($$
+  UPDATE service SET time_tracked = true WHERE code = 'helpdesk'
+$$, 'and put back on without touching the charge');
 
 \echo ''
 \echo '=== 16. a line says what it counts, and keeps saying it ==='
@@ -4371,5 +4371,139 @@ $q$, 'a service charged each moved to the hour, its two now hours');
 DELETE FROM agreement WHERE id = 'bbbbbbbb-0000-4000-8000-000000000e01';
 DELETE FROM service
  WHERE id IN ('b5000000-0000-4000-8000-0000000000e1','b5000000-0000-4000-8000-0000000000e2');
+
+\echo ''
+\echo '=== 61. mileage is reckon''s own, and miles come from trips ==='
+-- reckon begins with Mileage: charged by the mile, of the kind Travel, off the
+-- timer, unpriced. It can be renamed; it stays, stays offered and stays
+-- charged by the mile. A service charged by the mile, reckon's or the
+-- business's, bills the miles a trip gives it and nothing else: no time is
+-- entered against it, no agreement covers it, and one a trip bills as stays
+-- charged by the mile.
+CREATE FUNCTION refused_by(stmt text, want text, label text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE c text;
+BEGIN
+  BEGIN
+    EXECUTE stmt;
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS c = CONSTRAINT_NAME;
+    IF c = want THEN
+      RAISE NOTICE '  refused   %', label;
+      RETURN;
+    END IF;
+    RAISE EXCEPTION 'GUARD WRONG: % was refused by %, not %', label, c, want;
+  END;
+  RAISE EXCEPTION 'GUARD MISSING: % was allowed', label;
+END $$;
+
+DO $$
+DECLARE r record;
+BEGIN
+  SELECT s.name, s.unit, s.time_tracked, s.active, k.code AS kind,
+         (SELECT count(*) FROM service_price p WHERE p.service_id = s.id) AS prices
+    INTO r FROM service s JOIN sale_kind k ON k.id = s.sale_kind_id
+   WHERE s.reckons_own = 'mileage';
+  IF r.name IS DISTINCT FROM 'Mileage' OR r.unit <> 'mile' OR r.time_tracked
+     OR NOT r.active OR r.kind <> 'travel' OR r.prices <> 0 THEN
+    RAISE EXCEPTION 'GUARD MISSING: reckon does not begin with Mileage as it should (%)', r;
+  END IF;
+  RAISE NOTICE '  begins    Mileage, by the mile, Travel, off the timer, unpriced';
+END $$;
+
+SELECT must_pass($q$
+  UPDATE service SET name = 'Mileage and tolls' WHERE reckons_own = 'mileage'
+$q$, 'Mileage renamed');
+SELECT refused_by($q$
+  DELETE FROM service WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage deleted');
+SELECT refused_by($q$
+  UPDATE service SET active = false WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage retired');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'hour', bill_to_nearest_seconds = 60 WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage charged by the hour');
+SELECT refused_by($q$
+  UPDATE service SET reckons_own = NULL WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage made the business''s own');
+SELECT must_fail($q$
+  INSERT INTO service (code, name, unit, time_tracked, sale_kind_id, reckons_own)
+  VALUES ('mileage-2','Mileage again','mile',false, sold_as('travel'),'mileage')
+$q$, 'a second Mileage');
+SELECT refused_by($q$
+  UPDATE service SET time_tracked = true WHERE reckons_own = 'mileage'
+$q$, 'a_mile_is_not_timed', 'Mileage put on the timer');
+UPDATE service SET name = 'Mileage' WHERE reckons_own = 'mileage';
+
+SELECT refused_by($q$
+  INSERT INTO time_entry (client_uuid, worked_on, seconds, crew, worked_by, created_by,
+                          entity_id, service_id)
+  VALUES (gen_random_uuid(),'2026-10-06',60 * 60,'one',
+          'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '44444444-4444-4444-4444-444444444444','b5000000-0000-4000-8000-000000000057')
+$q$, 'time_is_not_miles', 'an hour of time on Travel, charged by the mile');
+INSERT INTO time_entry (client_uuid, worked_on, seconds, crew, worked_by, created_by,
+                        entity_id, service_id)
+VALUES ('f1000000-0000-4000-8000-000000000061','2026-10-06',60 * 60,'one',
+        'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+        '44444444-4444-4444-4444-444444444444','b5000000-0000-4000-8000-000000000055');
+SELECT refused_by($q$
+  UPDATE time_entry SET service_id = (SELECT id FROM service WHERE reckons_own = 'mileage')
+   WHERE client_uuid = 'f1000000-0000-4000-8000-000000000061'
+$q$, 'time_is_not_miles', 'an hour of field service moved to Mileage');
+
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+  ('bbbbbbbb-0000-4000-8000-000000000f01','bbbbbbbb-0000-4000-8000-000000000003', NULL,
+   150.00, '2026-10-05', 5);
+SELECT refused_by($q$
+  INSERT INTO agreement_service (agreement_id, service_id, allotment)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000f01',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'),'unlimited')
+$q$, 'an_agreement_covers_no_miles', 'an agreement covering Mileage');
+
+SELECT refused_by($q$
+  INSERT INTO trip_leg (trip_id, seq, miles, entity_id, service_id)
+  VALUES ('88888888-8888-8888-8888-888888888888', 90, 12,
+          '44444444-4444-4444-4444-444444444444','b5000000-0000-4000-8000-000000000055')
+$q$, 'a_trip_bills_miles', 'a trip''s miles billed as field service, charged by the hour');
+SELECT must_pass($q$
+  INSERT INTO trip_leg (trip_id, seq, miles, entity_id, service_id)
+  VALUES ('88888888-8888-8888-8888-888888888888', 90, 12,
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'))
+$q$, 'and as Mileage');
+
+INSERT INTO service (id, code, name, unit, bill_to_nearest_seconds, sale_kind_id) VALUES
+  ('b5000000-0000-4000-8000-0000000000f1','courier','Courier runs','hour',60, sold_as('travel'));
+SELECT refused_by($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL, time_tracked = false
+   WHERE code = 'field'
+$q$, 'time_is_not_miles', 'field service, with time entered, moved to the mile');
+SELECT must_pass($q$
+  INSERT INTO agreement_service (agreement_id, service_id, allotment)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000f01','b5000000-0000-4000-8000-0000000000f1','unlimited')
+$q$, 'an agreement covering courier runs, by the hour');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL, time_tracked = false
+   WHERE code = 'courier'
+$q$, 'an_agreement_covers_no_miles', 'courier runs, covered, moved to the mile');
+DELETE FROM agreement WHERE id = 'bbbbbbbb-0000-4000-8000-000000000f01';
+SELECT must_pass($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL, time_tracked = false
+   WHERE code = 'courier'
+$q$, 'and moved once nothing covers it');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL
+   WHERE code = 'helpdesk'
+$q$, 'a_mile_is_not_timed', 'help desk moved to the mile and left on the timer');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'hour', bill_to_nearest_seconds = 60
+   WHERE code = 'travel'
+$q$, 'a_trip_bills_miles', 'Travel, which trips bill as, moved to the hour');
+SELECT must_pass($q$
+  UPDATE service SET unit = 'each', time_tracked = true WHERE code = 'courier'
+$q$, 'courier runs, which no trip bills as, moved off the mile again');
+DELETE FROM trip_leg WHERE trip_id = '88888888-8888-8888-8888-888888888888' AND seq = 90;
+DELETE FROM time_entry WHERE client_uuid = 'f1000000-0000-4000-8000-000000000061';
+DELETE FROM service WHERE code = 'courier';
 
 \echo 'All guards hold.'
