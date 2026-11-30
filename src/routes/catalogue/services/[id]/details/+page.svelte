@@ -10,7 +10,9 @@
 	/**
 	 * A service's Details tab: what it is, each changed in place (#lib/Detail)
 	 * -- its name, what it is charged per, what an hour is billed to, its least
-	 * charge, whether it is on the timer, what kind of sale it is.
+	 * charge, whether it is on the timer, what kind of sale it is. Mileage,
+	 * reckon's own, is always charged by the mile, and one charged by the mile
+	 * is never on the timer: a trip gives it its miles.
 	 */
 	let { data }: PageProps = $props();
 	const s = $derived(data.service);
@@ -70,6 +72,10 @@
 			{ value: 'mile', label: 'Mile' },
 			{ value: 'each', label: 'Each, a flat rate' }
 		]}
+		editable={s.reckons_own === null}
+		hint={s.reckons_own !== null
+			? 'Always: it is reckon’s own, and trips bill their miles as it.'
+			: ''}
 		{endpoint}
 		validate={parseServiceField}
 		onsaved={() => refreshAll()}
@@ -97,15 +103,17 @@
 		validate={parseServiceField}
 		onsaved={() => refreshAll()}
 	/>
-	<Detail
-		name="time_tracked"
-		label="On the timer"
-		value={String(s.time_tracked)}
-		options={YES_NO}
-		{endpoint}
-		validate={parseServiceField}
-		onsaved={() => refreshAll()}
-	/>
+	{#if s.unit !== 'mile'}
+		<Detail
+			name="time_tracked"
+			label="On the timer"
+			value={String(s.time_tracked)}
+			options={YES_NO}
+			{endpoint}
+			validate={parseServiceField}
+			onsaved={() => refreshAll()}
+		/>
+	{/if}
 	<Detail
 		name="sale_kind_id"
 		label="Kind of sale"

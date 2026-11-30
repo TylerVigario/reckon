@@ -9,8 +9,9 @@ import type { PageServerLoad } from './$types';
  * of its period under way fell under it (#lib/agreement-periods) -- at its
  * site, or for a client's agreement, anywhere a site's own does not reach --
  * counted as the service is charged: hours, or how many of one charged each.
- * And the services it could cover besides, with what each is charged by, which
- * is what a cap of it counts. Without a period under way, ended or not
+ * And the services it could cover besides -- not one charged by the mile,
+ * whose miles a trip bills -- with what each is charged by, which is what a
+ * cap of it counts. Without a period under way, ended or not
  * started, there is no use to say.
  */
 export const load: PageServerLoad = async ({ parent }) => {
@@ -21,6 +22,8 @@ export const load: PageServerLoad = async ({ parent }) => {
 			.selectFrom('service')
 			.select(['id', 'name', 'unit'])
 			.where('active', '=', true)
+			// A trip bills miles; an agreement covers time.
+			.where('unit', '<>', 'mile')
 			.orderBy('name')
 			.execute()
 	]);

@@ -31,7 +31,7 @@
 		services: servicesAdded(
 			data.services,
 			added ?? [],
-			(s) => ({ id: s.client_uuid, name: s.fields.name }),
+			(s) => ({ id: s.client_uuid, name: s.fields.name, reckons_own: null }),
 			(s) => s.fields.unit === 'mile'
 		)
 	});

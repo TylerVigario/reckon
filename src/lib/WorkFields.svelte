@@ -52,8 +52,8 @@
 	const service = $derived(choices.services.find((s) => s.id === serviceId));
 	const heads = $derived(crew === 'team' ? crewIds.length : 1);
 	const rate = $derived(rateFor(choices.prices, serviceId, entityId, heads));
-	const per = (unit: string | undefined) =>
-		unit === 'hour' ? 'an hour' : unit === 'mile' ? 'a mile' : `a ${unit ?? 'unit'}`;
+	// Time is charged by the hour or each: one charged by the mile is a trip's.
+	const per = (unit: string | undefined) => (unit === 'hour' ? 'an hour' : 'each');
 	const me = $derived(choices.people.find((p) => p.id === choices.me));
 	const others = $derived(
 		field ? choices.people.filter((p) => p.id !== choices.me) : choices.people

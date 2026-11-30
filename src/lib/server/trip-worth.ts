@@ -7,36 +7,41 @@ import { loadCatalogue } from './valuation/load.ts';
 import { legVehiclePay, legWorth } from './valuation/misc.ts';
 import { ruleOn } from './valuation/pay.ts';
 
-/** The services charged by the mile, which a trip's legs bill as. */
+/**
+ * The services charged by the mile, which a trip's legs bill as: Mileage,
+ * reckon's own and always offered, first, then any the business added.
+ */
 export const mileServices = () =>
 	db
 		.selectFrom('service')
-		.select(['id', 'name'])
+		.select(['id', 'name', 'reckons_own'])
 		.where('unit', '=', 'mile')
 		.where('active', '=', true)
+		.orderBy((eb) => eb('reckons_own', 'is', null))
 		.orderBy('name')
 		.execute();
 
 /**
- * The service a trip's billed legs bill as: the one asked for, or the only one
- * charged by the mile. A refusal, in words, when there is none to choose or
- * more than one and none was chosen.
+ * The service a trip's billed legs bill as: the one asked for, or Mileage. A
+ * refusal, in words, when the one asked for is not charged by the mile.
  */
 export async function mileServiceFor(
 	asked: string | null
 ): Promise<{ id: string } | { why: string }> {
-	const services = await mileServices();
 	// By its id, or by the uuid a phone made for one added there (#lib/server/named).
-	if (asked) asked = await serviceNamed(asked);
 	if (asked) {
+		asked = await serviceNamed(asked);
+		const services = await mileServices();
 		return services.some((s) => s.id === asked)
 			? { id: asked }
 			: { why: 'That service is not charged by the mile.' };
 	}
-	if (services.length === 1) return { id: services[0].id };
-	return services.length
-		? { why: 'Which service its miles bill as.' }
-		: { why: 'Nothing is charged by the mile yet: give one a price in Settings → Travel.' };
+	const mileage = await db
+		.selectFrom('service')
+		.select('id')
+		.where('reckons_own', '=', 'mileage')
+		.executeTakeFirstOrThrow();
+	return { id: mileage.id };
 }
 
 /**

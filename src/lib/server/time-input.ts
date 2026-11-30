@@ -1,4 +1,5 @@
 import { serviceNamed } from '#lib/server/named.ts';
+import { db } from './db/index.ts';
 import { problem } from './problem.ts';
 import { knownZone } from './zones.ts';
 import { UUID } from '#lib/field-rules.ts';
@@ -91,6 +92,18 @@ export async function readTimeEntry(
 	if (named === null) return no('service_id', 'Expected text.');
 	// By its id, or by the uuid a phone made for one added there (#lib/server/named).
 	const serviceId = await serviceNamed(named);
+	// One charged by the mile bills the miles a trip gives it, not time
+	// (time_is_not_miles): a phone may still offer one that has since moved.
+	const charged = await db
+		.selectFrom('service')
+		.select(['name', 'unit'])
+		.where('id', '=', serviceId)
+		.executeTakeFirst();
+	if (charged?.unit === 'mile')
+		return no(
+			'service_id',
+			`${charged.name} is charged by the mile: a trip gives it its miles, and time doesn’t.`
+		);
 
 	let length: Pick<TimeInput, 'workedOn' | 'seconds' | 'startedAt' | 'endedAt' | 'zone'>;
 	if (timed) {

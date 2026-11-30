@@ -5,18 +5,23 @@
 	import Detail from '#lib/Detail.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import Day from '#lib/Day.svelte';
+	import Dialog from '#lib/Dialog.svelte';
+	import PriceForm from '#lib/service/PriceForm.svelte';
 	import { unitPrice } from '#lib/money.svelte.ts';
 	import { parseField } from '#lib/settings-fields.ts';
 	import type { PageProps } from './$types';
 
 	/**
 	 * Where trips start and end -- the business's address, changed on Business
-	 * -- what a mile is charged at, the mileage service's dated price, and how a
-	 * trip's legs are put to the clients they were driven for, changed in place
-	 * (#lib/Detail).
+	 * -- what a mile is charged at, Mileage's dated price, set here in a dialog
+	 * (#lib/service/PriceForm), and how a trip's legs are put to the clients
+	 * they were driven for, changed in place (#lib/Detail).
 	 */
 	let { data }: PageProps = $props();
 	const o = $derived(data.operator);
+	let pricing = $state(false);
+	let form = $state<PriceForm>();
+	let saving = $state(false);
 </script>
 
 <Top
@@ -46,7 +51,12 @@
 	</section>
 
 	<section class="box" aria-labelledby="rate-h">
-		<div class="box-h"><h2 class="box-t" id="rate-h">Rate</h2></div>
+		<div class="box-h">
+			<h2 class="box-t" id="rate-h">Rate</h2>
+			<button type="button" class="btn sm" onclick={() => (pricing = true)}
+				>{data.current ? 'Change' : 'Set a rate'}</button
+			>
+		</div>
 		{#each data.rates as r (r.id)}
 			<div class="box-row line">
 				<span class="what">
@@ -61,15 +71,24 @@
 					><span class="v">{unitPrice(r.rate)}</span><span class="sub">a mile</span></span
 				>
 			</div>
-		{:else}
+		{/each}
+		{#if !data.rates.some((r) => r.own)}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">Not priced</span>
-					<span class="sub">Mileage is a service: give it a dated price to bill any.</span>
+					<span class="sub"
+						>Trips are recorded all the same, and their miles bill once {data.mileage.name} has a rate.</span
+					>
 				</span>
 				<span class="lab warn">No rate</span>
 			</div>
-		{/each}
+		{/if}
+		<a class="box-row line" href={resolve('/catalogue/services/[id]', { id: data.mileage.id })}>
+			<span class="what">
+				<span class="n">A client’s own rate</span>
+				<span class="sub">On {data.mileage.name}’s Prices, with the rest of its prices</span>
+			</span>
+		</a>
 		{#each data.history as h (h.id)}
 			<a class="box-row line" href={resolve('/catalogue/services/[id]/history', { id: h.id })}>
 				<span class="what">
@@ -81,6 +100,32 @@
 			</a>
 		{/each}
 	</section>
+
+	<Dialog
+		open={pricing}
+		title={data.current ? `Change ${data.mileage.name}’s rate` : `Set ${data.mileage.name}’s rate`}
+		go="Save rate"
+		going="Saving…"
+		working={saving}
+		ongo={() => void form?.save()}
+		onclose={() => (pricing = false)}
+	>
+		{#if pricing}
+			<PriceForm
+				bind:this={form}
+				onsaving={(busy) => (saving = busy)}
+				serviceId={data.mileage.id}
+				unit="mile"
+				clients={data.clients}
+				today={data.today}
+				preset={data.current}
+				onsaved={async () => {
+					pricing = false;
+					await refreshAll();
+				}}
+			/>
+		{/if}
+	</Dialog>
 
 	<section class="box" aria-labelledby="legs-h">
 		<div class="box-h"><h2 class="box-t" id="legs-h">Legs</h2></div>

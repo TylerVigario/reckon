@@ -218,7 +218,8 @@ T["integration"] = [("PK","name","stripe|beancount|press|email"),
 
 T["service"] = [("PK","id","uuid"),("","code","text"),("","name","text"),
     ("","unit","hour | mile | each"),("FK","sale_kind_id","uuid · what it is sold as"),
-    ("","time_tracked","bool"),
+    ("","time_tracked","bool · never by the mile"),
+    ("","reckons_own","mileage · null = the business's"),
     ("","bill_to_nearest_seconds","int · time only, null = exact"),
     ("","minimum_charge","numeric · null = none"),("","active","bool"),
     ("UK","client_uuid","uuid · added on a phone")]
@@ -629,8 +630,13 @@ c += [note("n3", "A service is configured: what it is charged per, how "
                  "A covered_time rule pays a percentage of the period's retainer "
                  "charge, divided by each person's part of the covered time.\n\n"
                  "unit each charges per entry, whatever its length: a flat rate.\n\n"
-                 "unit is how a service is charged; time_tracked is whether time is "
-                 "captured against it. Mileage may be timed and still billed per mile.\n\n"
+                 "unit is how a service is charged; time_tracked is whether the timer "
+                 "offers it. One charged by the mile bills the miles a trip gives it and "
+                 "nothing else: it is never timed, no agreement covers it, and once a "
+                 "trip bills as it, it stays charged by the mile.\n\n"
+                 "reckon begins with Mileage, its own (reckons_own): charged by the mile, "
+                 "of the kind Travel, and priced by the business. It can be renamed, "
+                 "and it stays.\n\n"
                  "Allotments live on agreements, service by service, never on the "
                  "service itself.\n\n"
                  "bill_to_nearest_seconds and minimum_charge are the usual next"
@@ -748,8 +754,8 @@ c += [note("n5", "started_at and ended_at are when the work was done and zone is
                  "each of them; created_by is whoever ran the timer, and user.role_id is "
                  "what decides pay. A team row recorded before crews were named was given "
                  "everyone who held a role when they began to be.\n\n"
-                 "trip_leg.service_id is what a billed leg bills as, so nothing "
-                 "has to assume that only one service is charged per mile.\n\n"
+                 "trip_leg.service_id is what a billed leg bills as: one charged by the "
+                 "mile, Mileage unless the trip names another.\n\n"
                  "trip.vehicle_id is what it was driven in. The vehicle's owner is who "
                  "its miles pay, by the service's vehicle rule, whoever drove; the "
                  "business's own pays nobody. Whose a vehicle is never changes: one that "
@@ -790,8 +796,10 @@ c += [note("n6", "With site_id empty the agreement is the client's; with it set,
                  "A period is charged when it begins, and can be given: covered, charged"
                  " nothing, on purpose.\n\n"
                  "agreement_service lists what an agreement covers, service by service, "
-                 "each with its own allotment. Any service can be put on a retainer, "
-                 "and one the agreement does not list bills as usual.\n\n"
+                 "each with its own allotment. Any service charged by the hour or each "
+                 "can be put on a retainer, and one the agreement does not list bills "
+                 "as usual. One charged by the mile cannot: a retainer covers time, "
+                 "and a trip bills its miles.\n\n"
                  "A capped pool is counted as its service is charged: hours, or how many"
                  " of one charged each, every entry one and covered or billed whole. It "
                  "is drawn in the order the work was done, within an agreement_period —"

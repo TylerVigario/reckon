@@ -75,6 +75,8 @@ export type ReceiptType = "application/pdf" | "image/jpeg" | "image/png" | "imag
 
 export type ReckonKind = "goods" | "installation" | "repair" | "travel";
 
+export type ReckonService = "mileage";
+
 export type SecurityEventName = "authn_link_issued" | "authn_link_refused" | "authn_link_used" | "authn_login_fail" | "authn_login_success" | "authn_passkey_added" | "authn_passkey_removed" | "authz_change" | "authz_fail" | "excess_rate_limit_exceeded" | "session_expired" | "session_logout" | "user_archived" | "user_created" | "user_restored" | "user_updated";
 
 export type ServiceUnit = "each" | "hour" | "mile";
@@ -507,6 +509,7 @@ export interface Service {
   id: Generated<string>;
   minimum_charge: NumericColumn | null;
   name: string;
+  reckons_own: ReckonService | null;
   sale_kind_id: string;
   time_tracked: Generated<boolean>;
   unit: ServiceUnit;

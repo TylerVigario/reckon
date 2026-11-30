@@ -29,6 +29,13 @@ import { readFields } from '#lib/json.ts';
  * agreement's cap is counted as the service is charged, so one that includes
  * part of an hour of it keeps it from moving to each (a_count_is_whole).
  *
+ * ONE CHARGED BY THE MILE BILLS A TRIP'S MILES AND NOTHING ELSE. Moving one to
+ * the mile takes it off the timer in the same write; it cannot be put back on,
+ * have time entered against it or be covered by an agreement, and once a trip
+ * bills as it, it stays charged by the mile (#lib/server/db/migrations,
+ * mileage is reckon's own). Mileage itself is reckon's own: renamed and priced
+ * here, but always charged by the mile and always offered.
+ *
  * Its prices and pay rules are not here: each is a dated decision of more than
  * one field, and each has its own endpoint beneath this one.
  */
@@ -61,7 +68,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 
 	const service = await db
 		.selectFrom('service')
-		.select(['unit', 'bill_to_nearest_seconds', 'sale_kind_id'])
+		.select(['name', 'unit', 'bill_to_nearest_seconds', 'sale_kind_id', 'reckons_own'])
 		.where('id', '=', params.id)
 		.executeTakeFirst();
 	if (!service) return problem('notFound', 'No service with that id.');
@@ -71,7 +78,25 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		if (why) return refuse({ sale_kind_id: why });
 	}
 
+	if (service.reckons_own !== null) {
+		if ('unit' in row && row.unit !== service.unit)
+			return refuse({
+				unit: `${service.name} is reckon’s own, and always charged by the ${service.unit}.`
+			});
+		if (row.active === false)
+			return refuse({
+				active: `${service.name} is reckon’s own and stays: trips bill their miles as it.`
+			});
+	}
+
 	const unit = 'unit' in row ? String(row.unit) : service.unit;
+	if (unit === 'mile') {
+		if (row.time_tracked === true)
+			return refuse({
+				time_tracked: 'Charged by the mile, it bills a trip’s miles. It isn’t timed.'
+			});
+		if ('unit' in row && service.unit !== 'mile') row.time_tracked = false;
+	}
 	if (row.bill_to_nearest_seconds != null && unit !== 'hour')
 		return refuse({
 			bill_to_nearest_seconds:
@@ -93,10 +118,18 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 				.execute()
 		);
 	} catch (e) {
-		if (pgError(e).constraint === 'a_count_is_whole')
-			return refuse({
-				unit: 'An agreement includes part of an hour of it, and charged each it would be included by how many. Make that a whole number first.'
-			});
+		const why = {
+			a_count_is_whole:
+				'An agreement includes part of an hour of it, and charged each it would be included by how many. Make that a whole number first.',
+			time_is_not_miles:
+				'Time is entered against it, and charged by the mile its hours would bill as miles.',
+			an_agreement_covers_no_miles:
+				'An agreement covers it, and none covers a service charged by the mile. Stop covering it first.',
+			a_trip_bills_miles: 'Trips bill their miles as it, so it stays charged by the mile.'
+		}[pgError(e).constraint ?? ''];
+		if (why) return refuse({ unit: why });
+		if (pgError(e).constraint === 'reckons_services_stay')
+			return refuse({ [names[0]]: `${service.name} is reckon’s own and stays as it is.` });
 		const refused = refuseIfTheDatabaseSaidSo(e, names, 'service');
 		if (refused) return refused;
 		throw e;
@@ -121,6 +154,8 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 		);
 		if (gone.length === 0) return problem('notFound', 'No service with that id.');
 	} catch (e) {
+		if (pgError(e).constraint === 'reckons_services_stay')
+			return problem('notAsThingsStand', 'It is reckon’s own and stays. It can be renamed.');
 		if (stillReferenced(e))
 			return problem(
 				'notAsThingsStand',
