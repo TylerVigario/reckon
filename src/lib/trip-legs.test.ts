@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { driveKey, estimate, legsOf, shares, withRoute, type Stop } from './trip-legs.ts';
+import {
+	driveKey,
+	driveSeconds,
+	estimate,
+	legsOf,
+	secondShares,
+	shares,
+	timeLegsOf,
+	withRoute,
+	type Stop
+} from './trip-legs.ts';
 
 const at = (entityId: string, siteId: string | null = `${entityId}-site`, askedThere = false) => ({
 	entityId,
@@ -121,5 +131,45 @@ describe("Google's route, when a trip arrives", () => {
 
 	it('leaves every drive as it was when Google did not answer', () => {
 		expect(withRoute(drives, null)).toEqual(drives);
+	});
+});
+
+describe("a drive's time", () => {
+	const times = {
+		departed: '2026-11-03T15:00:00Z',
+		stops: [
+			{ arrived: '2026-11-03T15:34:00Z', departed: '2026-11-03T17:00:00Z' },
+			{ arrived: '2026-11-03T17:20:30Z', departed: null }
+		],
+		arrived: '2026-11-03T18:10:00Z'
+	};
+
+	it('runs from leaving one place to reaching the next', () => {
+		expect(driveSeconds(times)).toEqual([34 * 60, 20 * 60 + 30, null]);
+	});
+
+	it('is not there when either end was not recorded', () => {
+		expect(
+			driveSeconds({ departed: null, stops: [{ arrived: null, departed: null }], arrived: null })
+		).toEqual([null, null]);
+	});
+
+	it('goes to whoever its miles went to, split as they are, and never more than was driven', () => {
+		const legs = legsOf([stop(at('a')), stop(at('b'), at('c'))], miles('10', '6', '12'));
+		const time = timeLegsOf(legs, [601, 301, null]);
+		expect(time.map((l) => `${l.drive}:${l.entityId}:${l.rule}:${l.seconds}`)).toEqual([
+			'0:a:house_to_a:601',
+			'1:b:split:151',
+			'1:c:split:150'
+		]);
+		expect(secondShares(301, 2).reduce((n, x) => n + x, 0)).toBe(301);
+	});
+
+	it("of a drive nobody caused is nobody's, and still taken", () => {
+		const legs = legsOf([stop()], miles('3', '3'));
+		expect(timeLegsOf(legs, [300, 360]).map((l) => [l.entityId, l.seconds])).toEqual([
+			[null, 300],
+			[null, 360]
+		]);
 	});
 });

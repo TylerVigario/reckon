@@ -17,7 +17,7 @@ import {
 import type { ServiceTerms } from './pricing.ts';
 import type { Decimal } from '#lib/decimal.ts';
 import { periodOn, type AgreementPeriod } from '#lib/agreement-periods.ts';
-import { hoursOf, legVehiclePay, legWorth } from './misc.ts';
+import { hoursOf, legDriverPay, legVehiclePay, legWorth, type LegQuantity } from './misc.ts';
 import { moneyPlaces } from '../business.ts';
 import { TAX_ROUNDING } from '../tax-rules.ts';
 import { invoiceTax, type InvoiceTax } from './tax.ts';
@@ -299,20 +299,21 @@ export async function valueEntries(
 
 /**
  * What each of these trip legs bills, at its service's price on the day it was
- * driven, and what it pays for the vehicle: `vehicleId` and `vehicleOwnerId` are
- * its trip's, and a leg given neither pays nobody known.
+ * driven, and what it pays: a leg of miles, the owner of the vehicle it was
+ * driven in (`vehicleId` and `vehicleOwnerId` are its trip's, and a leg given
+ * neither pays nobody known); a leg of time, whoever drove it (`drivenBy`).
  */
 export async function valueLegs(
 	r: Reader,
-	legs: readonly {
+	legs: readonly ({
 		id: string;
 		serviceId: string | null;
 		entityId: string | null;
-		miles: string;
 		travelledOn: string;
 		vehicleId?: string | null;
 		vehicleOwnerId?: string | null;
-	}[]
+		drivenBy?: string | null;
+	} & LegQuantity)[]
 ): Promise<Map<string, ReturnType<typeof legWorth> & { paid: Decimal | null }>> {
 	if (!legs.length) return new Map();
 	const [{ services, prices, rules, people }, places] = await Promise.all([
@@ -324,8 +325,17 @@ export async function valueLegs(
 	return new Map(
 		legs.map((l) => {
 			const w = legWorth(l, l.travelledOn, services, prices, places);
-			const vehicle = l.vehicleId ? { owner: payee(l.vehicleOwnerId ?? null) } : null;
-			const paid = legVehiclePay(l, w.billed, l.travelledOn, vehicle, rules, places);
+			const paid =
+				l.miles !== null
+					? legVehiclePay(
+							l,
+							w.billed,
+							l.travelledOn,
+							l.vehicleId ? { owner: payee(l.vehicleOwnerId ?? null) } : null,
+							rules,
+							places
+						)
+					: legDriverPay(l, w.billed, l.travelledOn, payee(l.drivenBy ?? null), rules, places);
 			return [l.id, { ...w, paid }];
 		})
 	);

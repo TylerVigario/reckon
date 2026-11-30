@@ -89,6 +89,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 					'trip_leg.service_id as serviceId',
 					'trip_leg.entity_id as entityId',
 					'trip_leg.miles',
+					'trip_leg.seconds',
 					'trip.travelled_on as travelledOn',
 					eb('invoice_line.invoice_id', 'is not', null).$castTo<boolean>().as('invoiced')
 				])
@@ -102,13 +103,14 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	]);
 
 	const trips = found.map((f) => {
+		// Its legs of time bill and are billed with it, and their miles are none.
 		const mine = legs.filter((l) => l.tripId === f.id);
 		const theirs = mine.filter((l) => l.entityId !== null);
 		const miles = sum(mine.map((l) => l.miles));
 		const assigned = sum(theirs.map((l) => l.miles));
 		return {
 			...f,
-			legs: mine.length,
+			legs: mine.filter((l) => l.miles !== null).length,
 			miles: miles.toFixed(2),
 			assigned: assigned.toFixed(2),
 			// Each leg at its own service's price on the day; none in the copy kept

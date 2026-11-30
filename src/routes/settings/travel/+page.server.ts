@@ -8,14 +8,15 @@ import type { PageServerLoad } from './$types';
  * Where trips start and end, what a mile is charged at, and how a trip's legs
  * are put to the clients they were driven for. The vehicles are on Vehicles.
  *
- * What a mile is charged at is Mileage's price, reckon's own service, set
- * here: dated, like every other price. What it used to be is Mileage's
- * history, and a client's own rate is on Mileage's Prices with the rest of its
- * prices. A service the business added that is charged by the mile is priced
- * on its own screen, and its rate is shown here beside Mileage's.
+ * What a mile is charged at is Mileage's price, and an hour of driving Drive
+ * time's -- reckon's own services, each set here: dated, like every other
+ * price. What each used to be is its history, and a client's own rate is on
+ * its Prices with the rest of its prices. A service the business added that is
+ * charged by the mile is priced on its own screen, and its rate is shown here
+ * beside Mileage's.
  */
 export const load: PageServerLoad = async () => {
-	const [operator, mileage, priced, clients] = await Promise.all([
+	const [operator, mileage, driveTime, priced, clients] = await Promise.all([
 		operatorRow(),
 		db
 			.selectFrom('service')
@@ -25,6 +26,11 @@ export const load: PageServerLoad = async () => {
 			.orderBy((eb) => eb('reckons_own', 'is', null))
 			.orderBy('name')
 			.execute(),
+		db
+			.selectFrom('service')
+			.select(['id', 'name'])
+			.where('reckons_own', '=', 'drive_time')
+			.executeTakeFirstOrThrow(),
 		prices(),
 		db
 			.selectFrom('entity')
@@ -50,6 +56,8 @@ export const load: PageServerLoad = async () => {
 			earlier: everyClient.filter((p) => p.service_id === m.id && p.state === 'superseded').length
 		}))
 		.filter((m) => m.earlier > 0);
+	// Drive time's every-client price, in force or about to be, and how many earlier.
+	const driving = priced.filter((p) => p.client === null && p.service_id === driveTime.id);
 	return {
 		operator,
 		mileage: { id: own.id, name: own.name },
@@ -57,6 +65,13 @@ export const load: PageServerLoad = async () => {
 		current: rates.find((r) => r.own && r.state === 'current') ?? null,
 		rates,
 		history,
+		drive: {
+			id: driveTime.id,
+			name: driveTime.name,
+			rates: driving.filter((p) => p.state !== 'superseded'),
+			current: driving.find((p) => p.state === 'current') ?? null,
+			earlier: driving.filter((p) => p.state === 'superseded').length
+		},
 		clients,
 		today: businessToday()
 	};

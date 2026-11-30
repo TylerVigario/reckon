@@ -339,7 +339,7 @@ if (corolla) {
 	await go(corolla);
 	const trip = await page();
 	check(
-		trip.includes('in a payment for the vehicle, so it stays as it was paid') &&
+		trip.includes('It is in a payment, so it stays as it was paid') &&
 			!trip.includes('Change this trip'),
 		'the trip the payment covered stays as it was paid'
 	);

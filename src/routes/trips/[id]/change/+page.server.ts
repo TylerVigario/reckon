@@ -7,6 +7,8 @@ import { UUID } from '#lib/field-rules.ts';
 import { sum } from '#lib/decimal.ts';
 import { driveKey, type Place } from '#lib/trip-legs.ts';
 import type { TripDraft } from '#lib/trip/draft.ts';
+import { clockOf } from '#lib/work-times.ts';
+import { businessZone } from '#lib/server/calendar.ts';
 import { resolve } from '$app/paths';
 import { refusedForAccess } from '#lib/server/refused.ts';
 import type { PageServerLoad } from './$types';
@@ -38,7 +40,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 		tripChoices(me, field),
 		db
 			.selectFrom('trip_stop')
-			.select(['id', 'site_id as siteId', 'address'])
+			.select(['id', 'site_id as siteId', 'address', 'arrived_at', 'departed_at'])
 			.where('trip_id', '=', params.id)
 			.orderBy('seq')
 			.execute(),
@@ -68,6 +70,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 				'service_id as serviceId'
 			])
 			.where('trip_id', '=', params.id)
+			// The miles: its time follows from the times it was reached and left.
+			.where('miles', 'is not', null)
 			.orderBy('seq')
 			.execute()
 	]);
@@ -94,6 +98,10 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 				given[key] = mine.flatMap((l) => (l.entityId ? [l.entityId] : []));
 		});
 
+	// Each time as the clock read it where it was recorded.
+	const zone = trip.zone ?? businessZone();
+	const clock = (t: Date | null) =>
+		t ? clockOf(Temporal.Instant.from(t.toISOString()).toZonedDateTimeISO(zone)) : '';
 	const draft: TripDraft = {
 		clientUuid: trip.client_uuid,
 		day: trip.travelled_on,
@@ -108,14 +116,19 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 			address: s.address,
 			visits: clients
 				.filter((c) => c.stop === s.id)
-				.map((c) => ({ entityId: c.entityId, siteId: c.siteId, askedThere: c.askedThere }))
+				.map((c) => ({ entityId: c.entityId, siteId: c.siteId, askedThere: c.askedThere })),
+			arrived: clock(s.arrived_at),
+			departed: clock(s.departed_at)
 		})),
 		typed,
 		given,
 		// As it was read: 48213, not the 48213.0 a tenth's column gives back.
 		odometerStart: trip.odometer_start?.replace(/\.0$/, '') ?? '',
 		odometerEnd: trip.odometer_end?.replace(/\.0$/, '') ?? '',
-		note: trip.note ?? ''
+		note: trip.note ?? '',
+		left: clock(trip.departed_at),
+		back: clock(trip.arrived_at),
+		zone
 	};
 
 	// A vehicle retired since is still the one this trip was driven in.

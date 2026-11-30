@@ -4,7 +4,7 @@
 	import Segmented from '#lib/Segmented.svelte';
 	import { page } from '$app/state';
 	import { reportTabs } from '#lib/section-tabs.ts';
-	import { dated, day, hours, miles } from '#lib/format.ts';
+	import { dated, day, hours, miles, took } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { PAID_AS_WORDS, type PaidAs } from '#lib/pay-words.ts';
 	import type { PageProps } from './$types';
@@ -72,16 +72,26 @@
 		]
 			.filter(Boolean)
 			.join(' · ');
-	// A trip's miles pay whoever owns the vehicle, so that is who it names.
-	const drove = (t: { vehicle: string | null; owner: string | null; miles: string }) =>
+	// A trip's miles pay whoever owns the vehicle, so that is who it names; its
+	// time, where it was recorded, pays whoever drove.
+	const drove = (t: {
+		vehicle: string | null;
+		owner: string | null;
+		miles: string;
+		driver: string | null;
+		seconds: number;
+	}) =>
 		[
 			t.vehicle === null
 				? 'No vehicle recorded'
 				: t.owner
 					? `${t.owner} · for the ${t.vehicle}`
 					: `The business's ${t.vehicle}`,
-			miles(t.miles)
-		].join(' · ');
+			miles(t.miles),
+			t.seconds ? `${t.driver ?? 'whoever drove'} for ${took(t.seconds)} driving` : null
+		]
+			.filter(Boolean)
+			.join(' · ');
 	// Built here rather than in the markup: a template that interleaves text
 	// with {#if} blocks loses the space between them.
 	const terms = (r: { billed: string; paid: string | null; since: string | null }) =>

@@ -29,12 +29,13 @@ import { readFields } from '#lib/json.ts';
  * agreement's cap is counted as the service is charged, so one that includes
  * part of an hour of it keeps it from moving to each (a_count_is_whole).
  *
- * ONE CHARGED BY THE MILE BILLS A TRIP'S MILES AND NOTHING ELSE. Moving one to
- * the mile takes it off the timer in the same write; it cannot be put back on,
- * have time entered against it or be covered by an agreement, and once a trip
- * bills as it, it stays charged by the mile (#lib/server/db/migrations,
- * mileage is reckon's own). Mileage itself is reckon's own: renamed and priced
- * here, but always charged by the mile and always offered.
+ * A TRIP'S OWN SERVICE BILLS WHAT TRIPS GIVE IT AND NOTHING ELSE: one charged
+ * by the mile, its miles, and Drive time, a trip's time. Moving one to the
+ * mile takes it off the timer in the same write; neither can be put back on,
+ * have time entered against it or be covered by an agreement, and one a trip's
+ * legs bill as keeps the unit they count in (#lib/server/db/migrations, a
+ * drive takes time). Mileage and Drive time are reckon's own: renamed and
+ * priced here, but always charged as they are, and always offered.
  *
  * Its prices and pay rules are not here: each is a dated decision of more than
  * one field, and each has its own endpoint beneath this one.
@@ -85,15 +86,18 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 			});
 		if (row.active === false)
 			return refuse({
-				active: `${service.name} is reckon’s own and stays: trips bill their miles as it.`
+				active: `${service.name} is reckon’s own and stays: trips bill as it.`
 			});
 	}
 
 	const unit = 'unit' in row ? String(row.unit) : service.unit;
-	if (unit === 'mile') {
+	if (unit === 'mile' || service.reckons_own === 'drive_time') {
 		if (row.time_tracked === true)
 			return refuse({
-				time_tracked: 'Charged by the mile, it bills a trip’s miles. It isn’t timed.'
+				time_tracked:
+					unit === 'mile'
+						? 'Charged by the mile, it bills a trip’s miles. It isn’t timed.'
+						: 'It bills a trip’s time, which the trip records. It isn’t timed.'
 			});
 		if ('unit' in row && service.unit !== 'mile') row.time_tracked = false;
 	}
@@ -121,11 +125,11 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		const why = {
 			a_count_is_whole:
 				'An agreement includes part of an hour of it, and charged each it would be included by how many. Make that a whole number first.',
-			time_is_not_miles:
+			no_time_on_a_trips_service:
 				'Time is entered against it, and charged by the mile its hours would bill as miles.',
-			an_agreement_covers_no_miles:
+			no_agreement_covers_a_trip:
 				'An agreement covers it, and none covers a service charged by the mile. Stop covering it first.',
-			a_trip_bills_miles: 'Trips bill their miles as it, so it stays charged by the mile.'
+			a_leg_bills_what_it_counts: `Trips bill legs as it, so it stays charged by the ${service.unit}.`
 		}[pgError(e).constraint ?? ''];
 		if (why) return refuse({ unit: why });
 		if (pgError(e).constraint === 'reckons_services_stay')

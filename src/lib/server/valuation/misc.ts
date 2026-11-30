@@ -1,17 +1,21 @@
 import { Decimal, Ratio } from '#lib/decimal.ts';
 import { unitCost, type Costing, type Shelf } from '#lib/stock-draw.ts';
 import { billedAmount, jobRate, priceOn, type Price, type ServiceTerms } from './pricing.ts';
-import { ruleOn, vehiclePay, type Payee, type PayRule } from './pay.ts';
+import { ruleOn, timePay, vehiclePay, type Payee, type PayRule } from './pay.ts';
 
 /** Seconds as hours to the hundredth: 4500 is "1.25". */
 export const hoursOf = (seconds: number) => Ratio.of(seconds).div(3600).round(2).toFixed(2);
 
+/** A trip leg bills one quantity: its share of a drive's miles, or of its time in seconds. */
+export type LegQuantity = { miles: string | null; seconds?: number | null };
+
 /**
  * What one trip leg bills: one person's rate for its service on the day, times
- * its miles, to the currency's `places` (#lib/currency).
+ * its miles, or its hours -- rounded to the service's increment, as time is --
+ * to the currency's `places` (#lib/currency).
  */
 export function legWorth(
-	leg: { serviceId: string | null; entityId: string | null; miles: string },
+	leg: { serviceId: string | null; entityId: string | null } & LegQuantity,
 	travelledOn: string,
 	services: ReadonlyMap<string, ServiceTerms>,
 	prices: readonly Price[],
@@ -20,7 +24,8 @@ export function legWorth(
 	const service = leg.serviceId ? services.get(leg.serviceId) : undefined;
 	if (!service || !leg.serviceId) return { rate: null, billed: null };
 	const rate = jobRate(priceOn(prices, leg.serviceId, leg.entityId, travelledOn), 1);
-	return { rate, billed: billedAmount(service, rate, Ratio.of(leg.miles), places) };
+	const quantity = leg.miles !== null ? Ratio.of(leg.miles) : Ratio.of(leg.seconds ?? 0).div(3600);
+	return { rate, billed: billedAmount(service, rate, quantity, places) };
 }
 
 /**
@@ -32,7 +37,7 @@ export function legWorth(
  * worth is not known.
  */
 export function legVehiclePay(
-	leg: { serviceId: string | null; entityId: string | null },
+	leg: { serviceId: string | null; entityId: string | null } & LegQuantity,
 	billed: Decimal | null,
 	travelledOn: string,
 	vehicle: { owner: Payee | null } | null,
@@ -41,6 +46,8 @@ export function legVehiclePay(
 ): Decimal | null {
 	if (!vehicle) return null;
 	const nothing = Decimal.ZERO.round(places);
+	// A leg of time pays whoever drove it (legDriverPay), not the vehicle.
+	if (leg.miles === null) return nothing;
 	if (!vehicle.owner || !leg.entityId) return nothing;
 	if (!leg.serviceId) return null;
 	const rule = ruleOn(rules, leg.serviceId, vehicle.owner, leg.entityId, 'vehicle', travelledOn);
@@ -75,4 +82,25 @@ export function materialWorth(
 					? Ratio.of(cost.exTax).mul(Ratio.of(markupPct).div(100).add(1)).round(4)
 					: null
 	};
+}
+
+/**
+ * What whoever drove is paid for one leg of a trip's time: their time rule for
+ * Drive time, for the leg's client, on the day -- by the hour, to the second, a
+ * share of what the leg billed, a sum, or nothing -- to the currency's
+ * `places`. A leg of a drive nobody caused bills nothing and still pays: time
+ * driving is time worked. Null where no rule reaches them, and for a leg of
+ * miles, which pays the vehicle instead.
+ */
+export function legDriverPay(
+	leg: { serviceId: string | null; entityId: string | null } & LegQuantity,
+	billed: Decimal | null,
+	travelledOn: string,
+	driver: Payee | null,
+	rules: readonly PayRule[],
+	places: number
+): Decimal | null {
+	if (leg.miles !== null || !leg.serviceId || !driver) return null;
+	const rule = ruleOn(rules, leg.serviceId, driver, leg.entityId, 'time', travelledOn);
+	return timePay(rule, leg.seconds ?? 0, billed, places);
 }

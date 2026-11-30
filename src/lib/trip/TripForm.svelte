@@ -5,7 +5,9 @@
 	import { focusFirstInvalid } from '#lib/work-fields.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { day as dayOf, miles as milesOf } from '#lib/format.ts';
+	import { day as dayOf, miles as milesOf, secondsAsHours, took } from '#lib/format.ts';
+	import { inOrder } from '#lib/work-times.ts';
+	import { personalZone } from '#lib/zone.svelte.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
 	import { paysWhat } from '#lib/pay-words.ts';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -15,12 +17,16 @@
 	import { sum } from '#lib/decimal.ts';
 	import {
 		driveKey,
+		driveSeconds,
 		estimate,
 		legsOf,
+		timeLegsOf,
 		type Estimate,
 		type Leg,
 		type LegRule,
-		type Place
+		type Place,
+		type TimeLeg,
+		type Times
 	} from '#lib/trip-legs.ts';
 	import type { TripChoices } from '#lib/server/trip-choices.ts';
 	import type { StopDraft, TripDraft } from './draft.ts';
@@ -85,6 +91,32 @@
 	let odometerStart = $state(was?.odometerStart ?? '');
 	let odometerEnd = $state(was?.odometerEnd ?? '');
 	let note = $state(was?.note ?? '');
+	// When it left, reached and left each stop, and got back, as the clock read
+	// where it was driven: typed afterwards, each read after the one before, so
+	// one earlier than the last is the next day.
+	let left = $state(was?.left ?? '');
+	let back = $state(was?.back ?? '');
+	const zone = untrack(() => was?.zone ?? personalZone());
+	const timeAt = (key: string, which: 'arrived' | 'departed', value: string) =>
+		(stops = stops.map((s) => (s.key === key ? { ...s, [which]: value } : s)));
+	const moments = $derived(
+		inOrder(
+			day || data.today,
+			[left, ...stops.flatMap((s) => [s.arrived ?? '', s.departed ?? '']), back],
+			zone
+		)
+	);
+	const iso = (t: Temporal.ZonedDateTime | null) => (t ? t.toInstant().toString() : null);
+	const times = $derived<Times>({
+		departed: iso(moments[0]),
+		stops: stops.map((_, i) => ({
+			arrived: iso(moments[1 + 2 * i]),
+			departed: iso(moments[2 + 2 * i])
+		})),
+		arrived: iso(moments[moments.length - 1])
+	});
+	const timed = $derived(moments.some((m) => m !== null));
+	const driveSecs = $derived(driveSeconds(times));
 
 	const placeOf = (s: StopDraft): Place =>
 		s.siteId ? { site: s.siteId } : { address: s.address ?? '' };
@@ -115,7 +147,11 @@
 			stops: stops.map((s) => ({ site_id: s.siteId, address: s.address }))
 		})
 	);
-	let route = $state<{ for: string; miles: string[] | null } | null>(null);
+	let route = $state<{
+		for: string;
+		miles: string[] | null;
+		minutes: (number | null)[] | null;
+	} | null>(null);
 	let noSignal = $state(false);
 	let waiting = $state(0);
 	onMount(() => {
@@ -133,8 +169,10 @@
 				headers: { 'content-type': 'application/json' },
 				body: sent
 			}).catch(() => null);
-			const answer = r?.ok ? ((await r.json()) as { miles: string[] | null }) : null;
-			route = { for: sent, miles: answer?.miles ?? null };
+			const answer = r?.ok
+				? ((await r.json()) as { miles: string[] | null; minutes?: (number | null)[] | null })
+				: null;
+			route = { for: sent, miles: answer?.miles ?? null, minutes: answer?.minutes ?? null };
 			// No answer at all is no signal: Google's figure comes when the trip arrives.
 			noSignal = r === null;
 		};
@@ -148,6 +186,10 @@
 		to: string;
 		miles: string;
 		guess: Estimate | null;
+		/** How long it took, from the times recorded; null where an end was not. */
+		seconds: number | null;
+		/** How long Google's road takes, in minutes: a check, never the time. */
+		google: number | null;
 	};
 	const drives = $derived<DriveRow[]>(
 		places.slice(1).map((to, i) => {
@@ -162,7 +204,9 @@
 				from: short(from, stops[i - 1]),
 				to: short(to, stops[i]),
 				miles: typed[key] ?? guess?.miles ?? '',
-				guess: typed[key] === undefined ? guess : null
+				guess: typed[key] === undefined ? guess : null,
+				seconds: driveSecs[i] ?? null,
+				google: route?.for === placesSent ? (route.minutes?.[i] ?? null) : null
 			};
 		})
 	);
@@ -194,6 +238,11 @@
 			: []
 	);
 	const driven = $derived(complete ? sum(drives.map((d) => d.miles.trim())) : null);
+	const timeLegs = $derived<TimeLeg[]>(complete ? timeLegsOf(legs, driveSecs) : []);
+	const drove = $derived(timeLegs.reduce((n, l) => n + l.seconds, 0));
+	/** A drive that took more than twice as long as Google's road: worth a second look. */
+	const slow = (d: DriveRow) =>
+		d.seconds !== null && d.google !== null && d.seconds > d.google * 120;
 
 	/** Who a drive went to, and why, in words. */
 	const RULE: Record<LegRule, (i: number) => string> = {
@@ -319,12 +368,17 @@
 		service_id: data.services.length > 1 ? serviceId : null,
 		start_address: startAddress,
 		end_address: endAddress,
+		departed_at: times.departed,
+		arrived_at: times.arrived,
+		zone: timed ? zone : null,
 		odometer_start: odometerStart.trim() || null,
 		odometer_end: odometerEnd.trim() || null,
 		note: note.trim() || null,
-		stops: stops.map((s) => ({
+		stops: stops.map((s, i) => ({
 			site_id: s.siteId,
 			address: s.address,
+			arrived_at: times.stops[i]?.arrived ?? null,
+			departed_at: times.stops[i]?.departed ?? null,
 			clients: s.visits.map((v) => ({
 				entity_id: v.entityId,
 				site_id: v.siteId,
@@ -349,6 +403,15 @@
 		kept: string | null;
 		/** Another person's vehicle pay, not told to someone with Field (#lib/access). */
 		withheld: boolean;
+		/** Its time, billed as Drive time and paid to whoever drove; null when none was recorded. */
+		time: {
+			legs: { billed: string | null; paid: string | null }[];
+			seconds: number;
+			rate: string | null;
+			rule: { pays_for: string; method: string; amount: string | null } | null;
+			billed: string | null;
+			paid: string | null;
+		} | null;
 	};
 	let worth = $state<Worth | null>(null);
 	let asked = 0;
@@ -371,9 +434,13 @@
 		const timer = setTimeout(() => void ask(), 250);
 		return () => clearTimeout(timer);
 	});
+	/** What a drive bills: its miles, and its time where it was recorded. */
 	const billedFor = (i: number) => {
 		if (!worth) return null;
-		const mine = legs.flatMap((l, k) => (l.drive === i ? [worth!.legs[k]?.billed ?? null] : []));
+		const mine = [
+			...legs.flatMap((l, k) => (l.drive === i ? [worth!.legs[k]?.billed ?? null] : [])),
+			...timeLegs.flatMap((l, k) => (l.drive === i ? [worth!.time?.legs[k]?.billed ?? null] : []))
+		];
 		return mine.some((x) => x === null) ? null : sum(mine).toFixed(2);
 	};
 
@@ -415,6 +482,10 @@
 		else if (!complete) found.miles = 'How many miles each drive was, up to two decimals.';
 		if (!odometerStart.trim() !== !odometerEnd.trim())
 			found.odometer = 'Both readings, or neither.';
+		if (
+			moments.some((m) => m && Temporal.Instant.compare(m.toInstant(), Temporal.Now.instant()) > 0)
+		)
+			found.times = 'A time still to come. A trip is recorded once it is driven.';
 		if (Object.keys(found).length) return refuse(tripForm, found);
 		errors = {};
 		saving = true;
@@ -439,7 +510,10 @@
 					given,
 					odometerStart,
 					odometerEnd,
-					note
+					note,
+					left,
+					back,
+					zone
 				}),
 				shown: {
 					label: stops.map((s, i) => short(placeOf(s), s) || `Stop ${i + 1}`).join(', '),
@@ -703,6 +777,17 @@
 									>From the base</button
 								>
 							{/if}
+							<span class="at">
+								<label class="fc-l" for="t-left-at">Left at</label>
+								<input
+									id="t-left-at"
+									class="ti"
+									type="time"
+									bind:value={left}
+									aria-invalid={errors.times ? 'true' : undefined}
+									aria-describedby={errors.times ? 't-times-e' : undefined}
+								/>
+							</span>
 						</span>
 					</li>
 					{#each stops as st, i (st.key)}
@@ -767,6 +852,32 @@
 										{/each}
 									</fieldset>
 								{/if}
+								<span class="two at">
+									<span class="fc">
+										<label class="fc-l" for="t-got-{st.key}">Got there</label>
+										<input
+											id="t-got-{st.key}"
+											class="ti"
+											type="time"
+											value={st.arrived ?? ''}
+											oninput={(e) => timeAt(st.key, 'arrived', e.currentTarget.value)}
+											aria-invalid={errors.times ? 'true' : undefined}
+											aria-describedby={errors.times ? 't-times-e' : undefined}
+										/>
+									</span>
+									<span class="fc">
+										<label class="fc-l" for="t-left-{st.key}">Left</label>
+										<input
+											id="t-left-{st.key}"
+											class="ti"
+											type="time"
+											value={st.departed ?? ''}
+											oninput={(e) => timeAt(st.key, 'departed', e.currentTarget.value)}
+											aria-invalid={errors.times ? 'true' : undefined}
+											aria-describedby={errors.times ? 't-times-e' : undefined}
+										/>
+									</span>
+								</span>
 								<button
 									type="button"
 									class="lk-b"
@@ -797,10 +908,26 @@
 									>Back to base</button
 								>
 							{/if}
+							<span class="at">
+								<label class="fc-l" for="t-back-at">Got back</label>
+								<input
+									id="t-back-at"
+									class="ti"
+									type="time"
+									bind:value={back}
+									aria-invalid={errors.times ? 'true' : undefined}
+									aria-describedby={errors.times ? 't-times-e' : undefined}
+								/>
+							</span>
 						</span>
 					</li>
 				</ol>
+				<p class="sub when">
+					Times as the clock read, each after the one before. A drive with both ends takes its time,
+					which bills as Drive time and pays whoever drove.
+				</p>
 				{#if errors.stops}<div class="err">{@render wrong('stops')}</div>{/if}
+				{#if errors.times}<div class="err">{@render wrong('times')}</div>{/if}
 			</div>
 			<div class="box-row">
 				<button
@@ -857,6 +984,12 @@
 						<span class="sub" id="t-mi-{i}-c"
 							>{['Miles', guessed(d.guess)].filter(Boolean).join(', ')}</span
 						>
+						<span class="sub took">
+							{d.seconds === null ? 'Time not recorded' : took(d.seconds)}{d.google !== null
+								? ` · Google’s road ${took(d.google * 60)}`
+								: ''}
+							{#if slow(d)}<span class="lab warn">Over twice Google’s</span>{/if}
+						</span>
 					</div>
 				{/each}
 				{#if errors.miles}<div class="box-row err">{@render wrong('miles')}</div>{/if}
@@ -927,6 +1060,46 @@
 					</span>
 					<span class="fig"><span class="v">{money(worth?.billed ?? null)}</span></span>
 				</div>
+				{#if timeLegs.length}
+					<div class="box-row line">
+						<span class="what">
+							<span class="n">Drive time</span>
+							<span class="sub"
+								>{secondsAsHours(drove, 'allotted')}{worth?.time?.rate
+									? ` at ${unitPrice(worth.time.rate)} an hour`
+									: ''}</span
+							>
+						</span>
+						<span class="fig"><span class="v">{money(worth?.time?.billed ?? null)}</span></span>
+					</div>
+					<div class="box-row line">
+						<span class="what">
+							<span class="n"
+								>{data.people.find((p) => p.id === driver)?.name ?? 'Whoever drove'}, for driving</span
+							>
+							<span class="sub">
+								{#if worth?.time?.rule}
+									{@const r = paysWhat(worth.time.rule, { money, unitPrice })}
+									{r.v}
+									{r.x}
+								{:else if worth?.time && worth.time.paid === null}
+									No time rule on Drive time reaches them
+								{:else}
+									By each leg’s own rule
+								{/if}
+							</span>
+						</span>
+						{#if worth?.time && worth.time.paid === null}<span class="lab warn">No rule</span>{/if}
+						<span class="fig"><span class="v">{money(worth?.time?.paid ?? null)}</span></span>
+					</div>
+				{:else if stops.length}
+					<div class="box-row line">
+						<span class="what">
+							<span class="n">Drive time</span>
+							<span class="sub">Not recorded: no drive has both its times</span>
+						</span>
+					</div>
+				{/if}
 				{#if vehicle}
 					<div class="box-row line">
 						<span class="what">
@@ -961,11 +1134,7 @@
 				{#if !data.field}
 					<div class="box-row line tot">
 						<span class="what"><span class="n">Kept</span></span>
-						<span class="fig"
-							><span class="v"
-								>{money(vehicle ? (worth?.kept ?? null) : (worth?.billed ?? null))}</span
-							></span
-						>
+						<span class="fig"><span class="v">{money(worth?.kept ?? null)}</span></span>
 					</div>
 				{/if}
 				{#if noSignal && !worth}
@@ -1109,5 +1278,24 @@
 	}
 	.err {
 		margin-top: 8px;
+	}
+	/* When it left, reached and left a place: beside where, in the timeline. */
+	.at {
+		display: flex;
+		flex-direction: column;
+		margin-top: 8px;
+		max-width: 320px;
+	}
+	.two.at {
+		display: grid;
+	}
+	.when {
+		margin: 12px 0 0;
+	}
+	.took {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
 	}
 </style>

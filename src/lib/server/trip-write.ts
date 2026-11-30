@@ -1,20 +1,31 @@
 import type { Reader } from './db/index.ts';
 import { pgError, refuse, refuseIfTheDatabaseSaidSo } from './field-errors.ts';
 import type { TripInput } from './trip-input.ts';
-import { mileServiceFor } from './trip-worth.ts';
-import { legsOf, withRoute, type Leg } from '#lib/trip-legs.ts';
-import { routeMiles } from './routes.ts';
+import { driveTimeId, mileServiceFor } from './trip-worth.ts';
+import {
+	driveSeconds,
+	legsOf,
+	timeLegsOf,
+	withRoute,
+	type Leg,
+	type TimeLeg
+} from '#lib/trip-legs.ts';
+import { routeOf as routeFor } from './routes.ts';
 import { waypointsOf } from './trips.ts';
+import { knownZone } from './zones.ts';
 
 const routeOf = async (trip: TripInput) => {
 	const points = await waypointsOf(trip);
-	return points ? routeMiles(points) : null;
+	return points ? ((await routeFor(points))?.miles ?? null) : null;
 };
 
 /**
  * Writing a trip, new or changed (#routes/api/trips): its legs worked out by
- * #lib/trip-legs from what was sent, the service they bill as, and the stops,
- * who each was for, and the legs written under the trip.
+ * #lib/trip-legs from what was sent -- a leg of each drive's miles for each
+ * client it went to, billed as the trip's service charged by the mile, and,
+ * where the drive's time was recorded, a leg of its time beside it, billed as
+ * Drive time -- and the stops, who each was for, when each was reached and
+ * left, and the legs written under the trip.
  */
 
 /** Each foreign key a trip can break, and what it means to the person recording it. */
@@ -38,7 +49,11 @@ const FIELDS = [
 	'odometer_end',
 	'note',
 	'stops',
-	'drives'
+	'drives',
+	'departed_at',
+	'arrived_at',
+	'zone',
+	'times'
 ];
 
 /** What the database said, as a refusal a person can act on, or null to rethrow. */
@@ -49,22 +64,37 @@ export function refuseTrip(err: unknown): Response | null {
 	return refuseIfTheDatabaseSaidSo(err, FIELDS, 'trip');
 }
 
+/** A trip's legs as they are written: its miles, its time, and what each bills as. */
+export type Worked = {
+	legs: Leg[];
+	timeLegs: TimeLeg[];
+	/** What its billed miles bill as; null when no leg is anyone's. */
+	serviceId: string | null;
+	/** Drive time, which its time bills as and pays by; null when no drive's time was recorded. */
+	driveTimeId: string | null;
+};
+
 /**
- * The trip's legs, and the service the billed ones bill as -- or why there is
- * none. A drive whose miles were an estimate -- the phone had no signal, or
- * Google no answer -- takes Google's route now, if Google answers.
+ * The trip's legs, and the services they bill as -- or why there are none. A
+ * drive whose miles were an estimate -- the phone had no signal, or Google no
+ * answer -- takes Google's route now, if Google answers. A drive takes the
+ * time between leaving one place and reaching the next, where both were
+ * recorded, read in the zone the trip says.
  */
-export async function legsFor(
-	trip: TripInput
-): Promise<{ legs: Leg[]; serviceId: string | null } | { refused: Response }> {
+export async function legsFor(trip: TripInput): Promise<Worked | { refused: Response }> {
+	if (trip.zone !== null && (await knownZone(trip.zone)) === null)
+		return { refused: refuse({ zone: 'Not a time zone.' }) };
 	const drives = trip.drives.some((d) => d.estimated)
 		? withRoute(trip.drives, await routeOf(trip))
 		: trip.drives;
 	const legs = legsOf(trip.stops, drives);
-	if (!legs.some((l) => l.entityId)) return { legs, serviceId: null };
+	const timeLegs = timeLegsOf(legs, driveSeconds(trip.times));
+	const driveTime = timeLegs.length ? await driveTimeId() : null;
+	if (!legs.some((l) => l.entityId))
+		return { legs, timeLegs, serviceId: null, driveTimeId: driveTime };
 	const s = await mileServiceFor(trip.serviceId);
 	if ('why' in s) return { refused: refuse({ service_id: s.why }) };
-	return { legs, serviceId: s.id };
+	return { legs, timeLegs, serviceId: s.id, driveTimeId: driveTime };
 }
 
 /** The trip's own columns, from what was sent. */
@@ -76,17 +106,15 @@ export const tripColumns = (trip: TripInput) => ({
 	odometer_start: trip.odometerStart,
 	odometer_end: trip.odometerEnd,
 	start_address: trip.startAddress,
-	end_address: trip.endAddress
+	end_address: trip.endAddress,
+	departed_at: trip.times.departed,
+	arrived_at: trip.times.arrived,
+	zone: trip.zone
 });
 
-/** Writes a trip's stops, who each was for, and its legs, under it. */
-export async function writeStops(
-	tx: Reader,
-	tripId: string,
-	trip: TripInput,
-	legs: readonly Leg[],
-	serviceId: string | null
-) {
+/** Writes a trip's stops, who each was for, and its legs of miles and of time, under it. */
+export async function writeStops(tx: Reader, tripId: string, trip: TripInput, worked: Worked) {
+	const { legs, timeLegs, serviceId, driveTimeId } = worked;
 	const stops = await tx
 		.insertInto('trip_stop')
 		.values(
@@ -94,7 +122,9 @@ export async function writeStops(
 				trip_id: tripId,
 				seq: i + 1,
 				site_id: s.siteId,
-				address: s.address
+				address: s.address,
+				arrived_at: trip.times.stops[i]?.arrived ?? null,
+				departed_at: trip.times.stops[i]?.departed ?? null
 			}))
 		)
 		.returning(['id', 'seq'])
@@ -109,10 +139,11 @@ export async function writeStops(
 		}))
 	);
 	if (clients.length) await tx.insertInto('trip_stop_client').values(clients).execute();
+	const toStop = (drive: number) => (drive < ids.length ? ids[drive] : null);
 	await tx
 		.insertInto('trip_leg')
-		.values(
-			legs.map((l, k) => ({
+		.values([
+			...legs.map((l, k) => ({
 				trip_id: tripId,
 				seq: k + 1,
 				miles: l.miles,
@@ -120,16 +151,29 @@ export async function writeStops(
 				site_id: l.siteId,
 				rule: l.rule,
 				service_id: l.entityId ? serviceId : null,
-				to_stop_id: l.drive < ids.length ? ids[l.drive] : null
+				to_stop_id: toStop(l.drive)
+			})),
+			// Time pays whoever drove it, a client's or nobody's, so every leg of it
+			// names Drive time.
+			...timeLegs.map((l, k) => ({
+				trip_id: tripId,
+				seq: legs.length + k + 1,
+				seconds: l.seconds,
+				entity_id: l.entityId,
+				site_id: l.siteId,
+				rule: l.rule,
+				service_id: driveTimeId,
+				to_stop_id: toStop(l.drive)
 			}))
-		)
+		])
 		.execute();
 }
 
 /**
- * Whether a trip is settled, and how: any of its miles on an invoice, which
- * leaves it as billed, or in a payment to its vehicle's owner (0026), which
- * leaves it as paid. Null while it is neither, and may change.
+ * Whether a trip is settled, and how: any of its legs on an invoice, which
+ * leaves it as billed, or in a payment -- its miles to its vehicle's owner
+ * (0026), or its time to whoever drove it -- which leaves it as paid. Null
+ * while it is neither, and may change.
  */
 export async function settled(tx: Reader, tripId: string): Promise<'billed' | 'paid' | null> {
 	const row = await tx
@@ -148,7 +192,9 @@ export async function settled(tx: Reader, tripId: string): Promise<'billed' | 'p
 					eb
 						.selectFrom('person_payment_item as i')
 						.select(eb.lit(1).as('one'))
-						.where('i.trip_id', '=', tripId)
+						.where((eb) =>
+							eb.or([eb('i.trip_id', '=', tripId), eb('i.drive_trip_id', '=', tripId)])
+						)
 				)
 				.as('paid')
 		])
@@ -158,6 +204,6 @@ export async function settled(tx: Reader, tripId: string): Promise<'billed' | 'p
 
 /** What a settled trip says when somebody tries to change or remove it. */
 export const SETTLED = {
-	billed: 'Its miles are on an invoice, so it stays as it was billed.',
-	paid: 'Its miles are in a payment for the vehicle, so it stays as it was paid.'
+	billed: 'It is on an invoice, so it stays as it was billed.',
+	paid: 'It is in a payment, so it stays as it was paid.'
 } as const;

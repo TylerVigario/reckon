@@ -13,20 +13,27 @@
 
 	/**
 	 * Where trips start and end -- the business's address, changed on Business
-	 * -- what a mile is charged at, Mileage's dated price, set here in a dialog
+	 * -- what a mile is charged at and what an hour of driving is, Mileage's and
+	 * Drive time's dated prices, each set here in a dialog
 	 * (#lib/service/PriceForm), and how a trip's legs are put to the clients
 	 * they were driven for, changed in place (#lib/Detail).
 	 */
 	let { data }: PageProps = $props();
 	const o = $derived(data.operator);
-	let pricing = $state(false);
+	/** Which rate the dialog is setting: Mileage's or Drive time's. */
+	let pricing = $state<'mile' | 'hour' | null>(null);
 	let form = $state<PriceForm>();
 	let saving = $state(false);
+	const priced = $derived(
+		pricing === 'hour'
+			? { id: data.drive.id, name: data.drive.name, current: data.drive.current }
+			: { id: data.mileage.id, name: data.mileage.name, current: data.current }
+	);
 </script>
 
 <Top
 	title="Travel"
-	sub="Where trips start, and what a mile is charged at"
+	sub="Where trips start, and what a mile and an hour of driving are charged at"
 	back={resolve('/settings')}
 	backLabel="Settings"
 />
@@ -52,8 +59,8 @@
 
 	<section class="box" aria-labelledby="rate-h">
 		<div class="box-h">
-			<h2 class="box-t" id="rate-h">Rate</h2>
-			<button type="button" class="btn sm" onclick={() => (pricing = true)}
+			<h2 class="box-t" id="rate-h">{data.mileage.name}</h2>
+			<button type="button" class="btn sm" onclick={() => (pricing = 'mile')}
 				>{data.current ? 'Change' : 'Set a rate'}</button
 			>
 		</div>
@@ -101,29 +108,88 @@
 		{/each}
 	</section>
 
+	<section class="box" aria-labelledby="drive-h">
+		<div class="box-h">
+			<h2 class="box-t" id="drive-h">Drive time</h2>
+			<button type="button" class="btn sm" onclick={() => (pricing = 'hour')}
+				>{data.drive.current ? 'Change' : 'Set a rate'}</button
+			>
+		</div>
+		{#each data.drive.rates as r (r.id)}
+			<div class="box-row line">
+				<span class="what">
+					<span class="n">{r.state === 'scheduled' ? 'Scheduled' : 'Current'}</span>
+					<span class="sub"
+						>{data.drive.name} · {r.state === 'scheduled' ? 'takes over' : 'from'}
+						<Day iso={r.effective_from} />{Number(r.additional_rate) > 0
+							? ` · +${unitPrice(r.additional_rate)} for each other person`
+							: ''}</span
+					>
+				</span>
+				{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
+				<span class="fig"
+					><span class="v">{unitPrice(r.rate)}</span><span class="sub">an hour</span></span
+				>
+			</div>
+		{:else}
+			<div class="box-row line">
+				<span class="what">
+					<span class="n">Not priced</span>
+					<span class="sub"
+						>A trip’s recorded time is kept all the same, and pays whoever drove; it bills once {data
+							.drive.name} has a rate.</span
+					>
+				</span>
+				<span class="lab warn">No rate</span>
+			</div>
+		{/each}
+		<a class="box-row line" href={resolve('/catalogue/services/[id]', { id: data.drive.id })}>
+			<span class="what">
+				<span class="n">A client’s own rate, and what driving pays</span>
+				<span class="sub">On {data.drive.name}’s Prices and Pay</span>
+			</span>
+		</a>
+		{#if data.drive.earlier}
+			<a
+				class="box-row line"
+				href={resolve('/catalogue/services/[id]/history', { id: data.drive.id })}
+			>
+				<span class="what">
+					<span class="n">Earlier rates</span>
+					<span class="sub"
+						>{data.drive.name} · {data.drive.earlier} no longer in force, still priced on every line billed
+						under them</span
+					>
+				</span>
+			</a>
+		{/if}
+	</section>
+
 	<Dialog
-		open={pricing}
-		title={data.current ? `Change ${data.mileage.name}’s rate` : `Set ${data.mileage.name}’s rate`}
+		open={pricing !== null}
+		title={priced.current ? `Change ${priced.name}’s rate` : `Set ${priced.name}’s rate`}
 		go="Save rate"
 		going="Saving…"
 		working={saving}
 		ongo={() => void form?.save()}
-		onclose={() => (pricing = false)}
+		onclose={() => (pricing = null)}
 	>
 		{#if pricing}
-			<PriceForm
-				bind:this={form}
-				onsaving={(busy) => (saving = busy)}
-				serviceId={data.mileage.id}
-				unit="mile"
-				clients={data.clients}
-				today={data.today}
-				preset={data.current}
-				onsaved={async () => {
-					pricing = false;
-					await refreshAll();
-				}}
-			/>
+			{#key pricing}
+				<PriceForm
+					bind:this={form}
+					onsaving={(busy) => (saving = busy)}
+					serviceId={priced.id}
+					unit={pricing}
+					clients={data.clients}
+					today={data.today}
+					preset={priced.current}
+					onsaved={async () => {
+						pricing = null;
+						await refreshAll();
+					}}
+				/>
+			{/key}
 		{/if}
 	</Dialog>
 

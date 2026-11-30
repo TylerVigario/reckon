@@ -16,9 +16,9 @@ import { readFields } from '#lib/json.ts';
  * Whole, because the allotment is one decision: a cap is what it includes and
  * what happens past it, or it is unlimited and has neither. What it includes
  * is counted as the service is charged -- hours, or how many of one charged
- * each -- so the service is read first. One charged by the mile is not
- * covered at all: an agreement covers time, and a trip bills its miles
- * (an_agreement_covers_no_miles).
+ * each -- so the service is read first. A trip's own service is not covered
+ * at all -- one charged by the mile, or Drive time: an agreement covers time
+ * entered, and a trip bills its own (no_agreement_covers_a_trip).
  */
 export const PUT: RequestHandler = async ({ params, request, locals }) => {
 	if (!UUID.test(params.id) || !UUID.test(params.service))
@@ -35,15 +35,18 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 			.executeTakeFirst(),
 		db
 			.selectFrom('service')
-			.select(['id', 'name', 'unit'])
+			.select(['id', 'name', 'unit', 'reckons_own'])
 			.where('id', '=', params.service)
 			.executeTakeFirst()
 	]);
 	if (!isAgreement || !isService) return problem('notFound', 'No such agreement or service.');
 	const noMiles = {
-		service: `${isService.name} is charged by the mile: an agreement covers time, and a trip bills its miles.`
+		service:
+			isService.unit === 'mile'
+				? `${isService.name} is charged by the mile: an agreement covers time, and a trip bills its miles.`
+				: `${isService.name} is a trip’s: an agreement covers time entered, and a trip bills its own.`
 	};
-	if (isService.unit === 'mile') return refuse(noMiles);
+	if (isService.unit === 'mile' || isService.reckons_own === 'drive_time') return refuse(noMiles);
 	const { values, errors } = readCoverage(fields, isService.unit);
 	if (Object.keys(errors).length > 0) return refuse(errors);
 
@@ -78,7 +81,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 			});
 		}
 		// Moved to charging by the mile since it was read.
-		if (pgError(e).constraint === 'an_agreement_covers_no_miles') return refuse(noMiles);
+		if (pgError(e).constraint === 'no_agreement_covers_a_trip') return refuse(noMiles);
 		// Moved to charging each since it was read: a_count_is_whole.
 		if (pgError(e).constraint === 'a_count_is_whole')
 			return refuse({

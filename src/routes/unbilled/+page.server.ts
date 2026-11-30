@@ -79,6 +79,7 @@ export const load: PageServerLoad = async () => {
 				'trip_leg.service_id as serviceId',
 				'trip_leg.entity_id as entityId',
 				'trip_leg.miles',
+				'trip_leg.seconds',
 				'trip.travelled_on as travelledOn'
 			])
 			.where('trip_leg.entity_id', 'is not', null)
@@ -139,9 +140,10 @@ export const load: PageServerLoad = async () => {
 		];
 	});
 
-	// Mileage by the day it was driven. One drive can carry legs for several
-	// clients, and two drives on one day are one morning's driving -- so the
-	// day is the row, and the trip screen is where it comes apart.
+	// Travel by the day it was driven: its miles, and its time where it was
+	// recorded. One drive can carry legs for several clients, and two drives on
+	// one day are one morning's driving -- so the day is the row, and the trip
+	// screen is where it comes apart.
 	const days = [...new Set(legs.map((l) => l.travelledOn))].sort();
 	const placeNames = days.length
 		? await db
@@ -165,6 +167,8 @@ export const load: PageServerLoad = async () => {
 			travelled_on: d,
 			trips: new Set(mine.map((l) => l.tripId)).size,
 			miles: sum(mine.map((l) => l.miles)).toFixed(2),
+			// Hours of drive time a client caused, to bill.
+			hours: hours(mine.reduce((n, l) => n + (l.seconds ?? 0), 0)),
 			worth: worths.length ? sum(worths).toFixed(places) : null,
 			places: named.length ? named.join(' and ') : null,
 			days: daysSince(d)

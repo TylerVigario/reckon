@@ -61,6 +61,8 @@ export async function knownDrives(): Promise<Record<string, { miles: string; on:
 			.innerJoin('trip', 'trip.id', 'trip_leg.trip_id')
 			.select(['trip_leg.trip_id as tripId', 'trip_leg.to_stop_id as to', 'trip_leg.miles'])
 			.where('trip.travelled_on', '>=', since)
+			// A drive's miles; its time is not how far it is.
+			.where('trip_leg.miles', 'is not', null)
 			.execute()
 	]);
 	const placeOf = (s: { siteId: string | null; address: string | null }): Place | null =>

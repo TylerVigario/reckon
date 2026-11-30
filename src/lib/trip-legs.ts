@@ -118,6 +118,65 @@ export function legsOf(stops: readonly Stop[], drives: readonly Drive[]): Leg[] 
 	return legs;
 }
 
+/**
+ * When a trip left and reached each place, as moments ("2026-11-03T16:05:00Z"):
+ * where it started, each stop, and where it ended. Null where nobody recorded it.
+ */
+export type Times = {
+	departed: string | null;
+	stops: readonly { arrived: string | null; departed: string | null }[];
+	arrived: string | null;
+};
+
+/**
+ * How long each drive took, in seconds: from when it left one place to when it
+ * reached the next. Null where either was not recorded, so the drive takes no
+ * time that bills or pays.
+ */
+export function driveSeconds(t: Times): (number | null)[] {
+	const from = [t.departed, ...t.stops.map((s) => s.departed)];
+	const to = [...t.stops.map((s) => s.arrived), t.arrived];
+	return from.map((a, i) => {
+		const b = to[i];
+		if (!a || !b) return null;
+		return Math.round(Temporal.Instant.from(a).until(Temporal.Instant.from(b)).total('seconds'));
+	});
+}
+
+/** A share of a drive's time, given to whoever its miles were, by the same rule. */
+export type TimeLeg = Omit<Leg, 'miles'> & { seconds: number };
+
+/** `seconds` in `ways` whole parts, the first parts taking what does not divide. */
+export function secondShares(seconds: number, ways: number): number[] {
+	const each = Math.floor(seconds / ways);
+	let left = seconds - each * ways;
+	return Array.from({ length: ways }, () => (left-- > 0 ? each + 1 : each));
+}
+
+/**
+ * The legs of each drive's time, beside its legs of miles: the same clients
+ * and the same rule, its seconds split as its miles are. None for a drive whose
+ * time was not recorded.
+ */
+export function timeLegsOf(legs: readonly Leg[], seconds: readonly (number | null)[]): TimeLeg[] {
+	const out: TimeLeg[] = [];
+	seconds.forEach((s, i) => {
+		const mine = legs.filter((l) => l.drive === i);
+		if (s === null || !mine.length) return;
+		const parts = secondShares(s, mine.length);
+		mine.forEach((l, k) =>
+			out.push({
+				drive: l.drive,
+				entityId: l.entityId,
+				siteId: l.siteId,
+				rule: l.rule,
+				seconds: parts[k]
+			})
+		);
+	});
+	return out;
+}
+
 /** Where a drive starts or ends: the base, a site, or an address that is nobody's site. */
 export type Place = { site: string } | { address: string } | 'base';
 

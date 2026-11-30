@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { at, clockOf, endAfter, endingAt, lastAt, lengthText, parseLength } from './work-times.ts';
+import {
+	at,
+	clockOf,
+	endAfter,
+	endingAt,
+	inOrder,
+	lastAt,
+	lengthText,
+	parseLength
+} from './work-times.ts';
 
 const LA = 'America/Los_Angeles';
 
@@ -85,5 +94,17 @@ describe('when a running timer started, told as a time of day', () => {
 
 	it('is now, at the minute it is now', () => {
 		expect(Temporal.Instant.compare(lastAt('10:00', LA, now).toInstant(), now)).toBe(0);
+	});
+});
+
+describe('times read in the order they happened', () => {
+	it('keeps each on the day of the one before, and moves one read earlier to the next day', () => {
+		const t = inOrder('2026-11-03', ['21:10', null, '23:40', '00:25'], 'America/Los_Angeles');
+		expect(t.map((x) => x?.toString().slice(0, 16) ?? null)).toEqual([
+			'2026-11-03T21:10',
+			null,
+			'2026-11-03T23:40',
+			'2026-11-04T00:25'
+		]);
 	});
 });

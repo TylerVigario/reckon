@@ -103,6 +103,17 @@ SELECT r.service, (SELECT id FROM role WHERE name = r.role), r.pays_for::pays_fo
     ('2d15bc02-d08e-4242-860c-5d461bf2b1c2'::uuid,    'Contractor', 'time',    'percent',  40.00, '2026-05-01'::date)
   ) AS r(service, role, pays_for, method, amount, day);
 
+-- Drive time is reckon's own, beside Mileage. Kestrel bills an hour of it at
+-- $45.00, less than field service, and pays it as time worked: the owner
+-- $21.00 an hour, the employee $24.00.
+INSERT INTO service_price (service_id, rate, additional_rate, effective_from)
+VALUES ((SELECT id FROM service WHERE reckons_own = 'drive_time'), 45.00, 0.00, '2026-02-15');
+INSERT INTO pay_rule (service_id, role_id, pays_for, method, amount, effective_from)
+SELECT (SELECT id FROM service WHERE reckons_own = 'drive_time'), role.id, 'time', 'per_hour',
+       x.amount, '2026-02-15'
+  FROM (VALUES ('Partner', 21.00), ('Employee', 24.00)) AS x(role, amount)
+  JOIN role ON role.name = x.role;
+
 -- Three stock items from one wholesaler. The raceway has no markup of its own,
 -- so it takes the operator's default.
 -- Counted in the two units the migrations start the list with, and a box of
@@ -392,6 +403,37 @@ SELECT ts.id, s.entity_id, s.id
  WHERE ts.trip_id = '57bd5f26-036a-4487-af85-2e9e2ac26c38';
 INSERT INTO trip_leg (id, trip_id, seq, miles, entity_id, site_id, rule, service_id)
 VALUES ('5ba955e1-ee5a-438b-9d26-40c097f20716','57bd5f26-036a-4487-af85-2e9e2ac26c38', 1, 28.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','round_trip',(SELECT id FROM service WHERE reckons_own = 'mileage'));
+
+-- Avery's visit to Harbor Light's Woodland office a week ago, out and back in
+-- the Tacoma, with when it left, got there, left and got back: 32 minutes
+-- there and 35 back, which bill as Drive time beside the 42 miles, and pay
+-- Avery for driving as well as for the Tacoma.
+INSERT INTO trip (id, travelled_on, driven_by, created_by, vehicle_id, note,
+                  departed_at, arrived_at, zone)
+VALUES ('019a0009-0000-7000-8000-000000000001', current_date - 7,
+        'c41b2fab-5b71-4954-bb86-1bc803daf7ee','c41b2fab-5b71-4954-bb86-1bc803daf7ee',
+        '019a0001-0000-7000-8000-000000000002', 'The front desk printer',
+        (current_date - 7 + time '08:10') AT TIME ZONE 'America/Los_Angeles',
+        (current_date - 7 + time '11:05') AT TIME ZONE 'America/Los_Angeles',
+        'America/Los_Angeles');
+INSERT INTO trip_stop (id, trip_id, seq, site_id, arrived_at, departed_at)
+VALUES ('019a0009-0000-7000-8000-000000000002','019a0009-0000-7000-8000-000000000001', 1,
+        '52e62dcd-9dd8-4ddb-a985-a1ad40c24109',
+        (current_date - 7 + time '08:42') AT TIME ZONE 'America/Los_Angeles',
+        (current_date - 7 + time '10:30') AT TIME ZONE 'America/Los_Angeles');
+INSERT INTO trip_stop_client (trip_stop_id, entity_id, site_id)
+VALUES ('019a0009-0000-7000-8000-000000000002','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e',
+        '52e62dcd-9dd8-4ddb-a985-a1ad40c24109');
+INSERT INTO trip_leg (trip_id, seq, miles, seconds, entity_id, site_id, rule, service_id, to_stop_id)
+SELECT '019a0009-0000-7000-8000-000000000001', l.seq, l.miles, l.seconds,
+       'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','round_trip',
+       (SELECT id FROM service WHERE reckons_own = l.bills::reckon_service), l.to_stop
+  FROM (VALUES
+    (1, 21.0, NULL::integer, 'mileage',    '019a0009-0000-7000-8000-000000000002'::uuid),
+    (2, 21.0, NULL,          'mileage',    NULL),
+    (3, NULL, 32 * 60,       'drive_time', '019a0009-0000-7000-8000-000000000002'::uuid),
+    (4, NULL, 35 * 60,       'drive_time', NULL)
+  ) AS l(seq, miles, seconds, bills, to_stop);
 
 -- -------------------------------------------------------------- invoices --
 
