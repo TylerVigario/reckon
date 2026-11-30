@@ -18,7 +18,7 @@ import {
 } from './entries.ts';
 import { invoiceTax, type InvoiceTax, type TaxLine } from './tax.ts';
 import { TAX_ROUNDING, type TaxRounding } from '../tax-rules.ts';
-import { hoursOf, legVehiclePay, legWorth, materialWorth } from './misc.ts';
+import { hoursOf, legDriverPay, legVehiclePay, legWorth, materialWorth } from './misc.ts';
 
 const AVERY = { id: 'u-avery', roleId: 'r-partner', active: true };
 const SAM = { id: 'u-sam', roleId: 'r-partner', active: true };
@@ -1008,8 +1008,8 @@ describe("a leg pays its vehicle's owner, not its driver", () => {
 		}),
 		rule({ serviceId: 'travel', userId: SAM.id, paysFor: 'vehicle', method: 'fixed', amount: '5' })
 	];
-	const leg = { serviceId: 'travel', entityId: ALDER };
-	const nobody = { serviceId: null, entityId: null };
+	const leg = { serviceId: 'travel', entityId: ALDER, miles: '28.00' };
+	const nobody = { serviceId: null, entityId: null, miles: '3.00' };
 	const billed = Decimal.from('18.48');
 	const pay = (vehicle: Parameters<typeof legVehiclePay>[3], l: typeof leg | typeof nobody = leg) =>
 		legVehiclePay(l, billed, '2026-09-01', vehicle, rules, CENTS);
@@ -1193,5 +1193,64 @@ describe('a material sells at what one more of it costs, marked up', () => {
 			null
 		);
 		expect(money(w.exTax)).toBe('0.3100');
+	});
+});
+
+describe("a leg of a trip's time", () => {
+	const drive: ServiceTerms = {
+		id: 'drive',
+		unit: 'hour',
+		billToNearestSeconds: 60,
+		minimumCharge: null
+	};
+	const time = (seconds: number, entityId: string | null = ALDER) => ({
+		serviceId: 'drive',
+		entityId,
+		miles: null,
+		seconds
+	});
+	const worth = (seconds: number) =>
+		legWorth(
+			time(seconds),
+			'2026-09-01',
+			new Map([['drive', drive]]),
+			[price('drive', '40')],
+			CENTS
+		);
+	const rules: PayRule[] = [
+		rule({
+			serviceId: 'drive',
+			roleId: 'r-partner',
+			paysFor: 'time',
+			method: 'per_hour',
+			amount: '24'
+		})
+	];
+
+	it("bills its hours at Drive time's rate, to its increment", () => {
+		// 34 minutes and 20 seconds bills as 34 minutes: $22.67.
+		expect(money(worth(34 * 60 + 20).billed)).toBe('22.67');
+	});
+
+	it('pays whoever drove it by their time rule, to the second', () => {
+		const w = worth(34 * 60 + 20);
+		expect(
+			money(legDriverPay(time(34 * 60 + 20), w.billed, '2026-09-01', AVERY, rules, CENTS))
+		).toBe('13.73');
+	});
+
+	it('pays them for a drive nobody caused, which bills nothing', () => {
+		expect(money(legDriverPay(time(1800, null), null, '2026-09-01', AVERY, rules, CENTS))).toBe(
+			'12.00'
+		);
+	});
+
+	it('pays nobody known where no rule reaches them, and nothing to the vehicle', () => {
+		expect(legDriverPay(time(1800), null, '2026-09-01', null, rules, CENTS)).toBeNull();
+		expect(
+			money(
+				legVehiclePay(time(1800), Decimal.from('20'), '2026-09-01', { owner: AVERY }, rules, CENTS)
+			)
+		).toBe('0.00');
 	});
 });

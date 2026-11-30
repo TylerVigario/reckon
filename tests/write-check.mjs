@@ -1196,10 +1196,9 @@ if (aid) {
 		400
 	);
 
-	const listed = await (await fetch(`${base}/catalogue/services`, { headers: { cookie } })).text();
-	const service = [...listed.matchAll(/\/catalogue\/services\/([0-9a-f-]{36})"/g)].map(
-		(m) => m[1]
-	)[0];
+	// A service time is entered against, which an agreement can cover: not a
+	// trip's own, Mileage or Drive time.
+	const service = optionsOf(manual, 'm-service')[0]?.id;
 	if (service) {
 		const cover = `${at}/coverage/${service}`;
 		await check(
@@ -1629,8 +1628,10 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
 	};
 	const travel = await (await fetch(`${base}/settings/travel`, { headers: { cookie } })).text();
-	// "A client's own rate" goes to Mileage's own screen.
-	const mileage = /catalogue\/services\/([0-9a-f-]{36})"/.exec(travel)?.[1];
+	// "A client's own rate" goes to Mileage's own screen, and then to Drive time's.
+	const [mileage, driveTime] = [...travel.matchAll(/catalogue\/services\/([0-9a-f-]{36})"/g)].map(
+		(m) => m[1]
+	);
 	const services = optionsOf(manual, 'm-service');
 	const helpdesk = services.find((x) => x.label === 'Help desk')?.id;
 	const form = await (
@@ -1772,6 +1773,37 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 			undefined,
 			200
 		);
+		said(
+			!!driveTime && /\$45\.00/.test(travel) && travel.includes('an hour'),
+			'Settings → Travel shows Drive time’s rate beside Mileage’s',
+			String(driveTime)
+		);
+		if (driveTime) {
+			await check(
+				'time entered as Drive time is refused: a trip records it',
+				'POST',
+				'/api/time',
+				{
+					...entry,
+					client_uuid: crypto.randomUUID(),
+					worked_on: today,
+					minutes: 30,
+					billable: true,
+					worked_by: myId,
+					entity_id: marisol,
+					service_id: driveTime,
+					note: 'write-check: time as drive time'
+				},
+				(r) => r.status === 400 && /trip’s/.test(r.body?.errors?.service_id ?? '')
+			);
+			await check(
+				'and Drive time is not put on the timer',
+				'PATCH',
+				`/api/services/${driveTime}`,
+				{ fields: { time_tracked: 'true' } },
+				(r) => r.status === 400 && /isn[’']t timed/.test(r.body?.errors?.time_tracked ?? '')
+			);
+		}
 	}
 }
 
@@ -1894,6 +1926,75 @@ if (agreeWith && otherClient && person) {
 		(/** @type {{ status: number, body: any }} */ r) =>
 			r.status === 400 && Object.keys(r.body?.errors ?? {}).join() === 'travelled_on'
 	);
+	// When a trip was driven: each time after the one before, in a zone, none
+	// still to come; and a drive takes from leaving one place to reaching the next.
+	const ago = (/** @type {number} */ hours) =>
+		new Date(Date.now() - hours * 3_600_000).toISOString();
+	const timedAt = (/** @type {string} */ arrived, /** @type {string} */ departed) =>
+		outAndBack.stops.map((st) => ({ ...st, arrived_at: arrived, departed_at: departed }));
+	const LA = 'America/Los_Angeles';
+	const errorOn =
+		(/** @type {string} */ field) => (/** @type {{ status: number, body: any }} */ r) =>
+			r.status === 400 && !!r.body?.errors?.[field];
+	await check(
+		'a trip whose times run backwards is refused',
+		'POST',
+		'/api/trips',
+		{
+			...again(),
+			zone: LA,
+			departed_at: ago(3),
+			arrived_at: ago(1),
+			stops: timedAt(ago(4), ago(2))
+		},
+		errorOn('times')
+	);
+	await check(
+		'a trip with times and no zone to read them in is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), departed_at: ago(3), arrived_at: ago(1) },
+		errorOn('zone')
+	);
+	await check(
+		'a zone that is no zone is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), zone: 'Mars/Olympus', departed_at: ago(3), arrived_at: ago(1) },
+		errorOn('zone')
+	);
+	await check(
+		'a time still to come is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), zone: LA, departed_at: ago(1), arrived_at: ago(-2) },
+		errorOn('times')
+	);
+	const timedTrip = await check(
+		'a trip with its times is recorded',
+		'POST',
+		'/api/trips',
+		{
+			...again(),
+			zone: LA,
+			departed_at: ago(3),
+			arrived_at: ago(1),
+			stops: timedAt(ago(2.5), ago(1.5))
+		},
+		201
+	);
+	if (timedTrip.body?.id) {
+		const shown = await (
+			await fetch(`${base}/trips/${timedTrip.body.id}`, { headers: { cookie } })
+		).text();
+		if (/30 min/.test(shown) && /for driving/.test(shown)) passed++;
+		else
+			failures.push('a timed trip: its drives do not show 30 minutes each, or what driving pays');
+		console.log(
+			`  ${/30 min/.test(shown) && /for driving/.test(shown) ? '✓' : '✗'} each drive takes the time between leaving one place and reaching the next, and pays whoever drove`
+		);
+		await check('and is taken back', 'DELETE', `/api/trips/${timedTrip.body.id}`, undefined, 200);
+	}
 	await check(
 		'a payment on a day that does not exist is refused, as that day',
 		'POST',

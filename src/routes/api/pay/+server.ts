@@ -23,7 +23,8 @@ const PAID_AS = everyWord<PaidAs>()(['guaranteed_payment', 'wages', 'fee', 'reim
 
 /**
  * Records a payment made to one person: the day, how, a note, the work it
- * covers -- entries and trips from what they are owed -- and, if there is one,
+ * covers -- entries, trips' miles and trips' drive time from what they are
+ * owed -- and, if there is one,
  * a correction to an earlier payment of theirs, to one of the things it paid:
  * its guaranteed payments, say, or its reimbursement. Every figure, and what
  * each item pays, is worked out here
@@ -57,6 +58,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			: (text(body.note, 500) ?? no('note', 'At most 500 characters.'));
 	const entries = ids(body.entries ?? []) ?? no('entries', 'The entries it covers, by their ids.');
 	const trips = ids(body.trips ?? []) ?? no('trips', 'The trips it covers, by their ids.');
+	// A trip's time, paid to whoever drove it, apart from its miles to the vehicle.
+	const drives =
+		ids(body.drives ?? []) ?? no('drives', 'The trips whose drive time it covers, by their ids.');
 
 	const places = await moneyPlaces();
 	const c = body.correction as Record<string, unknown> | null | undefined;
@@ -84,14 +88,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		if (paymentId && amount && why && paidAs) correction = { paymentId, amount, why, paidAs };
 	}
 	if (Object.keys(errors).length) return refuse(errors);
-	if (!entries!.length && !trips!.length && !correction)
+	if (!entries!.length && !trips!.length && !drives!.length && !correction)
 		return refuse({ entries: 'Tick what it covers, or add a correction.' });
 
 	// What this person is owed now, item by item: what the payment may cover.
 	const theirs = (await owed([userId!])).get(userId!) ?? [];
 	const asked = [
 		...entries!.map((id) => ({ kind: 'time' as const, id })),
-		...trips!.map((id) => ({ kind: 'trip' as const, id }))
+		...trips!.map((id) => ({ kind: 'trip' as const, id })),
+		...drives!.map((id) => ({ kind: 'drive' as const, id }))
 	];
 	const items = asked.map((a) => theirs.find((o) => o.kind === a.kind && o.id === a.id));
 	if (items.some((i) => !i || i.amount === null || i.paidAs === null))
@@ -154,6 +159,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					user_id: userId!,
 					time_entry_id: i!.kind === 'time' ? i!.id : null,
 					trip_id: i!.kind === 'trip' ? i!.id : null,
+					drive_trip_id: i!.kind === 'drive' ? i!.id : null,
 					amount: i!.amount!,
 					said: i!.said,
 					paid_as: i!.paidAs!

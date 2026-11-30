@@ -522,8 +522,7 @@ if (phase === 'online') {
 	);
 	const trip = await keptAt(`/trips/${ownTrip}`);
 	check(
-		trip.includes('needs a connection') &&
-			!/Billed|Paid for the vehicle|Not over-billed|\$\d/.test(trip),
+		trip.includes('needs a connection') && !/Billed|What it pays|Not over-billed|\$\d/.test(trip),
 		'her trip is kept as the drive, with nothing it bills or pays'
 	);
 
@@ -931,7 +930,7 @@ if (phase === 'offline') {
 		check(
 			drive.includes('Offline check yard') &&
 				drive.includes('needs a connection') &&
-				!drive.includes('Paid for the vehicle'),
+				!drive.includes('What it pays'),
 			'her own trip opens with no server: the drive, and nothing it bills'
 		);
 	}

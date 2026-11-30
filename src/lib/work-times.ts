@@ -59,6 +59,25 @@ export function endingAt(
 	return { ended, seconds: start.until(ended).total('seconds'), nextDay };
 }
 
+/**
+ * Clock readings in the order they happened, from `day` on, as moments: each on
+ * the day of the one before it, or the next when it reads earlier -- a trip
+ * that ran past midnight. One not read is null, and passed over.
+ */
+export function inOrder(
+	day: string,
+	clocks: readonly (string | null)[],
+	zone: string
+): (Temporal.ZonedDateTime | null)[] {
+	let last: Temporal.ZonedDateTime | null = null;
+	return clocks.map((c) => {
+		if (!c) return null;
+		const t: Temporal.ZonedDateTime = last ? endingAt(last, c).ended : at(day, c, zone);
+		last = t;
+		return t;
+	});
+}
+
 /** A clock's reading as a time field holds it: "09:05". */
 export const clockOf = (t: Temporal.ZonedDateTime) =>
 	t.toPlainTime().toString({ smallestUnit: 'minute' });

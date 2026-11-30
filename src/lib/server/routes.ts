@@ -10,7 +10,9 @@ import { log } from './log.ts';
  * One request a trip. Up to ten places between the first and the last is the
  * Essentials tier, whose free allowance is ten thousand requests a month; a
  * longer trip is asked in pieces of that size rather than at the dearer tier.
- * No traffic: a mileage figure is the road, not the hour it was driven.
+ * No traffic: a mileage figure is the road, not the hour it was driven, and a
+ * drive's time beside it is how long the road takes, which a trip's own
+ * recorded time is checked against and never replaced by.
  *
  * NEVER A GUESS. No key, a place Google cannot find, no answer in time, or an
  * answer of the wrong shape all give null, and the miles are whatever the trip
@@ -30,34 +32,40 @@ const METRES_A_MILE = 1609.344;
 // second request. A day is long enough to matter and short enough for a road
 // that changes.
 const DAY_MS = 86_400_000;
-const asked = new Map<string, { miles: string[]; at: number }>();
+const asked = new Map<string, { route: Route; at: number }>();
 const driven = new Map<string, { drive: Drive; at: number }>();
 
 const waypoint = (w: Waypoint) =>
 	'placeId' in w ? { placeId: w.placeId } : { address: w.address };
 
-/** The miles of each drive between consecutive waypoints, to a tenth; null when Google cannot say. */
-export async function routeMiles(points: readonly Waypoint[]): Promise<string[] | null> {
+/** Each drive between consecutive waypoints: its miles to a tenth, and its minutes, null where Google did not say. */
+export type Route = { miles: string[]; minutes: (number | null)[] };
+
+/** Each drive between consecutive waypoints by Google's route; null when Google cannot say. */
+export async function routeOf(points: readonly Waypoint[]): Promise<Route | null> {
 	const key = googleKey();
 	if (!key || points.length < 2) return null;
 
 	const cacheKey = JSON.stringify(points);
 	const kept = asked.get(cacheKey);
-	if (kept && Date.now() - kept.at < DAY_MS) return kept.miles;
+	if (kept && Date.now() - kept.at < DAY_MS) return kept.route;
 
-	const miles: string[] = [];
+	const route: Route = { miles: [], minutes: [] };
 	// Pieces that share their ends: 0..11, 11..22, and so on.
 	for (let from = 0; from < points.length - 1; from += BETWEEN + 1) {
 		const piece = points.slice(from, from + BETWEEN + 2);
-		const legs = await legsOf(piece, key, false);
+		const legs = await legsOf(piece, key, true);
 		if (!legs) return null;
-		miles.push(...legs.map((l) => (l.metres / METRES_A_MILE).toFixed(1)));
+		route.miles.push(...legs.map((l) => (l.metres / METRES_A_MILE).toFixed(1)));
+		route.minutes.push(
+			...legs.map((l) => (l.seconds === null ? null : Math.round(l.seconds / 60)))
+		);
 	}
-	if (miles.length !== points.length - 1) return null;
+	if (route.miles.length !== points.length - 1) return null;
 
 	if (asked.size >= 500) asked.delete(asked.keys().next().value!);
-	asked.set(cacheKey, { miles, at: Date.now() });
-	return miles;
+	asked.set(cacheKey, { route, at: Date.now() });
+	return route;
 }
 
 /** A site's drive: there and back, in miles to a tenth, and the way there in whole minutes. */

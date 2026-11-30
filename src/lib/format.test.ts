@@ -3,11 +3,11 @@ import {
 	allotted,
 	clock,
 	clockSample,
+	count,
 	dated,
 	datedAt,
 	day,
 	dayRange,
-	count,
 	daysAgo,
 	elapsed,
 	fiscalYear,
@@ -17,9 +17,8 @@ import {
 	fullDay,
 	hours,
 	hoursBadge,
-	workedTimes,
-	secondsAsHours,
 	increment,
+	levied,
 	miles,
 	monthName,
 	monthOf,
@@ -28,11 +27,13 @@ import {
 	percent,
 	periodSaid,
 	quantity,
-	levied,
 	readLocaleFrom,
+	secondsAsHours,
 	span,
 	todayIn,
+	took,
 	weekdayName,
+	workedTimes,
 	zoneName
 } from './format.ts';
 
@@ -458,5 +459,13 @@ describe('names', () => {
 	it('lists a crew as the locale does', () => {
 		expect(names(['Avery Lind', 'Sam Ortega'])).toBe('Avery Lind and Sam Ortega');
 		expect(names(['Avery', 'Sam', 'Jordan'])).toBe('Avery, Sam, and Jordan');
+	});
+});
+
+describe('how long a drive took', () => {
+	it('is said to the minute, in hours once it runs past one', () => {
+		expect(took(34 * 60 + 20)).toBe('34 min');
+		expect(took(65 * 60)).toBe('1 hr, 5 min');
+		expect(took(20)).toBe('0 min');
 	});
 });

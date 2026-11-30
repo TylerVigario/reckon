@@ -218,8 +218,8 @@ T["integration"] = [("PK","name","stripe|beancount|press|email"),
 
 T["service"] = [("PK","id","uuid"),("","code","text"),("","name","text"),
     ("","unit","hour | mile | each"),("FK","sale_kind_id","uuid · what it is sold as"),
-    ("","time_tracked","bool · never by the mile"),
-    ("","reckons_own","mileage · null = the business's"),
+    ("","time_tracked","bool · never a trip's own"),
+    ("","reckons_own","mileage | drive_time · null = the business's"),
     ("","bill_to_nearest_seconds","int · time only, null = exact"),
     ("","minimum_charge","numeric · null = none"),("","active","bool"),
     ("UK","client_uuid","uuid · added on a phone")]
@@ -301,7 +301,9 @@ T["trip"] = [("PK","id","uuid"),("","travelled_on","date"),("FK","driven_by","uu
     ("FK","vehicle_id","uuid · null = not recorded"),
     ("UK","client_uuid","uuid · made where it was recorded"),("","note","text · what it was for"),
     ("","odometer_start","numeric · null = not read"),("","odometer_end","numeric"),
-    ("","start_address","text · null = the base"),("","end_address","text · null = the base")]
+    ("","start_address","text · null = the base"),("","end_address","text · null = the base"),
+    ("","departed_at","timestamptz · left the start"),("","arrived_at","timestamptz · reached the end"),
+    ("","zone","text · where its times read")]
 T["trip_stop_client"] = [("PK","trip_stop_id","uuid"),("PK","entity_id","uuid · who it was for"),
     ("FK","site_id","uuid · null = not at their site"),("","asked_there","bool · pays for none of it")]
 T["vehicle"] = [("PK","id","uuid"),("","name","text"),
@@ -311,7 +313,8 @@ T["trip_stop"] = [("PK","id","uuid"),("FK","trip_id","uuid"),("","seq","int"),
     ("FK","site_id","uuid"),("","arrived_at","timestamptz"),
     ("","departed_at","timestamptz"),("","address","text · not a site")]
 T["trip_leg"] = [("PK","id","uuid"),("FK","trip_id","uuid"),("","seq","int"),
-    ("","miles","numeric"),("FK","entity_id","uuid · who caused it"),
+    ("","miles","numeric · a leg of miles, or"),("","seconds","int · a leg of its time"),
+    ("FK","entity_id","uuid · who caused it"),
     ("FK","site_id","uuid"),("FK","service_id","uuid · what it bills as"),("","rule","trip_leg_rule"),
     ("FK","to_stop_id","uuid · null = the way back")]
 
@@ -401,7 +404,8 @@ T["person_payment"] = [("PK","id","uuid"),("FK","user_id","uuid · who was paid"
     ("","created_at","timestamptz")]
 T["person_payment_item"] = [("PK","id","uuid"),("FK","payment_id","uuid"),
     ("FK","user_id","uuid · the payment's person"),("FK","time_entry_id","uuid · an entry's time, or"),
-    ("FK","trip_id","uuid · a trip's miles, or"),("FK","corrects_payment_id","uuid · an earlier payment"),
+    ("FK","trip_id","uuid · a trip's miles, or"),("FK","drive_trip_id","uuid · a trip's time, or"),
+    ("FK","corrects_payment_id","uuid · an earlier payment"),
     ("","amount","numeric · as it came to"),("","said","text · how, in words"),
     ("","paid_as","paid_as · its pay, or a refund")]
 T["user"] = [("PK","id","uuid"),("","name","text"),("UK","email","text · lowercase"),
@@ -631,12 +635,13 @@ c += [note("n3", "A service is configured: what it is charged per, how "
                  "charge, divided by each person's part of the covered time.\n\n"
                  "unit each charges per entry, whatever its length: a flat rate.\n\n"
                  "unit is how a service is charged; time_tracked is whether the timer "
-                 "offers it. One charged by the mile bills the miles a trip gives it and "
-                 "nothing else: it is never timed, no agreement covers it, and once a "
-                 "trip bills as it, it stays charged by the mile.\n\n"
-                 "reckon begins with Mileage, its own (reckons_own): charged by the mile, "
-                 "of the kind Travel, and priced by the business. It can be renamed, "
-                 "and it stays.\n\n"
+                 "offers it. A trip's own services -- any charged by the mile, and Drive "
+                 "time -- bill what trips give them and nothing else: none is timed, no "
+                 "agreement covers one, and one a trip's legs bill as keeps the unit "
+                 "they count in.\n\n"
+                 "reckon begins with two of its own (reckons_own), of the kind Travel and "
+                 "priced by the business: Mileage, by the mile, and Drive time, by the "
+                 "hour. They can be renamed, and they stay.\n\n"
                  "Allotments live on agreements, service by service, never on the "
                  "service itself.\n\n"
                  "bill_to_nearest_seconds and minimum_charge are the usual next"
@@ -708,8 +713,8 @@ files.append(write("04-stock.drawio", "Stock", c, 1620, 1130))
 
 # 05 -- work captured
 c = at("time_entry",40,60) + at("user",40,480) + at("time_entry_crew",480,480) \
-  + at("vehicle",480,600) + at("trip",880,60) + at("trip_stop",880,400) \
-  + at("trip_stop_client",880,620) + at("trip_leg",1280,60) + at("entity",1280,330)
+  + at("vehicle",480,600) + at("trip",880,60) + at("trip_stop",880,440) \
+  + at("trip_stop_client",880,660) + at("trip_leg",1280,60) + at("entity",1280,330)
 c += [edge("e40","user","time_entry","worked / created",
            S_EDGE.replace("exitX=1;exitY=0.5","exitX=0.5;exitY=0")
                  .replace("entryX=0;entryY=0.5","entryX=0.5;entryY=1")),
@@ -754,8 +759,12 @@ c += [note("n5", "started_at and ended_at are when the work was done and zone is
                  "each of them; created_by is whoever ran the timer, and user.role_id is "
                  "what decides pay. A team row recorded before crews were named was given "
                  "everyone who held a role when they began to be.\n\n"
-                 "trip_leg.service_id is what a billed leg bills as: one charged by the "
-                 "mile, Mileage unless the trip names another.\n\n"
+                 "A leg bills one quantity as one service: its share of a drive's miles, "
+                 "as one charged by the mile -- Mileage unless the trip names another -- "
+                 "or of its time, in seconds, as Drive time.\n\n"
+                 "departed_at and arrived_at, on the trip and on each stop, are when it "
+                 "was driven, read in trip.zone. A drive takes from leaving one place to "
+                 "reaching the next; one with an end not recorded takes no time.\n\n"
                  "trip.vehicle_id is what it was driven in. The vehicle's owner is who "
                  "its miles pay, by the service's vehicle rule, whoever drove; the "
                  "business's own pays nobody. Whose a vehicle is never changes: one that "
@@ -798,8 +807,8 @@ c += [note("n6", "With site_id empty the agreement is the client's; with it set,
                  "agreement_service lists what an agreement covers, service by service, "
                  "each with its own allotment. Any service charged by the hour or each "
                  "can be put on a retainer, and one the agreement does not list bills "
-                 "as usual. One charged by the mile cannot: a retainer covers time, "
-                 "and a trip bills its miles.\n\n"
+                 "as usual. A trip's own cannot: a retainer covers time entered, and a "
+                 "trip bills its own.\n\n"
                  "A capped pool is counted as its service is charged: hours, or how many"
                  " of one charged each, every entry one and covered or billed whole. It "
                  "is drawn in the order the work was done, within an agreement_period —"
@@ -888,21 +897,24 @@ c += [edge("e90","user","person_payment","is paid",
       edge("e92","person_payment_item","time_entry","pays for",
            S_EDGE.replace("exitY=0.5","exitY=0.6").replace("entryY=0.5","entryY=0.3201")),
       edge("e93","person_payment_item","trip","its miles",
-           S_EDGE.replace("exitY=0.5","exitY=0.75").replace("entryY=0.5","entryY=0.3"))]
+           S_EDGE.replace("exitY=0.5","exitY=0.75").replace("entryY=0.5","entryY=0.3")),
+      edge("e94","person_payment_item","trip","its time",
+           S_EDGE.replace("exitY=0.5","exitY=0.9").replace("entryY=0.5","entryY=0.7"))]
 c += [note("n9", "A payment to a person is recorded with what it covered: each item a time "
-                 "entry, a trip -- its miles, paid to the owner of the vehicle it was driven "
-                 "in -- or a correction to an earlier payment of theirs, plus or minus.\n\n"
+                 "entry, a trip's miles, paid to the owner of the vehicle it was driven "
+                 "in, a trip's time, paid to whoever drove it, or a correction to an "
+                 "earlier payment of theirs, plus or minus.\n\n"
                  "amount and said are what it came to that day and how: the hours and the "
                  "rule, in words, whatever the rules say later. A piece of work is paid to a "
                  "person once.\n\n"
                  "paid_as is what it paid: what the person's role said their pay was -- "
-                 "guaranteed payments, wages or fees -- or, for a trip, a reimbursement, "
+                 "guaranteed payments, wages or fees -- or, for a trip's miles, a reimbursement, "
                  "whatever their role. A correction says which part of the earlier payment "
                  "it corrects.\n\n"
                  "Neither table changes once written; a correction is an item on the next "
                  "payment. reckon records a payment, and the money moves at the bank.",
-           40, 800, 1176, 220)]
-files.append(write("09-pay.drawio", "Pay, as it was paid", c, 1260, 1060))
+           40, 860, 1176, 220)]
+files.append(write("09-pay.drawio", "Pay, as it was paid", c, 1260, 1120))
 
 # 10 -- people, and signing in
 c = at("session",40,60) + at("account",40,320) + at("security_event",40,690) \

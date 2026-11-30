@@ -101,6 +101,7 @@
 				note: note.trim() || null,
 				entries: picked.filter((i) => i.kind === 'time').map((i) => i.id),
 				trips: picked.filter((i) => i.kind === 'trip').map((i) => i.id),
+				drives: picked.filter((i) => i.kind === 'drive').map((i) => i.id),
 				correction: correcting
 					? {
 							payment_id: correctTo,

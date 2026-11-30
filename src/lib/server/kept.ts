@@ -79,7 +79,12 @@ export const keptTrips = (
 				eb
 					.selectFrom('person_payment_item as i')
 					.select(eb.lit(1).as('one'))
-					.whereRef('i.trip_id', '=', 'trip.id')
+					.where((eb) =>
+						eb.or([
+							eb('i.trip_id', '=', eb.ref('trip.id')),
+							eb('i.drive_trip_id', '=', eb.ref('trip.id'))
+						])
+					)
 			)
 		)
 	]);

@@ -282,6 +282,21 @@ export function elapsed(seconds: number, withSeconds = true): string {
 	return withSeconds ? `${h}:${two(m)}:${two(s % 60)}` : `${h}:${two(m)}`;
 }
 
+/** How long a drive took, to the minute: "34 min", "1 hr, 5 min". */
+export function took(seconds: number): string {
+	const minutes = Math.round(Math.max(0, seconds) / 60);
+	const h = Math.floor(minutes / 60);
+	const m = minutes % 60;
+	if ('DurationFormat' in Intl) {
+		const locale = localeOf();
+		return once(
+			`took ${locale}`,
+			() => new Intl.DurationFormat(locale, { style: 'short', minutesDisplay: 'always' })
+		).format(h ? { hours: h, minutes: m } : { minutes: m });
+	}
+	return h ? `${h} hr, ${m} min` : `${m} min`;
+}
+
 /**
  * How finely a service bills time, from service.bill_to_nearest_seconds:
  * "to the minute", "to the nearest 15 minutes". Null bills the time exactly.

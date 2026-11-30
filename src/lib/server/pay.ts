@@ -14,19 +14,21 @@ import { townsOf } from './trips.ts';
  *
  * What a person is owed is worked out live, by the valuation, from every piece
  * of their work not yet in a payment: each time entry they worked -- alone or
- * on a crew -- and each trip driven in a vehicle they own. A payment records
+ * on a crew -- each trip driven in a vehicle they own, and the time of each
+ * trip they drove (#222). A payment records
  * what each item it covers came to that day, and how, in words, so a later role
  * or rule moves only what is still owed. reckon records a payment; the money
  * moves at the bank.
  *
- * What it pays is separate (0027): time pays what the person's role says its
- * pay is -- guaranteed payments, wages or fees -- and a trip pays back the
- * vehicle's owner, whatever their role.
+ * What it pays is separate (0027): time, on the job or driving, pays what the
+ * person's role says its pay is -- guaranteed payments, wages or fees -- and a
+ * trip's miles pay back the vehicle's owner, whatever their role.
  */
 
 /** A piece of work a person is owed for. `amount` is null where no rule reaches them. */
 export type Owed = {
-	kind: 'time' | 'trip';
+	/** A time entry, a trip's miles to the vehicle's owner, or a trip's time to whoever drove it. */
+	kind: 'time' | 'trip' | 'drive';
 	id: string;
 	day: string;
 	place: string;
@@ -104,16 +106,29 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 			.execute(),
 		r
 			.selectFrom('person_payment_item')
-			.select(['user_id as userId', 'time_entry_id as entryId', 'trip_id as tripId'])
+			.select([
+				'user_id as userId',
+				'time_entry_id as entryId',
+				'trip_id as tripId',
+				'drive_trip_id as driveTripId'
+			])
 			.execute()
 	]);
-	const paid = new Set(paidItems.map((p) => `${p.userId}:${p.entryId ?? p.tripId}`));
+	const paid = new Set(
+		paidItems.map((p) =>
+			p.entryId
+				? `time:${p.userId}:${p.entryId}`
+				: p.tripId
+					? `trip:${p.userId}:${p.tripId}`
+					: `drive:${p.userId}:${p.driveTripId}`
+		)
+	);
 	const worth = await valueEntries(r, entries);
 	for (const e of entries) {
 		const w = worth.get(e.id);
 		if (!w) continue;
 		for (const p of w.people) {
-			if (!wanted(p.userId) || paid.has(`${p.userId}:${e.id}`)) continue;
+			if (!wanted(p.userId) || paid.has(`time:${p.userId}:${e.id}`)) continue;
 			if (p.paid !== null && p.paid.isZero()) continue;
 			// The hours billed, and the hours a retainer covered, where there are any.
 			const billedHours = w.billedSeconds ?? (p.coveredSeconds ? 0 : e.seconds);
@@ -158,7 +173,7 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 		.orderBy('trip.created_at')
 		.orderBy('trip.id')
 		.execute();
-	const mine = trips.filter((x) => wanted(x.ownerId) && !paid.has(`${x.ownerId}:${x.id}`));
+	const mine = trips.filter((x) => wanted(x.ownerId) && !paid.has(`trip:${x.ownerId}:${x.id}`));
 	if (mine.length) {
 		const legs = await r
 			.selectFrom('trip_leg')
@@ -170,6 +185,8 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 				'miles'
 			])
 			.where('trip_id', '=', (eb) => eb.fn.any(eb.val(mine.map((x) => x.id))))
+			// Its miles pay the vehicle; its time, whoever drove, below.
+			.where('miles', 'is not', null)
 			.execute();
 		const legWorth = await valueLegs(
 			r,
@@ -212,6 +229,87 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 				].join(' · '),
 				amount: amount?.toString() ?? null,
 				paidAs: 'reimbursement'
+			});
+		}
+	}
+
+	// A trip's time: its legs of time pay whoever drove it, by their time rule
+	// on Drive time, as their pay.
+	const driven = await r
+		.selectFrom('trip')
+		.select((eb) => [
+			'trip.id',
+			'trip.travelled_on as day',
+			'trip.driven_by as driverId',
+			townsOf(eb.ref('trip.id')).as('place')
+		])
+		.where((eb) =>
+			eb.exists(
+				eb
+					.selectFrom('trip_leg')
+					.select(eb.lit(1).as('one'))
+					.whereRef('trip_leg.trip_id', '=', 'trip.id')
+					.where('trip_leg.seconds', 'is not', null)
+			)
+		)
+		.orderBy('trip.travelled_on')
+		.orderBy('trip.created_at')
+		.orderBy('trip.id')
+		.execute();
+	const drove = driven.filter(
+		(x) => wanted(x.driverId) && !paid.has(`drive:${x.driverId}:${x.id}`)
+	);
+	if (drove.length) {
+		const legs = await r
+			.selectFrom('trip_leg')
+			.select([
+				'id',
+				'trip_id as tripId',
+				'service_id as serviceId',
+				'entity_id as entityId',
+				'miles',
+				'seconds'
+			])
+			.where('trip_id', '=', (eb) => eb.fn.any(eb.val(drove.map((x) => x.id))))
+			.where('seconds', 'is not', null)
+			.execute();
+		const worth = await valueLegs(
+			r,
+			legs.map((l) => {
+				const x = drove.find((m) => m.id === l.tripId)!;
+				return { ...l, travelledOn: x.day, drivenBy: x.driverId };
+			})
+		);
+		for (const x of drove) {
+			const its = legs.filter((l) => l.tripId === x.id);
+			const pays = its.map((l) => worth.get(l.id)?.paid ?? null);
+			const amount = pays.every((v) => v !== null) ? sum(pays) : null;
+			if (amount !== null && amount.isZero()) continue;
+			const driver = {
+				id: x.driverId,
+				roleId: catalogue.people.find((p) => p.id === x.driverId)?.roleId ?? null
+			};
+			const used = [
+				...new Set(
+					its.map((l) => ruleOn(catalogue.rules, l.serviceId!, driver, l.entityId, 'time', x.day))
+				)
+			];
+			add(x.driverId, {
+				kind: 'drive',
+				id: x.id,
+				day: x.day,
+				place: x.place ?? 'A trip',
+				said: [
+					'Drive time',
+					`${hoursOf(its.reduce((n, l) => n + (l.seconds ?? 0), 0))} hr`,
+					amount === null
+						? 'no rule pays it'
+						: used.length === 1
+							? rulesSaid(used, roles, names, currency)
+							: "by each leg's own rule"
+				].join(' · '),
+				amount: amount?.toString() ?? null,
+				paidAs: paysAs.get(x.driverId) ?? null
 			});
 		}
 	}
@@ -301,7 +399,15 @@ export async function paymentOf(id: string, r: Reader = db) {
 		.leftJoin('time_entry', 'time_entry.id', 'person_payment_item.time_entry_id')
 		.leftJoin('site', 'site.id', 'time_entry.site_id')
 		.leftJoin('entity', 'entity.id', 'time_entry.entity_id')
-		.leftJoin('trip', 'trip.id', 'person_payment_item.trip_id')
+		// The trip its miles or its time pays for.
+		.leftJoin('trip', (j) =>
+			j.on((eb) =>
+				eb.or([
+					eb('trip.id', '=', eb.ref('person_payment_item.trip_id')),
+					eb('trip.id', '=', eb.ref('person_payment_item.drive_trip_id'))
+				])
+			)
+		)
 		.leftJoin(
 			'person_payment as corrected',
 			'corrected.id',
@@ -347,6 +453,8 @@ export async function recordedFor(
 	tripIds: readonly string[],
 	r: Reader = db
 ) {
+	// A trip's own item, keyed by the trip, is its miles to the vehicle's owner;
+	// its time, to whoever drove it, is keyed `drive:` and the trip.
 	if (!entryIds.length && !tripIds.length)
 		return new Map<string, { amount: Decimal; paidOn: string; userId: string; paidAs: PaidAs }>();
 	const rows = await r
@@ -356,6 +464,7 @@ export async function recordedFor(
 			'person_payment_item.user_id as userId',
 			'person_payment_item.time_entry_id as entryId',
 			'person_payment_item.trip_id as tripId',
+			'person_payment_item.drive_trip_id as driveTripId',
 			'person_payment_item.amount',
 			'person_payment_item.paid_as as paidAs',
 			'person_payment.paid_on as paidOn'
@@ -363,13 +472,14 @@ export async function recordedFor(
 		.where((eb) =>
 			eb.or([
 				eb('person_payment_item.time_entry_id', '=', eb.fn.any(eb.val(entryIds))),
-				eb('person_payment_item.trip_id', '=', eb.fn.any(eb.val(tripIds)))
+				eb('person_payment_item.trip_id', '=', eb.fn.any(eb.val(tripIds))),
+				eb('person_payment_item.drive_trip_id', '=', eb.fn.any(eb.val(tripIds)))
 			])
 		)
 		.execute();
 	return new Map(
 		rows.map((x) => [
-			`${x.userId}:${x.entryId ?? x.tripId}`,
+			x.driveTripId ? `${x.userId}:drive:${x.driveTripId}` : `${x.userId}:${x.entryId ?? x.tripId}`,
 			{ amount: Decimal.from(x.amount), paidOn: x.paidOn, userId: x.userId, paidAs: x.paidAs }
 		])
 	);

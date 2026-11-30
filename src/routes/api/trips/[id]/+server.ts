@@ -50,7 +50,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 			await tx.updateTable('trip').set(tripColumns(trip)).where('id', '=', params.id).execute();
 			await tx.deleteFrom('trip_leg').where('trip_id', '=', params.id).execute();
 			await tx.deleteFrom('trip_stop').where('trip_id', '=', params.id).execute();
-			await writeStops(tx, params.id, trip, worked.legs, worked.serviceId);
+			await writeStops(tx, params.id, trip, worked);
 			return 'changed' as const;
 		});
 		if (outcome === 'gone') return problem('notFound', 'No trip with that id.');

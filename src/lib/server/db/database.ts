@@ -75,7 +75,7 @@ export type ReceiptType = "application/pdf" | "image/jpeg" | "image/png" | "imag
 
 export type ReckonKind = "goods" | "installation" | "repair" | "travel";
 
-export type ReckonService = "mileage";
+export type ReckonService = "drive_time" | "mileage";
 
 export type SecurityEventName = "authn_link_issued" | "authn_link_refused" | "authn_link_used" | "authn_login_fail" | "authn_login_success" | "authn_passkey_added" | "authn_passkey_removed" | "authz_change" | "authz_fail" | "excess_rate_limit_exceeded" | "session_expired" | "session_logout" | "user_archived" | "user_created" | "user_restored" | "user_updated";
 
@@ -438,6 +438,7 @@ export interface PersonPayment {
 export interface PersonPaymentItem {
   amount: NumericColumn;
   corrects_payment_id: string | null;
+  drive_trip_id: string | null;
   id: Generated<string>;
   paid_as: PaidAs;
   payment_id: string;
@@ -747,9 +748,11 @@ export interface TimeEntryCrew {
 }
 
 export interface Trip {
+  arrived_at: Timestamp | null;
   client_uuid: string | null;
   created_at: Generated<Timestamp>;
   created_by: string;
+  departed_at: Timestamp | null;
   driven_by: string;
   end_address: string | null;
   id: Generated<string>;
@@ -759,13 +762,15 @@ export interface Trip {
   start_address: string | null;
   travelled_on: string;
   vehicle_id: string | null;
+  zone: string | null;
 }
 
 export interface TripLeg {
   entity_id: string | null;
   id: Generated<string>;
-  miles: NumericColumn;
+  miles: NumericColumn | null;
   rule: TripLegRule | null;
+  seconds: number | null;
   seq: number;
   service_id: string | null;
   site_id: string | null;

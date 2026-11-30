@@ -1,19 +1,21 @@
 import { refuse } from '#lib/server/field-errors.ts';
 import { readTrip } from '#lib/server/trip-input.ts';
 import { mileServiceFor, tripWorth } from '#lib/server/trip-worth.ts';
-import { legsOf } from '#lib/trip-legs.ts';
+import { driveSeconds, legsOf, timeLegsOf } from '#lib/trip-legs.ts';
 import { readBody } from '#lib/json.ts';
 import { db } from '#lib/server/db/index.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import type { RequestHandler } from './$types';
 
 /**
- * What a trip not yet saved comes to: what each leg bills, what it pays the
- * vehicle it was driven in, and what is kept -- for the New trip form, from
- * the same rule and the same valuation the saved trip will have.
+ * What a trip not yet saved comes to: what each leg bills, what its miles pay
+ * the vehicle it was driven in and its time whoever drove, and what is kept --
+ * for the New trip form, from the same rule and the same valuation the saved
+ * trip will have.
  *
  * Someone with Field is not told what another person's vehicle is paid, which
- * is that person's to see, nor what the business keeps (#lib/access).
+ * is that person's to see, nor what the business keeps (#lib/access). They
+ * record only trips they drove, so the time is theirs.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const read = readTrip(await readBody(request));
@@ -24,8 +26,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const worth = await tripWorth({
 		travelledOn: trip.travelledOn,
 		vehicleId: trip.vehicleId,
+		drivenBy: trip.drivenBy,
 		serviceId: service && 'id' in service ? service.id : null,
-		legs
+		legs,
+		timeLegs: timeLegsOf(legs, driveSeconds(trip.times))
 	});
 	if (!fieldOnly(locals)) return Response.json({ ...worth, withheld: false });
 	const vehicle = trip.vehicleId

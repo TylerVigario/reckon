@@ -1,5 +1,5 @@
 import { isoDate, UUID } from '#lib/field-rules.ts';
-import type { Drive, Stop } from '#lib/trip-legs.ts';
+import type { Drive, Stop, Times } from '#lib/trip-legs.ts';
 
 /**
  * A trip as the New trip form sends it, read and checked before anything is
@@ -19,7 +19,14 @@ export type TripInput = {
 	note: string | null;
 	stops: (Stop & { siteId: string | null; address: string | null })[];
 	drives: Drive[];
+	/** When it left, reached and left each stop, and got back, where recorded. */
+	times: Times;
+	/** The zone they were read in: given with any time, and checked by the endpoint. */
+	zone: string | null;
 };
+
+/** How far a time may run ahead of the server's clock: a phone's is rarely exact. */
+const AHEAD_MS = 5 * 60_000;
 
 const MILES = /^\d{1,4}(\.\d{1,2})?$/;
 const ODOMETER = /^\d{1,8}(\.\d)?$/;
@@ -68,6 +75,22 @@ export function readTrip(
 	else if (odometerStart !== null && odometerEnd !== null && +odometerEnd < +odometerStart)
 		no('odometer_end', 'Less than it read when the trip left.');
 
+	/** A moment, as ISO 8601 says one, or null; undefined when it is not one. */
+	const moment = (v: unknown): string | null | undefined => {
+		if (v === null || v === undefined || v === '') return null;
+		if (typeof v !== 'string') return undefined;
+		try {
+			return Temporal.Instant.from(v).toString();
+		} catch {
+			return undefined;
+		}
+	};
+	const departedAt = moment(body.departed_at);
+	const arrivedAt = moment(body.arrived_at);
+	if (departedAt === undefined) no('departed_at', 'When it left, as a moment.');
+	if (arrivedAt === undefined) no('arrived_at', 'When it got back, as a moment.');
+	const stopTimes: Times['stops'][number][] = [];
+
 	const stops: TripInput['stops'] = [];
 	if (!Array.isArray(body.stops) || body.stops.length === 0 || body.stops.length > 25)
 		no('stops', 'Where it went: a stop at least, and at most 25.');
@@ -97,6 +120,13 @@ export function readTrip(
 				no('stops', 'Who each stop was for, by their ids.');
 				break;
 			}
+			const arrived = moment(s.arrived_at);
+			const departed = moment(s.departed_at);
+			if (arrived === undefined || departed === undefined) {
+				no('times', 'When each stop was reached and left, as moments.');
+				break;
+			}
+			stopTimes.push({ arrived, departed });
 			stops.push({
 				siteId,
 				address,
@@ -127,6 +157,32 @@ export function readTrip(
 			drives.push({ miles: m, to: to as string[] | null, estimated: d.estimated === true });
 		}
 
+	const times: Times = {
+		departed: departedAt ?? null,
+		stops: stopTimes,
+		arrived: arrivedAt ?? null
+	};
+	const recorded = [
+		times.departed,
+		...stopTimes.flatMap((t) => [t.arrived, t.departed]),
+		times.arrived
+	]
+		.filter((t): t is string => t !== null)
+		.map((t) => Temporal.Instant.from(t));
+	const zone = typeof body.zone === 'string' && body.zone.trim() ? body.zone.trim() : null;
+	if (recorded.length) {
+		if (!zone) no('zone', 'Which time zone its times were read in.');
+		if (recorded.some((t, k) => k > 0 && Temporal.Instant.compare(t, recorded[k - 1]) < 0))
+			no(
+				'times',
+				'Each time after the one before: when it left, each stop, then when it got back.'
+			);
+		else if (recorded[0].until(recorded[recorded.length - 1]).total('hours') >= 24)
+			no('times', 'Under a day from leaving to getting back: a longer trip is more than one.');
+		if (recorded.some((t) => t.epochMilliseconds > Date.now() + AHEAD_MS))
+			no('times', 'A time still to come. A trip is recorded once it is driven.');
+	}
+
 	if (Object.keys(errors).length) return { ok: false, errors };
 	return {
 		ok: true,
@@ -142,7 +198,9 @@ export function readTrip(
 			odometerEnd,
 			note,
 			stops,
-			drives
+			drives,
+			times,
+			zone: recorded.length ? zone : null
 		}
 	};
 }

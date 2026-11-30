@@ -14,19 +14,23 @@ import { isOfflineCopy } from '#lib/offline-copy.ts';
 import type { PageServerLoad } from './$types';
 
 /**
- * One drive, and how its miles were handed to clients.
+ * One drive, and how its miles and its time were handed to clients.
  *
  * The second tile is the point of the screen: what these legs bill, against
  * what a full round trip each would have billed. On the seeded trip that is
  * the difference between 57 miles and 70.
+ *
+ * Each leg of miles shows beside it the leg of the same drive's time for the
+ * same client, where its times were recorded: its time bills as Drive time,
+ * and all of it pays whoever drove, a client's drive or nobody's.
  *
  * Someone with Field sees a trip they drove (#lib/access), and what its vehicle
  * paid only where the vehicle is theirs: another's pay is theirs to see. What
  * the business kept is not shown them.
  *
  * KEPT FOR NO SIGNAL (#lib/offline-copy), it is the drive -- its stops, its
- * legs and their miles -- to be put right on the road: what it bills, what it
- * pays for the vehicle, and what was kept need a connection.
+ * times, its legs and their miles -- to be put right on the road: what it
+ * bills, what it pays, and what was kept need a connection.
  */
 export const load: PageServerLoad = async ({ params, locals, route, request, url }) => {
 	if (!UUID.test(params.id)) error(404, 'no such trip');
@@ -46,6 +50,9 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			'trip.note',
 			'trip.odometer_start',
 			'trip.odometer_end',
+			'trip.departed_at',
+			'trip.arrived_at',
+			'trip.zone',
 			eb
 				.exists(
 					eb
@@ -61,7 +68,12 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 					eb
 						.selectFrom('person_payment_item as i')
 						.select(eb.lit(1).as('one'))
-						.whereRef('i.trip_id', '=', 'trip.id')
+						.where((eb) =>
+							eb.or([
+								eb('i.trip_id', '=', eb.ref('trip.id')),
+								eb('i.drive_trip_id', '=', eb.ref('trip.id'))
+							])
+						)
 				)
 				.$castTo<boolean>()
 				.as('paid_for'),
@@ -91,6 +103,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			.leftJoin('site as si', 'si.id', 'ts.site_id')
 			.select((eb) => [
 				'ts.seq',
+				'ts.arrived_at',
+				'ts.departed_at',
 				'si.display as site',
 				eb(eb('si.street', '||', ', '), '||', eb.ref('si.city'))
 					.$castTo<string | null>()
@@ -121,6 +135,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				'e.name as who',
 				'tl.rule',
 				'tl.miles',
+				'tl.seconds',
+				'tl.to_stop_id as toStop',
 				'tl.service_id as serviceId',
 				'tl.entity_id as entityId',
 				'tl.site_id as siteId',
@@ -139,7 +155,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				...l,
 				travelledOn,
 				vehicleId: found.vehicle_id,
-				vehicleOwnerId: found.owner_id
+				vehicleOwnerId: found.owner_id,
+				drivenBy: found.driven_by
 			}))
 		),
 		loadCatalogue(db),
@@ -149,8 +166,10 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 	// What each client would have been charged driving out and back alone,
 	// which is what most systems would have billed -- at the same service and
 	// price its leg bills at.
+	const mileRows = rows.filter((l) => l.miles !== null);
+	const timeRows = rows.filter((l) => l.seconds !== null);
 	const alone = new Map<string, Decimal | null>();
-	for (const l of rows) {
+	for (const l of mileRows) {
 		if (l.entityId === null || l.siteId === null || l.serviceId === null) continue;
 		const key = `${l.siteId}:${l.entityId}:${l.serviceId}`;
 		if (alone.has(key)) continue;
@@ -167,8 +186,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 
 	// What the vehicle was paid: known only when every leg's pay is. The rule is
 	// said when one rule paid every leg the owner was paid for.
-	const billed = sum(rows.map((l) => worth.get(l.id)?.billed ?? null));
-	const pays = rows.map((l) => worth.get(l.id)?.paid ?? null);
+	const billed = sum(mileRows.map((l) => worth.get(l.id)?.billed ?? null));
+	const pays = mileRows.map((l) => worth.get(l.id)?.paid ?? null);
 	const paid = found.vehicle_id && pays.every((x) => x !== null) ? sum(pays) : null;
 	const payee = found.owner_id && {
 		id: found.owner_id,
@@ -177,7 +196,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 	const used = payee
 		? [
 				...new Set(
-					rows
+					mileRows
 						.filter((l) => l.serviceId && l.entityId)
 						.map((l) => ruleOn(rules, l.serviceId!, payee, l.entityId, 'vehicle', travelledOn))
 				)
@@ -188,35 +207,85 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			? { pays_for: used[0].paysFor, method: used[0].method, amount: used[0].amount }
 			: null;
 
+	// Its time: what it bills as Drive time, and what it pays whoever drove,
+	// known only when every leg's pay is.
+	const driver = {
+		id: found.driven_by,
+		roleId: people.find((p) => p.id === found.driven_by)?.roleId ?? null
+	};
+	const timeBilled = sum(timeRows.map((l) => worth.get(l.id)?.billed ?? null));
+	const timePays = timeRows.map((l) => worth.get(l.id)?.paid ?? null);
+	const timePaid = timePays.every((x) => x !== null) ? sum(timePays) : null;
+	const timeUsed = [
+		...new Set(
+			timeRows.map((l) => ruleOn(rules, l.serviceId!, driver, l.entityId, 'time', travelledOn))
+		)
+	];
+	const drive = timeRows.length
+		? {
+				seconds: timeRows.reduce((n, l) => n + (l.seconds ?? 0), 0),
+				billed: timeBilled.toFixed(places),
+				paid: timePaid?.toFixed(places) ?? null,
+				rule:
+					timeUsed.length === 1 && timeUsed[0]
+						? {
+								pays_for: timeUsed[0].paysFor,
+								method: timeUsed[0].method,
+								amount: timeUsed[0].amount
+							}
+						: null
+			}
+		: null;
+	// What it pays out: the vehicle, where it names one, and whoever drove.
+	const vehiclePaid = found.vehicle_id ? paid : Decimal.ZERO;
+	const paidOut = vehiclePaid && timePaid ? vehiclePaid.add(timePaid) : null;
+
 	// Another person's vehicle pay is theirs, not Field's to see.
 	const withheld = field && found.owner_id !== null && found.owner_id !== me;
 	const { driven_by: _driver, created_by, ...shown } = found;
 	const trip = {
 		...shown,
-		miles: sum(rows.map((l) => l.miles)).toFixed(2),
+		miles: sum(mileRows.map((l) => l.miles)).toFixed(2),
 		billed: billed.toFixed(places),
 		round_trips: roundTrips.length ? sum(roundTrips).toFixed(places) : null,
 		paid: withheld ? null : (paid?.toFixed(places) ?? null),
-		kept: field ? null : paid ? billed.sub(paid).toFixed(places) : null,
+		drive,
+		kept: field ? null : paidOut ? billed.add(timeBilled).sub(paidOut).toFixed(places) : null,
 		rule: withheld ? null : rule,
 		withheld,
 		// Whether this person can change it: Field, only one they recorded.
 		changeable: !field || created_by === me
 	};
-	const legs = rows.map((l) => ({
-		id: l.id,
-		seq: l.seq,
-		who: l.who,
-		rule: l.rule,
-		miles: l.miles,
-		value: worth.get(l.id)?.billed?.toString() ?? null
-	}));
+	// Each leg of miles, with the leg of its drive's time for the same client.
+	const sameDrive = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
+		a.toStop === b.toStop && a.entityId === b.entityId;
+	const legs = mileRows.map((l) => {
+		const time = timeRows.find((t) => sameDrive(t, l)) ?? null;
+		return {
+			id: l.id,
+			seq: l.seq,
+			who: l.who,
+			rule: l.rule,
+			miles: l.miles!,
+			value: worth.get(l.id)?.billed?.toString() ?? null,
+			seconds: time?.seconds ?? null,
+			timeValue: time ? (worth.get(time.id)?.billed?.toString() ?? null) : null
+		};
+	});
 
 	if (isOfflineCopy(url))
 		return {
-			trip: { ...trip, billed: null, round_trips: null, paid: null, kept: null, rule: null },
+			trip: {
+				...trip,
+				billed: null,
+				round_trips: null,
+				paid: null,
+				kept: null,
+				rule: null,
+				drive: drive && { ...drive, billed: null, paid: null, rule: null }
+			},
 			stops,
-			legs: legs.map((l) => ({ ...l, value: null })),
+			legs: legs.map((l) => ({ ...l, value: null, timeValue: null })),
 			offline: true,
 			as_of: new Date().toISOString()
 		};

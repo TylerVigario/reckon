@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
  * Proves a trip is recorded in the app: the stops in order, each drive's miles
- * before anyone types them, each leg given to whoever caused it, what the trip
- * bills and pays the vehicle it was driven in, and the trip as it is kept.
+ * before anyone types them, each leg given to whoever caused it, when it was
+ * driven and how long each drive took, what the trip bills -- its miles, and
+ * its time as Drive time -- and pays the vehicle it was driven in and whoever
+ * drove it, and the trip as it is kept.
  *
  *   node tests/trips-check.mjs <base-url> <email>
  *
@@ -206,6 +208,31 @@ check(
 		first.includes('$33.86'),
 	'it comes to $37.62, of which the Tacoma is paid $33.86'
 );
+// When it was driven: yesterday, so no time it says is still to come. Each
+// drive takes from leaving one place to reaching the next: 30, 25 and 30
+// minutes, which bill $63.75 as Drive time at $45.00 an hour and pay Avery
+// $21.00 an hour for driving.
+const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+const TIMES = ['08:00', '08:30', '09:40', '10:05', '11:00', '11:30'];
+await set('#t-day', yesterday);
+await run((/** @type {string[]} */ times) => {
+	document.querySelectorAll('input[type="time"]').forEach((f, k) => {
+		/** @type {HTMLInputElement} */ (f).value = times[k];
+		f.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+}, TIMES);
+await settle(1500);
+const timed = await page();
+check(
+	(timed.match(/30 min/g) ?? []).length >= 2 &&
+		timed.includes('25 min') &&
+		timed.includes('Drive time') &&
+		timed.includes('$63.75') &&
+		timed.includes('Avery Lind, for driving') &&
+		timed.includes('$29.75') &&
+		timed.includes('$37.76'),
+	'each drive takes its time, billed $63.75 as Drive time, paying Avery $29.75 for driving and keeping $37.76'
+);
 await set('#t-left', '1000');
 await set('#t-back', '1057');
 await set('#t-note', 'Cable, then the clinic');
@@ -219,8 +246,12 @@ const kept = await page();
 check(
 	/^\/trips\/[0-9a-f-]{36}$/.test(saved) &&
 		kept.includes('Woodland office') &&
-		/paid for the vehicle/i.test(kept) &&
+		/what it pays/i.test(kept) &&
 		kept.includes('$33.86') &&
+		/Left 8:00\W*AM/i.test(kept) &&
+		/Got back 11:30\W*AM/i.test(kept) &&
+		kept.includes('Avery Lind, for driving') &&
+		kept.includes('$29.75') &&
 		kept.includes('odometer 1,000 → 1,057') &&
 		kept.includes('Cable, then the clinic'),
 	`it is kept as it was recorded (${saved})`
@@ -236,19 +267,21 @@ await run(() =>
 );
 await settle(2500);
 const before = await milesTyped();
-const filledIn = /** @type {{ note: string; left: string; title: string }} */ (
+const filledIn = /** @type {{ note: string; left: string; title: string; times: string }} */ (
 	await evaluate(`({
 		note: document.querySelector('#t-note')?.value ?? '',
 		left: document.querySelector('#t-left')?.value ?? '',
-		title: document.querySelector('main')?.innerText.includes('Change the trip') ? 'Change the trip' : ''
+		title: document.querySelector('main')?.innerText.includes('Change the trip') ? 'Change the trip' : '',
+		times: [...document.querySelectorAll('input[type="time"]')].map((f) => f.value).join(' ')
 	})`)
 );
 check(
 	before.join(' ') === '21 22 14' &&
 		filledIn.note === 'Cable, then the clinic' &&
 		filledIn.left === '1000' &&
+		filledIn.times === TIMES.join(' ') &&
 		filledIn.title === 'Change the trip',
-	`Change opens the trip as it was saved (${before.join(', ')}; ${filledIn.left}; ${filledIn.note})`
+	`Change opens the trip as it was saved (${before.join(', ')}; ${filledIn.left}; ${filledIn.times}; ${filledIn.note})`
 );
 await run(() => {
 	const second = /** @type {HTMLInputElement} */ (document.querySelectorAll('.mi input')[1]);

@@ -26,7 +26,7 @@
 		days: number;
 	};
 
-	// Time and mileage in one list, oldest first, because age is the only thing
+	// Time and travel in one list, oldest first, because age is the only thing
 	// that decides which to chase and it does not care which kind it is.
 	const rows = $derived<Row[]>(
 		[
@@ -49,13 +49,13 @@
 			...data.mileage.map((m) => ({
 				key: `m${m.travelled_on}`,
 				href: '/trips',
-				title: 'Mileage',
+				title: Number(m.hours) > 0 ? 'Mileage and drive time' : 'Mileage',
 				aside: `${m.trips} ${m.trips === 1 ? 'trip' : 'trips'}`,
 				detail: [day(m.travelled_on), m.places ? `legs assigned across ${m.places}` : null]
 					.filter(Boolean)
 					.join(' · '),
 				worth: m.worth,
-				measure: miles(m.miles),
+				measure: Number(m.hours) > 0 ? `${miles(m.miles)} · ${hours(m.hours)}` : miles(m.miles),
 				days: m.days
 			}))
 		].sort((a, b) => b.days - a.days)

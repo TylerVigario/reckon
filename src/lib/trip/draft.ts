@@ -10,6 +10,9 @@ export type StopDraft = {
 	siteId: string | null;
 	address: string | null;
 	visits: Visit[];
+	/** When it was reached and left, as a clock reads ("09:05"); empty where not recorded. */
+	arrived?: string;
+	departed?: string;
 };
 
 export type TripDraft = {
@@ -27,4 +30,8 @@ export type TripDraft = {
 	odometerStart: string;
 	odometerEnd: string;
 	note: string;
+	/** When it left and got back, as a clock reads, in `zone`; empty where not recorded. */
+	left?: string;
+	back?: string;
+	zone?: string;
 };

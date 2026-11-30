@@ -65,7 +65,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					.executeTakeFirstOrThrow();
 				return { id: was.id, repeat: true };
 			}
-			await writeStops(tx, row.id, trip, worked.legs, worked.serviceId);
+			await writeStops(tx, row.id, trip, worked);
 			return { id: row.id, repeat: false };
 		});
 		return Response.json({ id: made.id }, { status: made.repeat ? 200 : 201 });
