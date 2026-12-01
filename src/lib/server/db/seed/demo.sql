@@ -23,6 +23,11 @@ INSERT INTO operator (trading_name, short_name, singleton, timezone,
 VALUES ('Kestrel Field Services','KFS', true, 'America/Los_Angeles',
         28, 213, 'SR-ZZ-000-0000', 12);
 
+-- Its days are its own. Every date below counts from today where the business
+-- is, as reckon reads it, whatever zone this database or the machine seeding
+-- it keeps: current_date, and a date read as a moment, are the session's.
+DO $$ BEGIN PERFORM set_config('TimeZone', (SELECT timezone FROM operator), false); END $$;
+
 -- Avery owns it and works in it. Sam is employed, and Jordan is a contractor
 -- who takes some of the field work. One person in each of the three roles the
 -- schema starts every operator with. Avery has Full access, and Sam and
