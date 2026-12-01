@@ -7,12 +7,14 @@ import { lastConfirmed, rateIsStale } from '#lib/server/stale.ts';
 import { findClient, findSite } from '#lib/server/find.ts';
 import { areaPieces } from '#lib/server/tax-areas.ts';
 import { collecting, collectsIn, siteRate } from '#lib/server/tax-registrations.ts';
+import { freedBy, loadRadii, radiusOn } from '#lib/server/valuation/radius.ts';
 import type { LayoutServerLoad } from './$types';
 
 /**
  * One site, as each of its tabs heads it (+layout): what it is called, what is
  * charged there and how much has been worked there, and how many people to ask
- * for. Details is where it is and how far; Contacts, who to ask for; Tax, the
+ * for. Details is where it is and how far, and whether travel there is free;
+ * Contacts, who to ask for; Tax, the
  * area it is in and what is levied there.
  *
  * A site is the thing a jobsite rate, a mileage figure and a contact all hang
@@ -94,7 +96,7 @@ export const load: LayoutServerLoad = async ({ params }) => {
 		.executeTakeFirst();
 	if (!site) error(404, 'no such site');
 
-	const [people, worked, collects] = await Promise.all([
+	const [people, worked, collects, radii] = await Promise.all([
 		db
 			.selectFrom('site_contact')
 			.select((eb) => eb.cast<number>(eb.fn.countAll(), 'integer').as('n'))
@@ -111,8 +113,20 @@ export const load: LayoutServerLoad = async ({ params }) => {
 			.executeTakeFirstOrThrow(),
 		// Where the business collects tax: whether CDTFA is asked about the
 		// place a site moves to.
-		collecting(db)
+		collecting(db),
+		loadRadii(db)
 	]);
 
-	return { site, people: people.n, worked, collects };
+	// Whether travel here is free today: inside the free radius in force, by
+	// half its round trip (#lib/server/valuation/radius). Nothing to say where
+	// there is no radius.
+	const today = businessToday();
+	const radius = radiusOn(radii, today);
+	const roundTrip = site.typed_round_trip_miles ?? site.google_round_trip_miles;
+	const travel =
+		radius === null
+			? null
+			: { radius, known: roundTrip !== null, free: freedBy(radii, today, roundTrip) !== null };
+
+	return { site, people: people.n, worked, collects, travel };
 };

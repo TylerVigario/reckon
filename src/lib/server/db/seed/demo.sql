@@ -120,6 +120,11 @@ SELECT (SELECT id FROM service WHERE reckons_own = 'drive_time'), role.id, 'time
   FROM (VALUES ('Partner', 21.00), ('Employee', 24.00)) AS x(role, amount)
   JOIN role ON role.name = x.role;
 
+-- Kestrel doesn't bill travel near the base: within 15 miles, one way, since a
+-- month ago, so the clinic in Elverta (28 miles there and back) is driven free.
+-- Its visit forty days ago was before then, and billed.
+INSERT INTO free_radius (effective_from, miles) VALUES (current_date - 30, 15.0);
+
 -- Three stock items from one wholesaler. The raceway has no markup of its own,
 -- so it takes the operator's default.
 -- Counted in the two units the migrations start the list with, and a box of

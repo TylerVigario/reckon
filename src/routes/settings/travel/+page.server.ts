@@ -14,9 +14,14 @@ import type { PageServerLoad } from './$types';
  * its Prices with the rest of its prices. A service the business added that is
  * charged by the mile is priced on its own screen, and its rate is shown here
  * beside Mileage's.
+ *
+ * The free radius is how near the base travel bills nothing
+ * (#lib/server/valuation/radius): dated as a price is, the one in force, any
+ * about to take over, and what it was before.
  */
 export const load: PageServerLoad = async () => {
-	const [operator, mileage, driveTime, priced, clients] = await Promise.all([
+	const today = businessToday();
+	const [operator, mileage, driveTime, priced, clients, radii] = await Promise.all([
 		operatorRow(),
 		db
 			.selectFrom('service')
@@ -37,8 +42,15 @@ export const load: PageServerLoad = async () => {
 			.select(['id', 'name'])
 			.where('active', '=', true)
 			.orderBy('name')
+			.execute(),
+		db
+			.selectFrom('free_radius')
+			.select(['id', 'effective_from', 'miles'])
+			.orderBy('effective_from', 'desc')
 			.execute()
 	]);
+	// The radius in force is the latest started by today; one later is scheduled.
+	const current = radii.find((r) => r.effective_from <= today) ?? null;
 	const own = mileage.find((m) => m.reckons_own === 'mileage')!;
 	const everyClient = priced.filter(
 		(p) => p.client === null && mileage.some((m) => m.id === p.service_id)
@@ -73,6 +85,11 @@ export const load: PageServerLoad = async () => {
 			earlier: driving.filter((p) => p.state === 'superseded').length
 		},
 		clients,
-		today: businessToday()
+		radius: {
+			current,
+			scheduled: radii.filter((r) => r.effective_from > today).reverse(),
+			earlier: radii.filter((r) => current && r.effective_from < current.effective_from)
+		},
+		today
 	};
 };

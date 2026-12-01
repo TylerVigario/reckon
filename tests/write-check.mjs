@@ -464,6 +464,79 @@ await check(
 	200
 );
 
+console.log('\n  the free radius');
+// Days far from today, as for prices below: the harness's clock and the
+// database's can sit either side of midnight. The demo's radius, 15 miles from
+// a month ago, is left as it is.
+const radiusDay = (/** @type {number} */ n) =>
+	new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const RADIUS = '/api/settings/radius';
+await check(
+	'a free radius of no miles is refused',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '0', effective_from: radiusDay(40) } },
+	(r) => r.status === 400 && !!r.body?.errors?.miles
+);
+await check(
+	'one finer than a tenth of a mile is refused',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '15.25', effective_from: radiusDay(40) } },
+	(r) => r.status === 400 && !!r.body?.errors?.miles
+);
+await check(
+	'one from no day is refused',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '15' } },
+	(r) => r.status === 400 && !!r.body?.errors?.effective_from
+);
+const widened = await check(
+	'a free radius scheduled forty days out saves',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '20', effective_from: radiusDay(40) } },
+	201
+);
+await check(
+	'and is corrected, not doubled, before its day',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '18.5', effective_from: radiusDay(40) } },
+	(r) => r.status === 200 && r.body?.replaced === true && r.body?.id === widened.body?.id
+);
+if (widened.body?.id)
+	await check(
+		'a scheduled radius is taken back',
+		'DELETE',
+		`${RADIUS}/${widened.body.id}`,
+		undefined,
+		200
+	);
+const longAgo = await check(
+	'no free radius from a day long past saves',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '', effective_from: radiusDay(-400) } },
+	201
+);
+await check(
+	'that day has passed, so it is not rewritten',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '10', effective_from: radiusDay(-400) } },
+	(r) => r.status === 400 && !!r.body?.errors?.effective_from
+);
+if (longAgo.body?.id)
+	await check(
+		'nor taken back',
+		'DELETE',
+		`${RADIUS}/${longAgo.body.id}`,
+		undefined,
+		refused(AS_IT_STANDS)
+	);
+
 console.log('\n  clients and sites');
 await check(
 	'a client saves, addressed by slug',

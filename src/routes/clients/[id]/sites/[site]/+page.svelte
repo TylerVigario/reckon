@@ -5,7 +5,7 @@
 	import Octicon from '#lib/Octicon.svelte';
 	import AddressField from '#lib/AddressField.svelte';
 	import { parseSiteField } from '#lib/site-fields.ts';
-	import { miles } from '#lib/format.ts';
+	import { miles, radius } from '#lib/format.ts';
 	import { readJson, readProblem } from '#lib/json.ts';
 	import { resolve } from '$app/paths';
 	import type { Resolved } from '#lib/google.ts';
@@ -235,6 +235,28 @@
 	>
 		{#snippet caption()}Minutes, one way. Empty uses Google’s route.{/snippet}
 	</Detail>
+	{#if data.travel}
+		<div class="box-row kv">
+			<span class="kv-l">Travel</span>
+			<span class="kv-v">
+				<span>{data.travel.free ? 'Free' : 'Billed'}</span>
+				<span class="kv-s"
+					>{data.travel.free
+						? `Inside the free radius: ${radius(data.travel.radius)} one way from the base`
+						: data.travel.known
+							? `Beyond the free radius: ${radius(data.travel.radius)} one way from the base`
+							: `Its drive isn’t known, so it can’t be inside the free radius of ${radius(data.travel.radius)}`}</span
+				>
+			</span>
+			<span class="kv-end">
+				{#if !field}
+					<a class="ib" href={resolve('/settings/travel')} aria-label="Change it on Travel"
+						><Octicon name="pencil" /></a
+					>
+				{/if}
+			</span>
+		</div>
+	{/if}
 </section>
 
 <style>

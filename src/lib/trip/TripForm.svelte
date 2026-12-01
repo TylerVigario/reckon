@@ -5,7 +5,13 @@
 	import { focusFirstInvalid } from '#lib/work-fields.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { day as dayOf, miles as milesOf, secondsAsHours, took } from '#lib/format.ts';
+	import {
+		day as dayOf,
+		miles as milesOf,
+		radius as radiusOf,
+		secondsAsHours,
+		took
+	} from '#lib/format.ts';
 	import { inOrder } from '#lib/work-times.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
@@ -348,8 +354,13 @@
 		}))
 	});
 
+	/**
+	 * A leg's worth: what it bills and pays, and the free radius its client's
+	 * site is inside, which makes it bill nothing.
+	 */
+	type LegWorth = { billed: string | null; paid: string | null; free: string | null };
 	type Worth = {
-		legs: { billed: string | null; paid: string | null }[];
+		legs: LegWorth[];
 		rate: string | null;
 		rule: { pays_for: string; method: string; amount: string | null } | null;
 		billed: string | null;
@@ -362,7 +373,7 @@
 		 * in the vehicle, whoever drove first; null when none was recorded.
 		 */
 		time: {
-			legs: { billed: string | null; paid: string | null }[];
+			legs: LegWorth[];
 			seconds: number;
 			heads: number;
 			rate: string | null;
@@ -405,6 +416,35 @@
 		];
 		return mine.some((x) => x === null) ? null : sum(mine).toFixed(2);
 	};
+	/**
+	 * Whose share of a drive is free, inside the free radius: its radius, and
+	 * who, where only some of those it was for are.
+	 */
+	const freeFor = (i: number) => {
+		if (!worth) return null;
+		const mine = legs.flatMap((l, k) =>
+			l.drive === i && l.entityId ? [{ who: l.entityId, free: worth!.legs[k]?.free ?? null }] : []
+		);
+		const free = mine.filter((m) => m.free);
+		if (!free.length) return null;
+		return {
+			miles: free[0].free!,
+			only: free.length < mine.length ? free.map((m) => nameOf(m.who)).join(' and ') : null
+		};
+	};
+	/** How much of what the trip drove, and of its time, is free: inside the free radius. */
+	const freed = $derived.by(() => {
+		if (!worth) return null;
+		const miles = legs.filter((l, k) => worth!.legs[k]?.free);
+		const time = timeLegs.filter((l, k) => worth!.time?.legs[k]?.free);
+		const radius = [...worth.legs, ...(worth.time?.legs ?? [])].find((l) => l.free)?.free;
+		if (!radius) return null;
+		return {
+			radius,
+			miles: miles.length ? sum(miles.map((l) => l.miles)) : null,
+			seconds: time.reduce((n, l) => n + l.seconds, 0)
+		};
+	});
 
 	const vehicle = $derived(data.vehicles.find((v) => v.id === vehicleId) ?? null);
 	const serviceName = $derived(
@@ -847,12 +887,16 @@
 				{#each drives as d, i (d.key + i)}
 					{@const w = toWhom(i)}
 					{@const billed = billedFor(i)}
+					{@const free = freeFor(i)}
 					{@const bad = !!errors.miles && !milesOk(d.miles)}
 					<div class="box-row leg">
 						<span class="line">
 							<span class="what">
 								<span class="n">{w.who}</span>
 								<span class="sub">{d.from} → {d.to}{w.why ? `, ${w.why}` : ''}</span>
+								{#if free}<span class="sub"
+										>Free{free.only ? ` for ${free.only}` : ''}: within {radiusOf(free.miles)}</span
+									>{/if}
 							</span>
 							<span class="fig"
 								><span class="v" class:mut={billed === null}>{money(billed)}</span></span
@@ -956,6 +1000,10 @@
 						<span class="sub"
 							>{driven ? milesOf(driven.toString()) : '—'} of {serviceName}{worth?.rate
 								? ` at ${unitPrice(worth.rate)}`
+								: ''}{freed?.miles
+								? freed.miles.eq(driven ?? 0)
+									? `, all of it free within ${radiusOf(freed.radius)}`
+									: `, ${milesOf(freed.miles.toString())} of it free within ${radiusOf(freed.radius)}`
 								: ''}</span
 						>
 					</span>
@@ -968,7 +1016,11 @@
 							<span class="sub"
 								>{secondsAsHours(drove, 'allotted')}{worth?.time?.rate
 									? ` at ${unitPrice(worth.time.rate)} an hour`
-									: ''}{riders.length ? `, for ${riders.length + 1}` : ''}</span
+									: ''}{riders.length ? `, for ${riders.length + 1}` : ''}{freed?.seconds
+									? freed.seconds === drove
+										? `, all of it free`
+										: `, ${secondsAsHours(freed.seconds, 'allotted')} of it free`
+									: ''}</span
 							>
 						</span>
 						<span class="fig"><span class="v">{money(worth?.time?.billed ?? null)}</span></span>

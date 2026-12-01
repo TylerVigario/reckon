@@ -171,7 +171,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 
 	// What each client would have been charged driving out and back alone,
 	// which is what most systems would have billed -- at the same service and
-	// price its leg bills at.
+	// price its leg bills at, and nothing inside the free radius, where its
+	// leg is free alone too.
 	const mileRows = rows.filter((l) => l.miles !== null);
 	const timeRows = rows.filter((l) => l.seconds !== null);
 	const alone = new Map<string, Decimal | null>();
@@ -183,9 +184,11 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 		const rate = jobRate(priceOn(prices, l.serviceId, l.entityId, travelledOn), 1);
 		alone.set(
 			key,
-			service && l.roundTripMiles !== null
-				? billedAmount(service, rate, Ratio.of(l.roundTripMiles), places)
-				: null
+			worth.get(l.id)?.free
+				? Decimal.ZERO.round(places)
+				: service && l.roundTripMiles !== null
+					? billedAmount(service, rate, Ratio.of(l.roundTripMiles), places)
+					: null
 		);
 	}
 	const roundTrips = [...alone.values()].filter((x): x is Decimal => x !== null);
@@ -278,6 +281,17 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 		rider_names: riderNamed,
 		...shown
 	} = found;
+	// How much of it is free, inside the free radius on the day: the radius,
+	// and the miles it frees, every leg's or some.
+	const freeRows = rows.filter((l) => worth.get(l.id)?.free);
+	const freeMiles = sum(freeRows.map((l) => l.miles));
+	const free = freeRows.length
+		? {
+				radius: worth.get(freeRows[0].id)!.free!,
+				miles: freeMiles.toFixed(2),
+				all: freeRows.length === rows.filter((l) => l.entityId).length
+			}
+		: null;
 	const trip = {
 		...shown,
 		/** Who rode in it beside whoever drove, A to Z. */
@@ -285,6 +299,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 		miles: sum(mileRows.map((l) => l.miles)).toFixed(2),
 		billed: billed.toFixed(places),
 		round_trips: roundTrips.length ? sum(roundTrips).toFixed(places) : null,
+		free,
 		paid: withheld ? null : (paid?.toFixed(places) ?? null),
 		drive,
 		kept: field ? null : paidOut ? billed.add(timeBilled).sub(paidOut).toFixed(places) : null,
@@ -305,6 +320,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			rule: l.rule,
 			miles: l.miles!,
 			value: worth.get(l.id)?.billed?.toString() ?? null,
+			// The free radius its client's site is inside, which bills it nothing.
+			free: worth.get(l.id)?.free ?? null,
 			seconds: time?.seconds ?? null,
 			timeValue: time ? (worth.get(time.id)?.billed?.toString() ?? null) : null
 		};
@@ -316,6 +333,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				...trip,
 				billed: null,
 				round_trips: null,
+				free: null,
 				paid: null,
 				kept: null,
 				rule: null,
@@ -327,7 +345,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				}
 			},
 			stops,
-			legs: legs.map((l) => ({ ...l, value: null, timeValue: null })),
+			legs: legs.map((l) => ({ ...l, value: null, timeValue: null, free: null })),
 			offline: true,
 			as_of: new Date().toISOString()
 		};
