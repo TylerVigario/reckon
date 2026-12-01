@@ -13,8 +13,9 @@
  *   node tests/pay-check.mjs <base-url> <email>
  *
  * Pays Sam on the demo: everything Sam is owed, the trip in the Corolla among
- * it. Runs after offline-check, which changes that trip with no signal. Enters
- * internal work for Jordan last month, which no rule pays a contractor for.
+ * it, and the ride beside Avery to Woodland. Runs after offline-check, which
+ * changes that trip with no signal. Enters internal work for Jordan last month,
+ * which no rule pays a contractor for.
  *
  * Uses the browser on 9222, as console-check does.
  */
@@ -280,6 +281,12 @@ const { v: thisPayment, s: madeOf } = await totalRow();
 check(
 	owedPage.includes('Trip in the Corolla') && thisPayment !== '' && thisPayment !== '$0.00',
 	`what Sam is owed is ticked, the Corolla's trip among it (${thisPayment})`
+);
+// Sam rode beside Avery to Woodland a week ago: its 67 minutes pay Sam too, by
+// Sam's own rule, as wages.
+check(
+	/Drive time · 1\.12 hr · riding, 2 in the vehicle · \$24\.00 an hour/.test(owedPage),
+	"and Sam's ride in Avery's Tacoma, by Sam's own rule for the drive"
 );
 check(
 	/(^|\n)wages(\n|$)/i.test(owedPage) &&

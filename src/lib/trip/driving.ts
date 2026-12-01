@@ -40,6 +40,8 @@ export type Driving = {
 	/** The zone its times are read in: the driver's own, as a timer's are. */
 	zone: string;
 	driver: string;
+	/** Everyone else in the vehicle. */
+	riders: string[];
 	vehicleId: string | null;
 	/** Where it started and where it ends; null is the base. */
 	startAddress: string | null;
@@ -92,6 +94,8 @@ function readAll(): Driving[] {
 				typeof x.owner === 'string' &&
 				typeof x.zone === 'string' &&
 				typeof x.driver === 'string' &&
+				Array.isArray(x.riders) &&
+				x.riders.every((r) => typeof r === 'string') &&
 				orNull(x.vehicleId) &&
 				orNull(x.startAddress) &&
 				orNull(x.endAddress) &&
@@ -134,7 +138,7 @@ export function driving(): Driving | null {
 
 /** Sets a trip going: it left now. */
 export function leave(
-	t: Pick<Driving, 'zone' | 'driver' | 'vehicleId' | 'startAddress' | 'stops'>,
+	t: Pick<Driving, 'zone' | 'driver' | 'riders' | 'vehicleId' | 'startAddress' | 'stops'>,
 	now = Date.now()
 ): Driving {
 	const owner = currentOwner();
@@ -143,6 +147,7 @@ export function leave(
 	const d: Driving = {
 		...t,
 		// Copies: what is on screen is a $state proxy.
+		riders: [...t.riders],
 		stops: t.stops.map((s) => ({ ...s, visits: s.visits.map((v) => ({ ...v })) })),
 		id: crypto.randomUUID(),
 		owner,
@@ -283,6 +288,7 @@ export function toDraft(d: Driving): TripDraft {
 		clientUuid: d.id,
 		day: todayIn(d.zone, d.left),
 		driver: d.driver,
+		riders: [...d.riders],
 		vehicleId: d.vehicleId,
 		serviceId: null,
 		startAddress: d.startAddress,

@@ -4385,7 +4385,9 @@ DECLARE c text;
 BEGIN
   BEGIN
     EXECUTE stmt;
-  EXCEPTION WHEN check_violation THEN
+  -- The class, check_violation among it: a rule that something stands is an
+  -- integrity violation, and still names the rule that refused it.
+  EXCEPTION WHEN integrity_constraint_violation THEN
     GET STACKED DIAGNOSTICS c = CONSTRAINT_NAME;
     IF c = want THEN
       RAISE NOTICE '  refused   %', label;
@@ -4644,5 +4646,81 @@ SELECT must_fail($q$
           '88888888-0000-4000-8000-000000000062','88888888-0000-4000-8000-000000000062',
           1, 'Both', 'guaranteed_payment')
 $q$, 'one item paying a trip''s miles and its time');
+
+\echo ''
+\echo '=== 63. everyone in the vehicle ==='
+-- A trip names everyone in it: whoever drove, and each rider beside them, as
+-- a team entry names its crew. Whoever drove is not a rider too. Who rode
+-- stands once the trip's time is billed or paid, since it set what was billed
+-- at the head count and who was paid for the drive; its miles are the
+-- vehicle's, and billing them leaves who rode as it was.
+INSERT INTO trip (id, travelled_on, driven_by, created_by) VALUES
+  ('88888888-0000-4000-8000-000000000063','2026-10-08',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('88888888-0000-4000-8000-000000000064','2026-10-09',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('88888888-0000-4000-8000-000000000065','2026-10-10',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1');
+SELECT refused_by($q$
+  INSERT INTO trip_rider (trip_id, user_id)
+  VALUES ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a1')
+$q$, 'a_driver_is_not_a_rider', 'whoever drove, as a rider too');
+SELECT must_pass($q$
+  INSERT INTO trip_rider (trip_id, user_id)
+  VALUES ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2')
+$q$, 'Sam riding beside Avery');
+SELECT must_fail($q$
+  INSERT INTO trip_rider (trip_id, user_id)
+  VALUES ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2')
+$q$, 'the same rider twice');
+SELECT refused_by($q$
+  UPDATE trip SET driven_by = 'a0a0a0a0-0000-4000-8000-0000000000a2'
+   WHERE id = '88888888-0000-4000-8000-000000000063'
+$q$, 'a_driver_is_not_a_rider', 'the rider made the driver, and riding still');
+SELECT must_pass($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000063'
+$q$, 'a rider taken off a trip nothing has billed or paid');
+INSERT INTO trip_rider (trip_id, user_id) VALUES
+  ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2'),
+  ('88888888-0000-4000-8000-000000000064','a0a0a0a0-0000-4000-8000-0000000000a2'),
+  ('88888888-0000-4000-8000-000000000065','a0a0a0a0-0000-4000-8000-0000000000a2');
+
+-- The first's time is paid to Sam, for riding; the second's is on an invoice;
+-- only the third's miles are.
+INSERT INTO person_payment (id, user_id, paid_on, how, client_uuid, created_by) VALUES
+  ('f0f0f0f0-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2','2026-10-11',
+   'Bank transfer','f1f1f1f1-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO person_payment_item (payment_id, user_id, drive_trip_id, amount, said, paid_as)
+VALUES ('f0f0f0f0-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2',
+        '88888888-0000-4000-8000-000000000063', 12.00, 'Drive time · 0.50 hr', 'wages');
+INSERT INTO trip_leg (id, trip_id, seq, seconds, entity_id, service_id) VALUES
+  ('88888888-0000-4000-8000-0000000000b4','88888888-0000-4000-8000-000000000064', 1, 1800,
+   '44444444-4444-4444-4444-444444444444',
+   (SELECT id FROM service WHERE reckons_own = 'drive_time'));
+INSERT INTO trip_leg (id, trip_id, seq, miles, entity_id, service_id) VALUES
+  ('88888888-0000-4000-8000-0000000000b5','88888888-0000-4000-8000-000000000065', 1, 12,
+   '44444444-4444-4444-4444-444444444444',
+   (SELECT id FROM service WHERE reckons_own = 'mileage'));
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('77777777-0000-4000-8000-000000000063','INV-0463',
+   '44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount, trip_leg_id, sale_kind_id) VALUES
+  ('77777777-0000-4000-8000-000000000063', 1, 'service', 'Drive time, for two', 0.5, 75.00, 37.50,
+   '88888888-0000-4000-8000-0000000000b4', NULL),
+  ('77777777-0000-4000-8000-000000000063', 2, 'service', 'Mileage', 12, 0.66, 7.92,
+   '88888888-0000-4000-8000-0000000000b5', NULL);
+SELECT refused_by($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000063'
+$q$, 'who_rode_stands', 'a rider taken off a trip whose time is paid');
+SELECT refused_by($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000064'
+$q$, 'who_rode_stands', 'a rider taken off a trip whose time is billed');
+SELECT refused_by($q$
+  UPDATE trip_rider SET trip_id = '88888888-0000-4000-8000-000000000062'
+   WHERE trip_id = '88888888-0000-4000-8000-000000000064'
+$q$, 'who_rode_stands', 'a rider moved off a billed trip onto another');
+SELECT must_pass($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000065'
+$q$, 'a rider taken off a trip whose miles alone are billed');
 
 \echo 'All guards hold.'

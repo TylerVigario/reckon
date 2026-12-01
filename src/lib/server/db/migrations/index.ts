@@ -29,6 +29,7 @@ import * as aCapCountsWhatItsServiceChargesBy from './20261128T1950Z_a_cap_count
 import * as mileageIsReckonsOwn from './20261129T2344Z_mileage_is_reckons_own.ts';
 import * as driveTimeIsAWord from './20261130T0129Z_drive_time_is_a_word.ts';
 import * as aDriveTakesTime from './20261130T0130Z_a_drive_takes_time.ts';
+import * as everyoneInTheVehicle from './20261201T0600Z_everyone_in_the_vehicle.ts';
 
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261117T1405Z_the_schema_as_it_stands': theSchemaAsItStands,
@@ -47,5 +48,6 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261128T1950Z_a_cap_counts_what_its_service_charges_by': aCapCountsWhatItsServiceChargesBy,
 	'20261129T2344Z_mileage_is_reckons_own': mileageIsReckonsOwn,
 	'20261130T0129Z_drive_time_is_a_word': driveTimeIsAWord,
-	'20261130T0130Z_a_drive_takes_time': aDriveTakesTime
+	'20261130T0130Z_a_drive_takes_time': aDriveTakesTime,
+	'20261201T0600Z_everyone_in_the_vehicle': everyoneInTheVehicle
 };

@@ -23,6 +23,8 @@ export type TripDraft = {
 	clientUuid: string | null;
 	day: string;
 	driver: string;
+	/** Everyone else in the vehicle. */
+	riders: string[];
 	vehicleId: string | null;
 	serviceId: string | null;
 	startAddress: string | null;

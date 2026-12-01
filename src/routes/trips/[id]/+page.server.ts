@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { Decimal, Ratio, sum } from '#lib/decimal.ts';
 import { db } from '#lib/server/db/index.ts';
-import { townsOf } from '#lib/server/trips.ts';
+import { riderNames, ridersOf, townsOf } from '#lib/server/trips.ts';
 import { loadCatalogue, valueLegs } from '#lib/server/valuation/load.ts';
 import { billedAmount, jobRate, priceOn } from '#lib/server/valuation/pricing.ts';
 import { ruleOn } from '#lib/server/valuation/pay.ts';
@@ -21,11 +21,13 @@ import type { PageServerLoad } from './$types';
  * the difference between 57 miles and 70.
  *
  * Each leg of miles shows beside it the leg of the same drive's time for the
- * same client, where its times were recorded: its time bills as Drive time,
- * and all of it pays whoever drove, a client's drive or nobody's.
+ * same client, where its times were recorded: its time bills as Drive time at
+ * the head count, and all of it pays everyone in the vehicle, a client's drive
+ * or nobody's.
  *
- * Someone with Field sees a trip they drove (#lib/access), and what its vehicle
- * paid only where the vehicle is theirs: another's pay is theirs to see. What
+ * Someone with Field sees a trip they drove or rode in (#lib/access), and what
+ * it paid only themselves: what its vehicle paid where the vehicle is theirs,
+ * and what they were paid for the drive. Another's pay is theirs to see. What
  * the business kept is not shown them.
  *
  * KEPT FOR NO SIGNAL (#lib/offline-copy), it is the drive -- its stops, its
@@ -83,6 +85,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			'vehicle.owner_id',
 			'owner.name as owner',
 			'trip.driven_by',
+			ridersOf(eb.ref('trip.id')).as('riders'),
+			riderNames(eb.ref('trip.id')).as('rider_names'),
 			'trip.created_by'
 		])
 		.where('trip.id', '=', params.id)
@@ -90,7 +94,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 	const field = fieldOnly(locals);
 	const me = locals.user!.id;
 	if (!found) error(404, 'no such trip');
-	if (field && found.driven_by !== me) {
+	if (field && found.driven_by !== me && !found.riders.includes(me)) {
 		await refusedForAccess({ locals, route, request });
 		error(404, 'no such trip');
 	}
@@ -148,6 +152,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 	]);
 
 	const travelledOn = found.travelled_on;
+	// Everyone in the vehicle: whoever drove, then each rider.
+	const aboard = [found.driven_by, ...found.riders];
 	const [worth, { services, prices, rules, people }, places] = await Promise.all([
 		valueLegs(
 			db,
@@ -156,7 +162,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				travelledOn,
 				vehicleId: found.vehicle_id,
 				vehicleOwnerId: found.owner_id,
-				drivenBy: found.driven_by
+				aboard
 			}))
 		),
 		loadCatalogue(db),
@@ -207,44 +213,75 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			? { pays_for: used[0].paysFor, method: used[0].method, amount: used[0].amount }
 			: null;
 
-	// Its time: what it bills as Drive time, and what it pays whoever drove,
-	// known only when every leg's pay is.
-	const driver = {
-		id: found.driven_by,
-		roleId: people.find((p) => p.id === found.driven_by)?.roleId ?? null
-	};
+	// Its time: what it bills as Drive time, at the head count, and what it
+	// pays each person in the vehicle, known only when every leg's pay is.
+	// The riders' ids and names come in the same order, by name.
+	const nameOf = (id: string) =>
+		id === found.driven_by
+			? (found.driver ?? '')
+			: (found.rider_names[found.riders.indexOf(id)] ?? '');
 	const timeBilled = sum(timeRows.map((l) => worth.get(l.id)?.billed ?? null));
-	const timePays = timeRows.map((l) => worth.get(l.id)?.paid ?? null);
-	const timePaid = timePays.every((x) => x !== null) ? sum(timePays) : null;
-	const timeUsed = [
-		...new Set(
-			timeRows.map((l) => ruleOn(rules, l.serviceId!, driver, l.entityId, 'time', travelledOn))
-		)
-	];
+	const each = aboard.map((u) => {
+		const pays = timeRows.map(
+			(l) => worth.get(l.id)?.each.find((e) => e.userId === u)?.paid ?? null
+		);
+		const person = { id: u, roleId: people.find((p) => p.id === u)?.roleId ?? null };
+		const used = [
+			...new Set(
+				timeRows.map((l) => ruleOn(rules, l.serviceId!, person, l.entityId, 'time', travelledOn))
+			)
+		];
+		return {
+			id: u,
+			name: nameOf(u),
+			drove: u === found.driven_by,
+			paid: pays.every((x) => x !== null) ? sum(pays) : null,
+			rule:
+				used.length === 1 && used[0]
+					? { pays_for: used[0].paysFor, method: used[0].method, amount: used[0].amount }
+					: null
+		};
+	});
+	const timePaid = each.every((e) => e.paid !== null) ? sum(each.map((e) => e.paid)) : null;
 	const drive = timeRows.length
 		? {
 				seconds: timeRows.reduce((n, l) => n + (l.seconds ?? 0), 0),
+				heads: aboard.length,
 				billed: timeBilled.toFixed(places),
-				paid: timePaid?.toFixed(places) ?? null,
-				rule:
-					timeUsed.length === 1 && timeUsed[0]
-						? {
-								pays_for: timeUsed[0].paysFor,
-								method: timeUsed[0].method,
-								amount: timeUsed[0].amount
-							}
-						: null
+				// All of it, but not to someone with Field when anyone else was in it:
+				// it would tell them what the others were paid.
+				paid: field && aboard.length > 1 ? null : (timePaid?.toFixed(places) ?? null),
+				// What each was paid is theirs: someone with Field sees only their own.
+				people: each.map((e) => {
+					const withheld = field && e.id !== me;
+					return {
+						id: e.id,
+						name: e.name,
+						drove: e.drove,
+						paid: withheld ? null : (e.paid?.toFixed(places) ?? null),
+						rule: withheld ? null : e.rule,
+						withheld
+					};
+				})
 			}
 		: null;
-	// What it pays out: the vehicle, where it names one, and whoever drove.
+	// What it pays out: the vehicle, where it names one, and everyone in it.
 	const vehiclePaid = found.vehicle_id ? paid : Decimal.ZERO;
 	const paidOut = vehiclePaid && timePaid ? vehiclePaid.add(timePaid) : null;
 
 	// Another person's vehicle pay is theirs, not Field's to see.
 	const withheld = field && found.owner_id !== null && found.owner_id !== me;
-	const { driven_by: _driver, created_by, ...shown } = found;
+	const {
+		driven_by: _driver,
+		created_by,
+		riders: _riders,
+		rider_names: riderNamed,
+		...shown
+	} = found;
 	const trip = {
 		...shown,
+		/** Who rode in it beside whoever drove, A to Z. */
+		riders: riderNamed,
 		miles: sum(mileRows.map((l) => l.miles)).toFixed(2),
 		billed: billed.toFixed(places),
 		round_trips: roundTrips.length ? sum(roundTrips).toFixed(places) : null,
@@ -282,7 +319,12 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				paid: null,
 				kept: null,
 				rule: null,
-				drive: drive && { ...drive, billed: null, paid: null, rule: null }
+				drive: drive && {
+					...drive,
+					billed: null,
+					paid: null,
+					people: drive.people.map((p) => ({ ...p, paid: null, rule: null }))
+				}
 			},
 			stops,
 			legs: legs.map((l) => ({ ...l, value: null, timeValue: null })),

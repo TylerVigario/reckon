@@ -79,6 +79,10 @@
 		return theirs.length === 1 ? theirs[0].id : null;
 	};
 	let vehicleId = $state<string | null>(untrack(() => (was ? was.vehicleId : usual(driver))));
+	/** Everyone else in the vehicle: its time bills for each of them, and pays each. */
+	let riders = $state<string[]>(untrack(() => was?.riders ?? []));
+	const others = $derived(data.team.filter((p) => p.id !== driver));
+	const nameIn = (id: string) => data.team.find((p) => p.id === id)?.name ?? '';
 	const lastOf = $derived(data.last[driver] === vehicleId && vehicleId !== null);
 	// Mileage unless the trip names another: a trip bills its miles as it.
 	let serviceId = $state<string | null>(
@@ -313,6 +317,7 @@
 		client_uuid: clientUuid,
 		travelled_on: day,
 		driven_by: driver,
+		riders: [...riders],
 		vehicle_id: vehicleId,
 		service_id: data.services.length > 1 ? serviceId : null,
 		start_address: startAddress,
@@ -352,12 +357,20 @@
 		kept: string | null;
 		/** Another person's vehicle pay, not told to someone with Field (#lib/access). */
 		withheld: boolean;
-		/** Its time, billed as Drive time and paid to whoever drove; null when none was recorded. */
+		/**
+		 * Its time, billed as Drive time at the head count and paid to each person
+		 * in the vehicle, whoever drove first; null when none was recorded.
+		 */
 		time: {
 			legs: { billed: string | null; paid: string | null }[];
 			seconds: number;
+			heads: number;
 			rate: string | null;
-			rule: { pays_for: string; method: string; amount: string | null } | null;
+			people: {
+				id: string;
+				paid: string | null;
+				rule: { pays_for: string; method: string; amount: string | null } | null;
+			}[];
 			billed: string | null;
 			paid: string | null;
 		} | null;
@@ -450,6 +463,7 @@
 					clientUuid,
 					day,
 					driver,
+					riders,
 					vehicleId,
 					serviceId,
 					startAddress,
@@ -570,12 +584,34 @@
 								onchange={() => {
 									driver = p.id;
 									vehicleId = usual(p.id);
+									riders = riders.filter((r) => r !== p.id);
 								}}
 							/>
 							<span class="rad-t">{p.name}</span>
 						</label>
 					{/each}
 				</fieldset>
+				{#if others.length}
+					<fieldset class="fc">
+						<legend class="fc-l">Also in the vehicle</legend>
+						<p class="fc-c">Its drive time bills for everyone in it, and pays each of them.</p>
+						{#each others as p (p.id)}
+							<label class="chk">
+								<input
+									type="checkbox"
+									name="t-riders"
+									value={p.id}
+									checked={riders.includes(p.id)}
+									onchange={(e) =>
+										(riders = e.currentTarget.checked
+											? [...riders, p.id]
+											: riders.filter((r) => r !== p.id))}
+								/>
+								<span class="chk-t">{p.name}</span>
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
 				<div class="fc">
 					<label class="fc-l" for="t-vehicle">In</label>
 					{#if data.vehicles.length}
@@ -789,7 +825,7 @@
 				</ol>
 				<p class="sub when">
 					Times as the clock read, each after the one before. A drive with both ends takes its time,
-					which bills as Drive time and pays whoever drove.
+					which bills as Drive time and pays everyone in the vehicle.
 				</p>
 				{#if errors.stops}<div class="err">{@render wrong('stops')}</div>{/if}
 				{#if errors.times}<div class="err">{@render wrong('times')}</div>{/if}
@@ -932,31 +968,40 @@
 							<span class="sub"
 								>{secondsAsHours(drove, 'allotted')}{worth?.time?.rate
 									? ` at ${unitPrice(worth.time.rate)} an hour`
-									: ''}</span
+									: ''}{riders.length ? `, for ${riders.length + 1}` : ''}</span
 							>
 						</span>
 						<span class="fig"><span class="v">{money(worth?.time?.billed ?? null)}</span></span>
 					</div>
-					<div class="box-row line">
-						<span class="what">
-							<span class="n"
-								>{data.people.find((p) => p.id === driver)?.name ?? 'Whoever drove'}, for driving</span
-							>
-							<span class="sub">
-								{#if worth?.time?.rule}
-									{@const r = paysWhat(worth.time.rule, { money, unitPrice })}
-									{r.v}
-									{r.x}
-								{:else if worth?.time && worth.time.paid === null}
-									No time rule on Drive time reaches them
-								{:else}
-									By each leg’s own rule
-								{/if}
+					{#each [driver, ...riders] as id, k (id)}
+						{@const p = worth?.time?.people[k]?.id === id ? worth.time.people[k] : null}
+						{@const theirs = !data.field || id === data.me}
+						<div class="box-row line">
+							<span class="what">
+								<span class="n"
+									>{nameIn(id) || 'Whoever drove'}, for {k === 0 ? 'driving' : 'riding along'}</span
+								>
+								<span class="sub">
+									{#if !theirs}
+										What it pays them is theirs to see
+									{:else if p?.rule}
+										{@const r = paysWhat(p.rule, { money, unitPrice })}
+										{r.v}
+										{r.x}
+									{:else if p && p.paid === null}
+										No time rule on Drive time reaches them
+									{:else if p}
+										By each leg’s own rule
+									{/if}
+								</span>
 							</span>
-						</span>
-						{#if worth?.time && worth.time.paid === null}<span class="lab warn">No rule</span>{/if}
-						<span class="fig"><span class="v">{money(worth?.time?.paid ?? null)}</span></span>
-					</div>
+							{#if theirs && p && p.paid === null}<span class="lab warn">No rule</span>{/if}
+							<span class="fig"
+								><span class="v" class:mut={!theirs}>{theirs ? money(p?.paid ?? null) : '—'}</span
+								></span
+							>
+						</div>
+					{/each}
 				{:else if stops.length}
 					<div class="box-row line">
 						<span class="what">

@@ -2,11 +2,11 @@ import { monthOf } from '#lib/format.ts';
 import { sum } from '#lib/decimal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { businessToday } from '#lib/server/calendar.ts';
-import { townsOf } from '#lib/server/trips.ts';
+import { riderNames, ridersOf, townsOf } from '#lib/server/trips.ts';
 import { loadCatalogue, valueLegs } from '#lib/server/valuation/load.ts';
 import { jobRate, priceOn } from '#lib/server/valuation/pricing.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
-import { fieldOnly } from '#lib/server/mine.ts';
+import { fieldOnly, theirTrips } from '#lib/server/mine.ts';
 import { keptTrips } from '#lib/server/kept.ts';
 import { isOfflineCopy } from '#lib/offline-copy.ts';
 import type { PageServerLoad } from './$types';
@@ -18,7 +18,7 @@ import type { PageServerLoad } from './$types';
  * that caused it -- which is what stops two nearby sites being charged a full
  * round trip each (on the seeded trip, 70 miles for 57 driven). "Every mile
  * assigned" means no leg is left without a client. Someone with Field sees the
- * trips they drove (#lib/access).
+ * trips they drove or rode in (#lib/access).
  *
  * KEPT FOR NO SIGNAL (#lib/offline-copy), it is the trips the person drove that
  * can still be put right (#lib/server/kept), Full's own too, and nothing of
@@ -42,6 +42,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			'trip.id',
 			'trip.travelled_on',
 			'user.name as driver',
+			riderNames(eb.ref('trip.id')).as('riders'),
 			'vehicle.name as vehicle',
 			townsOf(eb.ref('trip.id')).as('stops'),
 			eb
@@ -71,7 +72,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 				: eb.and([
 						eb('trip.travelled_on', '>=', from),
 						eb('trip.travelled_on', '<', to),
-						...(field ? [eb('trip.driven_by', '=', me)] : [])
+						...(field ? [theirTrips(eb, me)] : [])
 					])
 		)
 		.orderBy('trip.travelled_on', 'desc')
@@ -91,13 +92,19 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 					'trip_leg.miles',
 					'trip_leg.seconds',
 					'trip.travelled_on as travelledOn',
+					'trip.driven_by as driverId',
+					ridersOf(eb.ref('trip.id')).as('riders'),
 					eb('invoice_line.invoice_id', 'is not', null).$castTo<boolean>().as('invoiced')
 				])
 				.where('trip_leg.trip_id', '=', (eb) => eb.fn.any(eb.val(found.map((f) => f.id))))
 				.execute()
 		: [];
 	const [worth, catalogue, places] = await Promise.all([
-		valueLegs(db, legs),
+		// Its time at the head count: everyone in the vehicle.
+		valueLegs(
+			db,
+			legs.map((l) => ({ ...l, aboard: [l.driverId, ...l.riders] }))
+		),
 		loadCatalogue(db),
 		moneyPlaces()
 	]);

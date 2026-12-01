@@ -10,6 +10,8 @@ export type TripInput = {
 	clientUuid: string;
 	travelledOn: string;
 	drivenBy: string;
+	/** Everyone else in the vehicle, as a team entry names its crew: none, alone. */
+	riders: string[];
 	vehicleId: string | null;
 	serviceId: string | null;
 	startAddress: string | null;
@@ -48,6 +50,15 @@ export function readTrip(
 			? body.travelled_on
 			: no('travelled_on', 'Which day it was driven.');
 	const drivenBy = id(body.driven_by) ?? no('driven_by', 'Who drove.');
+	// Who else was in it. Someone named twice is in it once, as on a team.
+	const rode =
+		body.riders === null || body.riders === undefined
+			? []
+			: Array.isArray(body.riders) && body.riders.every((r) => id(r) !== null)
+				? [...new Set((body.riders as string[]).map((r) => id(r)!))]
+				: no('riders', 'Who else was in it, by their ids.');
+	if (rode && drivenBy && rode.includes(drivenBy))
+		no('riders', 'Whoever drove is in it already: a rider is someone else.');
 	const optionalId = (field: string) =>
 		body[field] === null || body[field] === undefined || body[field] === ''
 			? null
@@ -190,6 +201,7 @@ export function readTrip(
 			clientUuid: clientUuid!,
 			travelledOn: travelledOn!,
 			drivenBy: drivenBy!,
+			riders: rode!,
 			vehicleId,
 			serviceId,
 			startAddress,

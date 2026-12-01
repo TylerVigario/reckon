@@ -58,7 +58,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			: (text(body.note, 500) ?? no('note', 'At most 500 characters.'));
 	const entries = ids(body.entries ?? []) ?? no('entries', 'The entries it covers, by their ids.');
 	const trips = ids(body.trips ?? []) ?? no('trips', 'The trips it covers, by their ids.');
-	// A trip's time, paid to whoever drove it, apart from its miles to the vehicle.
+	// A trip's time, paid to someone in it, apart from its miles to the vehicle.
 	const drives =
 		ids(body.drives ?? []) ?? no('drives', 'The trips whose drive time it covers, by their ids.');
 

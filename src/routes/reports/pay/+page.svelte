@@ -4,7 +4,7 @@
 	import Segmented from '#lib/Segmented.svelte';
 	import { page } from '$app/state';
 	import { reportTabs } from '#lib/section-tabs.ts';
-	import { dated, day, hours, miles, took } from '#lib/format.ts';
+	import { dated, day, hours, miles, names, took } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { PAID_AS_WORDS, type PaidAs } from '#lib/pay-words.ts';
 	import type { PageProps } from './$types';
@@ -73,12 +73,13 @@
 			.filter(Boolean)
 			.join(' · ');
 	// A trip's miles pay whoever owns the vehicle, so that is who it names; its
-	// time, where it was recorded, pays whoever drove.
+	// time, where it was recorded, pays whoever drove, and anyone riding beside.
 	const drove = (t: {
 		vehicle: string | null;
 		owner: string | null;
 		miles: string;
 		driver: string | null;
+		riders: string[];
 		seconds: number;
 	}) =>
 		[
@@ -88,7 +89,9 @@
 					? `${t.owner} · for the ${t.vehicle}`
 					: `The business's ${t.vehicle}`,
 			miles(t.miles),
-			t.seconds ? `${t.driver ?? 'whoever drove'} for ${took(t.seconds)} driving` : null
+			t.seconds
+				? `${t.driver ?? 'whoever drove'}${t.riders.length ? `, with ${names(t.riders)},` : ''} for ${took(t.seconds)} driving`
+				: null
 		]
 			.filter(Boolean)
 			.join(' · ');

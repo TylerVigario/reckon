@@ -20,7 +20,7 @@ import type { TaxPiece } from './db/tax-pieces.ts';
 import { chargedOn, type Collected } from './sales-tax.ts';
 import { dated, daysAgo, names } from '#lib/format.ts';
 import { crewNames } from './choices.ts';
-import { townsOf } from './trips.ts';
+import { riderNames, ridersOf, townsOf } from './trips.ts';
 import { owed, recordedFor } from './pay.ts';
 import { PAID_AS_ORDER, type PaidAs } from '#lib/pay-words.ts';
 import { Ratio } from '#lib/decimal.ts';
@@ -284,7 +284,7 @@ export type PersonOwed = {
 
 /**
  * A trip's miles, and what they paid the vehicle they were driven in; and its
- * time, where it was recorded, and what it paid whoever drove.
+ * time, where it was recorded, and what it paid everyone in the vehicle.
  */
 export type PayTrip = {
 	trip_id: string;
@@ -294,16 +294,21 @@ export type PayTrip = {
 	/** Whose the vehicle is; null for the business's, or for none recorded. */
 	owner: string | null;
 	miles: string;
-	/** Who drove it, and the seconds of its time recorded: 0 for none. */
+	/** Who drove it, who rode beside them, and the seconds of its time recorded: 0 for none. */
 	driver: string | null;
+	riders: string[];
 	seconds: number;
 	earned: string | null;
-	/** All it pays: the vehicle and whoever drove. */
+	/** All it pays: the vehicle and everyone in it. */
 	paid: string | null;
 	vehicle_paid: string | null;
+	/** What its time paid everyone in it, once each of them is known. */
 	drive_paid: string | null;
-	/** What whoever drove is paid as: as a payment recorded it, or as their role says. */
-	drive_paid_as: PaidAs | null;
+	/**
+	 * What its time paid each of them, whoever drove first, and what as: as a
+	 * payment recorded it, or as their role says. None where no time was recorded.
+	 */
+	drive: { paid: string | null; paid_as: PaidAs | null }[];
 	kept: string | null;
 	recorded: string | null;
 	paid_by: PaidBy[];
@@ -459,7 +464,7 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 	const trips = await tripsPaid(p, places, first, paysAs);
 	for (const x of trips) {
 		owe('reimbursement', x.vehicle_paid === null ? null : Decimal.from(x.vehicle_paid));
-		owe(x.drive_paid_as, x.drive_paid === null ? null : Decimal.from(x.drive_paid));
+		for (const d of x.drive) owe(d.paid_as, d.paid === null ? null : Decimal.from(d.paid));
 	}
 	const all = [...jobs, ...trips];
 	const due = sumAll(all.map((j) => j.paid));
@@ -493,8 +498,8 @@ const orderOf = (as: PaidAs | null) =>
 /**
  * The month's trips, each with what its legs billed and what they paid the
  * vehicle's owner (0024): nothing for the business's own, and not known for a
- * trip that does not say what it was driven in. And what its time paid
- * whoever drove it (#222), where its time was recorded.
+ * trip that does not say what it was driven in. And what its time paid each
+ * person in the vehicle (#222), where its time was recorded.
  */
 async function tripsPaid(
 	p: Period,
@@ -516,7 +521,9 @@ async function tripsPaid(
 			'vehicle.owner_id',
 			'owner.name as owner',
 			'trip.driven_by',
-			'driver.name as driver'
+			'driver.name as driver',
+			ridersOf(eb.ref('trip.id')).as('rider_ids'),
+			riderNames(eb.ref('trip.id')).as('riders')
 		])
 		.where((eb) => eb.between('trip.travelled_on', p.start, p.end))
 		.orderBy('trip.travelled_on')
@@ -544,7 +551,7 @@ async function tripsPaid(
 				travelledOn: f.travelled_on,
 				vehicleId: f.vehicle_id,
 				vehicleOwnerId: f.owner_id,
-				drivenBy: f.driven_by
+				aboard: [f.driven_by, ...f.rider_ids]
 			};
 		})
 	);
@@ -568,10 +575,23 @@ async function tripsPaid(
 		};
 		const vehicleKept = f.owner_id ? recorded.get(`${f.owner_id}:${f.id}`) : undefined;
 		const vehiclePaid = vehicleKept ? vehicleKept.amount : live(miled);
-		const driveKept = timed.length ? recorded.get(`${f.driven_by}:drive:${f.id}`) : undefined;
-		const drivePaid = !timed.length ? Decimal.ZERO : driveKept ? driveKept.amount : live(timed);
+		// Its time, to each of them: as a payment recorded it, or as it works out now.
+		const drive = timed.length
+			? [f.driven_by, ...f.rider_ids].map((u) => {
+					const was = recorded.get(`${u}:drive:${f.id}`);
+					const pays = timed.map(
+						(l) => worth.get(l.id)?.each.find((e) => e.userId === u)?.paid ?? null
+					);
+					return {
+						was,
+						paid: was ? was.amount : pays.every((x) => x !== null) ? sum(pays) : null,
+						paid_as: was?.paidAs ?? paysAs.get(u) ?? null
+					};
+				})
+			: [];
+		const drivePaid = drive.every((d) => d.paid !== null) ? sum(drive.map((d) => d.paid)) : null;
 		const paid = vehiclePaid && drivePaid ? vehiclePaid.add(drivePaid) : null;
-		const kept = [vehicleKept, driveKept].filter((k) => k !== undefined);
+		const kept = [vehicleKept, ...drive.map((d) => d.was)].filter((k) => k !== undefined);
 		return {
 			trip_id: f.id,
 			job: f.towns ?? 'No stops recorded',
@@ -580,12 +600,13 @@ async function tripsPaid(
 			owner: f.owner,
 			miles: sum(miled.map((l) => l.miles)).toFixed(2),
 			driver: f.driver,
+			riders: f.riders,
 			seconds: timed.reduce((n, l) => n + (l.seconds ?? 0), 0),
 			earned: earned?.toFixed(places) ?? null,
 			paid: paid?.toFixed(places) ?? null,
 			vehicle_paid: vehiclePaid?.toFixed(places) ?? null,
 			drive_paid: timed.length ? (drivePaid?.toFixed(places) ?? null) : null,
-			drive_paid_as: driveKept?.paidAs ?? paysAs.get(f.driven_by) ?? null,
+			drive: drive.map((d) => ({ paid: d.paid?.toFixed(places) ?? null, paid_as: d.paid_as })),
 			kept: earned !== null && paid !== null ? earned.sub(paid).toFixed(places) : null,
 			recorded: kept.length ? sum(kept.map((k) => k.amount)).toFixed(places) : null,
 			paid_by: paidBy(kept, first)

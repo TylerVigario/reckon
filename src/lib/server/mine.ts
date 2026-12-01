@@ -27,3 +27,17 @@ export const theirWork = (
 			eb.selectFrom('time_entry_crew').select('time_entry_id').where('user_id', '=', userId)
 		)
 	]);
+
+/**
+ * Trips someone was in: those they drove, and those they rode in beside whoever
+ * did, as team work they were on is theirs. A condition on trip, for a query's
+ * where: `.where((eb) => theirTrips(eb, userId))`.
+ */
+export const theirTrips = (
+	eb: ExpressionBuilder<DB, 'trip'>,
+	userId: string
+): Expression<SqlBool> =>
+	eb.or([
+		eb('trip.driven_by', '=', userId),
+		eb('trip.id', 'in', eb.selectFrom('trip_rider').select('trip_id').where('user_id', '=', userId))
+	]);

@@ -237,7 +237,7 @@ for (const tab of ['', '/paid']) {
 	);
 }
 
-// Trips: the ones they drove, this month and the two before it.
+// Trips: the ones they drove or rode in, this month and the two before it.
 {
 	const now = new Date();
 	const months = [0, 1, 2].map((back) =>
@@ -254,12 +254,12 @@ for (const tab of ['', '/paid']) {
 	const notTheirs = [...all].filter((id) => !theirs.has(id));
 	check(
 		[...theirs].every((id) => all.has(id)) && notTheirs.length > 0,
-		'Field is shown the trips they drove, and Full every trip'
+		'Field is shown the trips they drove or rode in, and Full every trip'
 	);
 	const opened = await Promise.all(notTheirs.map((id) => asField(`/trips/${id}`)));
 	check(
 		opened.every((r) => r.status === 404),
-		'a trip someone else drove does not open for Field',
+		'a trip they were not in does not open for Field',
 		opened.map((r) => r.status).join(', ')
 	);
 }
@@ -544,12 +544,18 @@ const entry = (/** @type {Record<string, unknown>} */ extra) => ({
 				!/overdueCount|drafted/.test(invoices.data),
 			`and their data holds none either: not what is owed, held, drafted or paid (${who})`
 		);
-		// The demo's people: whoever the other one signed in here is.
-		const otherName = other.startsWith('sam') ? 'Sam Ortega' : 'Avery Lind';
-		const tripsCopy = shown[3];
+		// The demo's people: whoever the other one signed in here is. A trip
+		// someone rode in names them, so it is told by who drove it: each trip
+		// kept, and each the list links, is one they drove themselves.
+		const [myName, otherName] = other.startsWith('sam')
+			? ['Avery Lind', 'Sam Ortega']
+			: ['Sam Ortega', 'Avery Lind'];
+		const kept = trips.map((p) => p.slice('/trips/'.length));
+		const listed = [...shown[3].page.matchAll(/\/trips\/([0-9a-f-]{36})/g)].map((m) => m[1]);
 		check(
-			!tripsCopy.page.includes(otherName) && !tripsCopy.data.includes(otherName),
-			`${who}'s phone keeps none of ${otherName}'s trips`
+			listed.every((id) => kept.includes(id)) &&
+				shown.slice(4).every((c) => c.page.includes(`${myName}, driving`)),
+			`${who}'s phone keeps only the trips they drove, none of ${otherName}'s`
 		);
 	}
 

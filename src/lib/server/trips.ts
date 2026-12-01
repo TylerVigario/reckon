@@ -28,6 +28,43 @@ export const townsOf = (tripId: Expression<string | null>) =>
 		.$asScalar();
 
 /**
+ * Who rode in a trip beside whoever drove it, by id, in the order they are
+ * paid and shown: by name. Everyone in the vehicle is the driver and these
+ * (#lib/server/valuation/load valueLegs `aboard`).
+ */
+export const ridersOf = (tripId: Expression<string | null>) =>
+	expressionBuilder<DB>()
+		.selectFrom('trip_rider as r')
+		.innerJoin('user as u', 'u.id', 'r.user_id')
+		.where('r.trip_id', '=', tripId)
+		.select((eb) =>
+			sql<
+				string[]
+			>`coalesce(array_agg(${eb.ref('r.user_id')} order by ${eb.ref('u.name')}, ${eb.ref('u.id')}), '{}')`.as(
+				'riders'
+			)
+		)
+		.$asScalar()
+		// An aggregate: always one row, so never null.
+		.$notNull();
+
+/** And by name, A to Z, as a trip says who was in it. */
+export const riderNames = (tripId: Expression<string | null>) =>
+	expressionBuilder<DB>()
+		.selectFrom('trip_rider as r')
+		.innerJoin('user as u', 'u.id', 'r.user_id')
+		.where('r.trip_id', '=', tripId)
+		.select((eb) =>
+			sql<
+				string[]
+			>`coalesce(array_agg(${eb.ref('u.name')} order by ${eb.ref('u.name')}, ${eb.ref('u.id')}), '{}')`.as(
+				'names'
+			)
+		)
+		.$asScalar()
+		.$notNull();
+
+/**
  * Each drive between two places as it was last driven (#lib/trip-legs), from
  * the trips of the past year: what a drive between the same two places starts
  * at before anyone types it. Legs recorded before they named the stop they

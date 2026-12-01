@@ -109,10 +109,11 @@ SELECT r.service, (SELECT id FROM role WHERE name = r.role), r.pays_for::pays_fo
   ) AS r(service, role, pays_for, method, amount, day);
 
 -- Drive time is reckon's own, beside Mileage. Kestrel bills an hour of it at
--- $45.00, less than field service, and pays it as time worked: the owner
--- $21.00 an hour, the employee $24.00.
+-- $45.00, less than field service, and $30.00 more for each other person in
+-- the vehicle, and pays each of them for it as time worked: the owner $21.00
+-- an hour, the employee $24.00.
 INSERT INTO service_price (service_id, rate, additional_rate, effective_from)
-VALUES ((SELECT id FROM service WHERE reckons_own = 'drive_time'), 45.00, 0.00, '2026-02-15');
+VALUES ((SELECT id FROM service WHERE reckons_own = 'drive_time'), 45.00, 30.00, '2026-02-15');
 INSERT INTO pay_rule (service_id, role_id, pays_for, method, amount, effective_from)
 SELECT (SELECT id FROM service WHERE reckons_own = 'drive_time'), role.id, 'time', 'per_hour',
        x.amount, '2026-02-15'
@@ -410,9 +411,10 @@ INSERT INTO trip_leg (id, trip_id, seq, miles, entity_id, site_id, rule, service
 VALUES ('5ba955e1-ee5a-438b-9d26-40c097f20716','57bd5f26-036a-4487-af85-2e9e2ac26c38', 1, 28.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','round_trip',(SELECT id FROM service WHERE reckons_own = 'mileage'));
 
 -- Avery's visit to Harbor Light's Woodland office a week ago, out and back in
--- the Tacoma, with when it left, got there, left and got back: 32 minutes
--- there and 35 back, which bill as Drive time beside the 42 miles, and pay
--- Avery for driving as well as for the Tacoma.
+-- the Tacoma with Sam beside them, with when it left, got there, left and got
+-- back: 32 minutes there and 35 back, which bill as Drive time for the two of
+-- them beside the 42 miles, and pay Avery for driving as well as for the
+-- Tacoma, and Sam for riding along.
 INSERT INTO trip (id, travelled_on, driven_by, created_by, vehicle_id, note,
                   departed_at, arrived_at, zone)
 VALUES ('019a0009-0000-7000-8000-000000000001', current_date - 7,
@@ -439,6 +441,8 @@ SELECT '019a0009-0000-7000-8000-000000000001', l.seq, l.miles, l.seconds,
     (3, NULL, 32 * 60,       'drive_time', '019a0009-0000-7000-8000-000000000002'::uuid),
     (4, NULL, 35 * 60,       'drive_time', NULL)
   ) AS l(seq, miles, seconds, bills, to_stop);
+INSERT INTO trip_rider (trip_id, user_id)
+VALUES ('019a0009-0000-7000-8000-000000000001','c54bf38d-b83d-422f-af31-14a2a01aee5e');
 
 -- -------------------------------------------------------------- invoices --
 

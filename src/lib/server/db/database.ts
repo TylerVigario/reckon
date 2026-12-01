@@ -778,6 +778,11 @@ export interface TripLeg {
   trip_id: string;
 }
 
+export interface TripRider {
+  trip_id: string;
+  user_id: string;
+}
+
 export interface TripStop {
   address: string | null;
   arrived_at: Timestamp | null;
@@ -896,6 +901,7 @@ export interface DB {
   time_entry_crew: TimeEntryCrew;
   trip: Trip;
   trip_leg: TripLeg;
+  trip_rider: TripRider;
   trip_stop: TripStop;
   trip_stop_client: TripStopClient;
   unit: Unit;

@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { tripChoices } from '#lib/server/trip-choices.ts';
+import { ridersOf } from '#lib/server/trips.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import { settled } from '#lib/server/trip-write.ts';
 import { UUID } from '#lib/field-rules.ts';
@@ -24,12 +25,14 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 	const trip = await db
 		.selectFrom('trip')
 		.selectAll()
+		.select((eb) => ridersOf(eb.ref('trip.id')).as('riders'))
 		.where('id', '=', params.id)
 		.executeTakeFirst();
 	const field = fieldOnly(locals);
 	const me = locals.user!.id;
 	if (!trip) error(404, 'No trip with that id.');
-	if (field && trip.driven_by !== me) {
+	// One they rode in is theirs to see, and its driver's to change.
+	if (field && trip.driven_by !== me && !trip.riders.includes(me)) {
 		await refusedForAccess({ locals, route, request });
 		error(404, 'No trip with that id.');
 	}
@@ -107,6 +110,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 		clientUuid: trip.client_uuid,
 		day: trip.travelled_on,
 		driver: trip.driven_by,
+		riders: trip.riders,
 		vehicleId: trip.vehicle_id,
 		serviceId: legs.find((l) => l.serviceId)?.serviceId ?? null,
 		startAddress: trip.start_address,

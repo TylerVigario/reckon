@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import { clock, day, elapsed, miles } from '#lib/format.ts';
+	import { clock, day, elapsed, miles, names } from '#lib/format.ts';
 	import { doingOf, driving, lastTap, type Driving } from '#lib/trip/driving.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -71,10 +71,16 @@
 	const detail = (t: {
 		travelled_on: string;
 		driver: string | null;
+		riders: string[];
 		vehicle: string | null;
 		clients: string | null;
 	}) =>
-		[day(t.travelled_on), t.driver ?? 'unassigned', t.vehicle, t.clients]
+		[
+			day(t.travelled_on),
+			`${t.driver ?? 'unassigned'}${t.riders.length ? `, with ${names(t.riders)}` : ''}`,
+			t.vehicle,
+			t.clients
+		]
 			.filter(Boolean)
 			.join(' · ');
 

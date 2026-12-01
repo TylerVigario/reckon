@@ -1995,6 +1995,52 @@ if (agreeWith && otherClient && person) {
 		);
 		await check('and is taken back', 'DELETE', `/api/trips/${timedTrip.body.id}`, undefined, 200);
 	}
+	// Everyone in the vehicle: whoever drove, and each rider beside them.
+	const rider = teamRows.map(idOf).find((id) => id && id !== person);
+	await check(
+		'whoever drove, named as a rider too, is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), riders: [person] },
+		errorOn('riders')
+	);
+	await check(
+		'a rider who is not one of ours is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), riders: ['someone'] },
+		errorOn('riders')
+	);
+	if (rider) {
+		const together = await check(
+			'a trip with someone riding is recorded',
+			'POST',
+			'/api/trips',
+			{
+				...again(),
+				riders: [rider, rider],
+				zone: LA,
+				departed_at: ago(3),
+				arrived_at: ago(1),
+				stops: timedAt(ago(2.5), ago(1.5))
+			},
+			201
+		);
+		if (together.body?.id) {
+			const shown = await (
+				await fetch(`${base}/trips/${together.body.id}`, { headers: { cookie } })
+			).text();
+			const each =
+				/for driving/.test(shown) && (shown.match(/for riding along/g) ?? []).length === 1;
+			if (each) passed++;
+			else
+				failures.push('a trip with a rider: what it pays does not list the driver and the rider');
+			console.log(
+				`  ${each ? '✓' : '✗'} it names the rider once, and what it pays lists whoever drove and whoever rode`
+			);
+			await check('and is taken back', 'DELETE', `/api/trips/${together.body.id}`, undefined, 200);
+		}
+	} else failures.push('could not find a second person on /team to ride along');
 	await check(
 		'a payment on a day that does not exist is refused, as that day',
 		'POST',

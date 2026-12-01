@@ -1,6 +1,6 @@
 {
  "counted": {
-  "tables": "63",
+  "tables": "64",
   "clusters": "ten",
   "files": "11"
  },
@@ -1333,6 +1333,21 @@
      ]
     },
     {
+     "name": "trip_rider",
+     "rows": [
+      [
+       "PK",
+       "trip_id",
+       "uuid"
+      ],
+      [
+       "PK",
+       "user_id",
+       "uuid · rode beside the driver"
+      ]
+     ]
+    },
+    {
      "name": "trip",
      "rows": [
       [
@@ -1534,7 +1549,7 @@
     }
    ],
    "notes": [
-    "started_at and ended_at are when the work was done and zone is where, so it is shown as it was worked; seconds is worked out from them by the server, and worked_on is the day it started there. An entry recorded before it kept its times has its length alone. version is its saves, 1 when made: a change says which it began from, so one made meanwhile is told.  worked_by is who worked the hour, and crew says whether it bills at one person's rate or the team's; created_by is who entered it, which is how the row is explained later.  client_uuid is made on the phone: the offline queue retries, and without it a retry that timed out enters the hour twice.  Work done by the whole crew is one row with crew = team, so its billable quantity is recorded, not worked out. Anyone who carries on alone afterwards gets a row of their own at crew = one.  A team row has no worked_by. It names its crew in time_entry_crew, ticked when the timer starts, and is priced at that head count and pays each of them; created_by is whoever ran the timer, and user.role_id is what decides pay. A team row recorded before crews were named was given everyone who held a role when they began to be.  A leg bills one quantity as one service: its share of a drive's miles, as one charged by the mile -- Mileage unless the trip names another -- or of its time, in seconds, as Drive time.  departed_at and arrived_at, on the trip and on each stop, are when it was driven, read in trip.zone. A drive takes from leaving one place to reaching the next; one with an end not recorded takes no time.  trip.vehicle_id is what it was driven in. The vehicle's owner is who its miles pay, by the service's vehicle rule, whoever drove; the business's own pays nobody. Whose a vehicle is never changes: one that changes hands is retired and added again.  A trip starts and ends at the base -- start_address and end_address say otherwise -- and its stops are places in order, a site or an address. trip_stop_client says who each was for: two clients' sites at one address are one stop, and one who asked once the driver was there pays for none of the drive. The app gives each leg to whoever caused it, by the rule in Settings → Travel; rule = chosen where somebody gave it by hand. to_stop_id is where a leg went, so the same drive later starts from its miles. note and the odometer are the trip's own, as a mileage log asks."
+    "started_at and ended_at are when the work was done and zone is where, so it is shown as it was worked; seconds is worked out from them by the server, and worked_on is the day it started there. An entry recorded before it kept its times has its length alone. version is its saves, 1 when made: a change says which it began from, so one made meanwhile is told.  worked_by is who worked the hour, and crew says whether it bills at one person's rate or the team's; created_by is who entered it, which is how the row is explained later.  client_uuid is made on the phone: the offline queue retries, and without it a retry that timed out enters the hour twice.  Work done by the whole crew is one row with crew = team, so its billable quantity is recorded, not worked out. Anyone who carries on alone afterwards gets a row of their own at crew = one.  A team row has no worked_by. It names its crew in time_entry_crew, ticked when the timer starts, and is priced at that head count and pays each of them; created_by is whoever ran the timer, and user.role_id is what decides pay. A team row recorded before crews were named was given everyone who held a role when they began to be.  A leg bills one quantity as one service: its share of a drive's miles, as one charged by the mile -- Mileage unless the trip names another -- or of its time, in seconds, as Drive time.  trip_rider is who rode in a trip beside whoever drove it, as time_entry_crew is a team's: its time bills at that head count and pays each of them by their own rule. Whoever drove is not a rider too, and who rode stands once the trip's time is billed or paid.  departed_at and arrived_at, on the trip and on each stop, are when it was driven, read in trip.zone. A drive takes from leaving one place to reaching the next; one with an end not recorded takes no time.  trip.vehicle_id is what it was driven in. The vehicle's owner is who its miles pay, by the service's vehicle rule, whoever drove; the business's own pays nobody. Whose a vehicle is never changes: one that changes hands is retired and added again.  A trip starts and ends at the base -- start_address and end_address say otherwise -- and its stops are places in order, a site or an address. trip_stop_client says who each was for: two clients' sites at one address are one stop, and one who asked once the driver was there pays for none of the drive. The app gives each leg to whoever caused it, by the rule in Settings → Travel; rule = chosen where somebody gave it by hand. to_stop_id is where a leg went, so the same drive later starts from its miles. note and the odometer are the trip's own, as a mileage log asks."
    ]
   },
   {
@@ -2261,7 +2276,7 @@
     }
    ],
    "notes": [
-    "A payment to a person is recorded with what it covered: each item a time entry, a trip's miles, paid to the owner of the vehicle it was driven in, a trip's time, paid to whoever drove it, or a correction to an earlier payment of theirs, plus or minus.  amount and said are what it came to that day and how: the hours and the rule, in words, whatever the rules say later. A piece of work is paid to a person once.  paid_as is what it paid: what the person's role said their pay was -- guaranteed payments, wages or fees -- or, for a trip's miles, a reimbursement, whatever their role. A correction says which part of the earlier payment it corrects.  Neither table changes once written; a correction is an item on the next payment. reckon records a payment, and the money moves at the bank."
+    "A payment to a person is recorded with what it covered: each item a time entry, a trip's miles, paid to the owner of the vehicle it was driven in, a trip's time, paid to each person in it, or a correction to an earlier payment of theirs, plus or minus.  amount and said are what it came to that day and how: the hours and the rule, in words, whatever the rules say later. A piece of work is paid to a person once.  paid_as is what it paid: what the person's role said their pay was -- guaranteed payments, wages or fees -- or, for a trip's miles, a reimbursement, whatever their role. A correction says which part of the earlier payment it corrects.  Neither table changes once written; a correction is an item on the next payment. reckon records a payment, and the money moves at the bank."
    ]
   },
   {
