@@ -33,7 +33,9 @@
  *            the permit's description: both wait on the phone. Then records a
  *            trip to Harbor Light's office and Valley Oak's clinic, each drive
  *            as last driven, and changes Sam's trip today: both wait on the
- *            phone, on the trips list.
+ *            phone, on the trips list. Then drives one to Valley Oak's clinic,
+ *            each time tapped as it happens, and saves it once back: it waits
+ *            beside them.
  *   (between, scripts/offline-meanwhile.sql: INV-0212 goes out, and Sam
  *            changes the jacks' cost and supplier and takes the permit off)
  *   back     opens a page, which posts the queue. The good entry goes; the other
@@ -48,7 +50,8 @@
  *            supplier merge, and their cost -- changed in two places -- is
  *            picked from every value it has held; the permit, taken off
  *            meanwhile, is put back with its change. The trip arrives as it was
- *            recorded, its legs worked out on arrival, and Sam's has the change.
+ *            recorded, its legs worked out on arrival, Sam's has the change,
+ *            and the one driven arrives with each time as it was tapped.
  *            Then signs out, which must empty the cache the worker kept.
  *
  *   back, with `other` -- someone else's email -- first has them sign in on the
@@ -968,7 +971,7 @@ if (phase === 'offline') {
 	const listed = /** @type {string} */ (await text());
 	const newKey = /** @type {string | null} */ (
 		await inQueue(`const all = db.transaction('trips').objectStore('trips').getAll();
-			all.onsuccess = () => done(all.result.find((q) => !q.trip.trip_id)?.trip.key ?? null);
+			all.onsuccess = () => done(all.result.find((q) => !q.trip.trip_id && q.trip.shown.label === 'Woodland office, Clinic')?.trip.key ?? null);
 			all.onerror = () => done(null);`)
 	);
 	check(
@@ -992,8 +995,57 @@ if (phase === 'offline') {
 			'the change waits on the phone beside it'
 		);
 	} else failures.push('could not find Avery’s own trip');
+
+	// A trip driven with no signal, each time tapped as it happens
+	// (#lib/trip/driving): kept on the phone as it goes, and a trip waiting
+	// with the others once it is back and saved.
+	await go('/trips/driving');
+	check(
+		(await heading()).startsWith('Start a trip') && /Offline/.test(await banner()),
+		'/trips/driving opens with no server, saying how old it is'
+	);
+	await click('Add a stop');
+	await settle(300);
+	await choose('#s-client', 'Valley Oak Veterinary');
+	await settle(200);
+	await choose('#s-site', 'Clinic');
+	await settle(200);
+	await click('Add the stop');
+	await settle(400);
+	await click('Leave now');
+	await settle(1500);
+	const onTheWay = /** @type {string} */ (await text());
+	for (const step of ['Got there', 'Leaving']) {
+		await click(step);
+		await settle(1500);
+	}
+	const there = /** @type {string} */ (await text());
+	await click('Got back');
+	await settle(2500);
+	check(
+		onTheWay.includes('On the way to Valley Oak Veterinary · Clinic') &&
+			there.includes('Left Valley Oak Veterinary · Clinic') &&
+			(await evaluate('location.pathname')) === '/trips/new' &&
+			(await heading()).startsWith('Check the trip'),
+		'it is driven with no signal, each time tapped, and getting back opens it as a trip'
+	);
+	await typeIn('#t-note', 'Driven offline by offline-check');
+	await click('Save the trip');
+	await settle(6500);
+	const drivenKey = /** @type {string | null} */ (
+		await inQueue(`const all = db.transaction('trips').objectStore('trips').getAll();
+			all.onsuccess = () => done(all.result.find((q) => !q.trip.trip_id && q.trip.shown.label === 'Clinic')?.trip.key ?? null);
+			all.onerror = () => done(null);`)
+	);
+	const afterDrive = /** @type {string} */ (await text());
+	check(
+		(await evaluate('location.pathname')) === '/trips' &&
+			drivenKey !== null &&
+			afterDrive.includes('Not driving'),
+		'once saved, it waits on the phone with the others, and nothing is being driven'
+	);
 	await evaluate(
-		`localStorage.setItem(${JSON.stringify(TRIPS)}, ${JSON.stringify(JSON.stringify({ newKey, own, driven }))})`
+		`localStorage.setItem(${JSON.stringify(TRIPS)}, ${JSON.stringify(JSON.stringify({ newKey, own, driven, drivenKey }))})`
 	);
 
 	// STOCK WITH NO SIGNAL (#lib/queue): Materials with quantities alone; a
@@ -1657,13 +1709,14 @@ if (phase === 'back') {
 
 	// The trip and the change arrive; the drive's estimates were the last drive's,
 	// and Google, with no key here, has nothing to put in their place.
-	const trips = /** @type {{ newKey: string | null; own: string | null; driven: number }} */ (
-		JSON.parse(
-			/** @type {string} */ (
-				await evaluate(`localStorage.getItem(${JSON.stringify(TRIPS)}) ?? '{}'`)
+	const trips =
+		/** @type {{ newKey: string | null; own: string | null; driven: number; drivenKey: string | null }} */ (
+			JSON.parse(
+				/** @type {string} */ (
+					await evaluate(`localStorage.getItem(${JSON.stringify(TRIPS)}) ?? '{}'`)
+				)
 			)
-		)
-	);
+		);
 	await go('/trips');
 	await settle(2500);
 	const tripsLeft =
@@ -1701,6 +1754,25 @@ if (phase === 'back') {
 			'her own trip has the change'
 		);
 	}
+	const drove = trips.drivenKey
+		? /** @type {{ id?: string } | null} */ (
+				await evaluate(
+					`fetch('/api/trips?client_uuid=${trips.drivenKey}').then((r) => (r.ok ? r.json() : null))`
+				)
+			)
+		: null;
+	if (drove?.id) {
+		await go(`/trips/${drove.id}`);
+		const arrivedDrive = /** @type {string} */ (await text());
+		check(
+			arrivedDrive.includes('Driven offline by offline-check') &&
+				arrivedDrive.includes('Clinic') &&
+				/Left \d/.test(arrivedDrive) &&
+				/Got there \d/.test(arrivedDrive) &&
+				/Got back \d/.test(arrivedDrive),
+			'the trip driven with no signal arrives with each time as it was tapped'
+		);
+	} else failures.push('the trip driven with no signal did not arrive');
 
 	// THE STOCK ARRIVES, before the lines that draw it: the receipt with
 	// something new on it, then the 10 drawn from it, the patch lead used, and

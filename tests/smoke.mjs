@@ -101,6 +101,7 @@ const ROUTES = [
 	'/timesheet/start',
 	'/timesheet/all',
 	'/trips',
+	'/trips/driving',
 	'/invoices',
 	'/invoices/ready',
 	'/unbilled',

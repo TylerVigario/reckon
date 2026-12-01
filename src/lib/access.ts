@@ -85,6 +85,7 @@ export const REACH = {
 	'/trips/[id]': 'field',
 	'/trips/[id]/change': 'field',
 	'/trips/new': 'field',
+	'/trips/driving': 'field',
 	'/api/trips': 'field',
 	'/api/trips/[id]': 'field',
 	'/api/trips/route': 'field',

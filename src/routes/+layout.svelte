@@ -385,10 +385,12 @@
 				{signingOut.timers}
 				{signingOut.timers === 1 ? 'timer is' : 'timers are'} still running.
 			{/if}
+			{#if signingOut.driving}A trip is still being driven.{/if}
 		</p>
 		<p>
 			{#if signingOut.waiting}It stays on this phone, and goes the next time you sign in on it.{/if}
 			{#if signingOut.timers}A timer keeps running until you stop it.{/if}
+			{#if signingOut.driving}The trip keeps going until you get back and save it.{/if}
 			Nobody else who signs in here sees any of it.
 		</p>
 	</Dialog>

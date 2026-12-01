@@ -193,6 +193,15 @@ its entry to the same queue as everything else, dated the day it started and
 carrying the timer's own id as the entry's `client_uuid` — and the timer is let
 go only once that write has committed.
 
+A trip being driven is kept in `localStorage` the same way, one for each
+person: when it left, when it reached and left each stop, and when it got back,
+each tapped as it happens, with one button for whatever comes next. Nothing
+reaches `trip` while it is driven. Getting back opens the trip form filled in,
+each time as the clock read it, to the second, to be checked over and saved;
+saving writes it to the queue as any trip is, carrying the trip's own id as its
+`client_uuid`, and the trip being driven is let go only once that write has
+committed (`src/lib/trip/driving.ts`).
+
 The queue is in IndexedDB, and nothing in it is thrown away. An entry leaves
 when the server has it or when someone discards it by hand. One the server
 refuses for good — it names a service deleted after it was recorded offline —
@@ -800,11 +809,12 @@ sent, and the same uuid from anyone else is a row of their own. A trip's miles t
 arrives.
 
 **Unsent work is its maker's, and nothing deletes it.** What waits on a phone —
-an entry, a line, a draft, a change, a trip, a running timer — is stamped with
-whoever recorded it, shown only to them, and sent only under their session,
-whenever they next sign in there (`src/lib/owner.ts`). Someone else signing in
-on the same phone never sees or sends it, and a change to a line or trip that
-someone else has one waiting for is refused rather than written over theirs.
+an entry, a line, a draft, a change, a trip, a running timer, a trip being
+driven — is stamped with whoever recorded it, shown only to them, and sent only
+under their session, whenever they next sign in there (`src/lib/owner.ts`).
+Someone else signing in on the same phone never sees or sends it, and a change
+to a line or trip that someone else has one waiting for is refused rather than
+written over theirs.
 Signing out leaves it where it is, and says so first when anything is waiting;
 only a person's own Discard lets something go. So the phone's own storage
 holds work that has not reached the server yet — the one thing ASVS 5.0 14.3.3
@@ -816,11 +826,12 @@ it to the home screen: named for the business, in its colour, with its logo as
 the icon where the logo is fit to be one (square, and an SVG or a PNG of 512px
 or more) and reckon's own tally where it is not. A service worker keeps Today,
 the Time screens, the invoices with each draft and its lines, and Trips with
-each trip the person drove that is not yet billed, each saying how old it is.
+Driving and each trip the person drove that is not yet billed, each saying how
+old it is.
 It keeps the time entries a person entered this week and last that are not yet
 billed or paid, each on its screen, and All entries holding only those. With no
 signal at all the app still opens there — a timer starts and stops, an entry is
-changed, a line goes on a draft, a trip is recorded — and what was recorded
+changed, a line goes on a draft, a trip is driven or recorded — and what was recorded
 posts when any page next opens with one. Every other screen says it needs a
 connection rather than showing a figure that may have changed.
 

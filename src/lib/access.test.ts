@@ -47,6 +47,7 @@ describe('who reaches a route', () => {
 				'/trips/[id]',
 				'/trips/[id]/change',
 				'/trips/new',
+				'/trips/driving',
 				'/api/trips',
 				'/api/trips/[id]',
 				'/api/trips/route',

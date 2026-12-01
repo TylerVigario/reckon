@@ -29,7 +29,9 @@
 		type Times
 	} from '#lib/trip-legs.ts';
 	import type { TripChoices } from '#lib/server/trip-choices.ts';
-	import type { StopDraft, TripDraft } from './draft.ts';
+	import type { StopDraft, StopPlace, TripDraft } from './draft.ts';
+	import StopPicker from './StopPicker.svelte';
+	import { finish } from './driving.ts';
 	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
@@ -37,12 +39,21 @@
 	 * changed (#routes/trips/new, #routes/trips/[id]/change). Saving works its
 	 * legs out by #lib/trip-legs either way; a change replaces the trip's stops
 	 * and legs.
+	 *
+	 * `tapped`: the trip just driven, `start` with its times as they were tapped
+	 * (#lib/trip/driving). Once it is saved here, the phone lets it go.
 	 */
 	let {
 		data,
 		start = null,
-		tripId = null
-	}: { data: TripChoices; start?: TripDraft | null; tripId?: string | null } = $props();
+		tripId = null,
+		tapped = false
+	}: {
+		data: TripChoices;
+		start?: TripDraft | null;
+		tripId?: string | null;
+		tapped?: boolean;
+	} = $props();
 	const was = untrack(() => start);
 
 	// Made once, so a save sent twice is one trip.
@@ -50,9 +61,6 @@
 
 	const nameOf = (entityId: string) => data.entities.find((e) => e.id === entityId)?.name ?? '';
 	const siteOf = (siteId: string | null) => data.sites.find((s) => s.id === siteId) ?? null;
-	// One address, written one way, so two clients' sites in one building are one place.
-	const addressOf = (s: { street: string; city: string; postcode: string }) =>
-		`${s.street.trim()}, ${s.city.trim()} ${s.postcode.trim()}`.toLowerCase().replace(/\s+/g, ' ');
 	const street = (s: { street: string; city: string }) => `${s.street}, ${s.city}`;
 
 	let day = $state(untrack(() => was?.day ?? data.today));
@@ -273,79 +281,20 @@
 
 	// ------------------------------------------------------------ adding a stop
 	let adding = $state(false);
-	let mode = $state<'site' | 'address'>('site');
-	let pickClient = $state<string | null>(null);
-	let pickSite = $state<string | null>(null);
-	let pickAddress = $state('');
-	let pickFor = $state<string>('');
-	let alsoAdded = $state<string[]>([]);
-	/** Why the stop, or the trip, cannot be added or saved, by the field to say it under. */
+	/** Why the trip cannot be saved, by the field to say it under. */
 	let errors = $state<Record<string, string>>({});
-	let stopForm = $state<HTMLFormElement | null>(null);
 	let tripForm = $state<HTMLFormElement | null>(null);
 	const refuse = async (form: HTMLFormElement | null, found: Record<string, string>) => {
 		errors = found;
 		await tick();
 		focusFirstInvalid(form);
 	};
-	const withSites = $derived(
-		data.entities.filter((e) => data.sites.some((s) => s.entity_id === e.id))
-	);
-	const sitesOf = $derived(data.sites.filter((s) => s.entity_id === pickClient));
-	/** Other clients' sites at the address of the one picked: one stop, one drive. */
-	const alsoHere = $derived.by(() => {
-		const picked = siteOf(pickSite);
-		if (!picked) return [];
-		const at = addressOf(picked);
-		return data.sites.filter((s) => s.entity_id !== picked.entity_id && addressOf(s) === at);
-	});
 	function startAdding() {
-		mode = 'site';
-		pickClient = withSites[0]?.id ?? null;
-		pickSite = data.sites.find((s) => s.entity_id === pickClient)?.id ?? null;
-		pickAddress = '';
-		pickFor = '';
-		alsoAdded = [];
 		errors = {};
 		adding = true;
 	}
-	function pickedClient() {
-		pickSite = data.sites.find((s) => s.entity_id === pickClient)?.id ?? null;
-		alsoAdded = [];
-	}
-	function addStop(e: SubmitEvent) {
-		e.preventDefault();
-		const key = crypto.randomUUID();
-		if (mode === 'site') {
-			const site = siteOf(pickSite);
-			if (!site) return void refuse(stopForm, { site: 'Which of their sites.' });
-			const others = alsoHere.filter((s) => alsoAdded.includes(s.id));
-			stops = [
-				...stops,
-				{
-					key,
-					siteId: site.id,
-					address: null,
-					visits: [site, ...others].map((s) => ({
-						entityId: s.entity_id,
-						siteId: s.id,
-						askedThere: false
-					}))
-				}
-			];
-		} else {
-			if (!pickAddress.trim()) return void refuse(stopForm, { address: 'Where it was.' });
-			stops = [
-				...stops,
-				{
-					key,
-					siteId: null,
-					address: pickAddress.trim(),
-					visits: pickFor ? [{ entityId: pickFor, siteId: null, askedThere: false }] : []
-				}
-			];
-		}
-		errors = {};
+	function added(stop: StopPlace) {
+		stops = [...stops, stop];
 		adding = false;
 	}
 	const removeStop = (key: string) => (stops = stops.filter((s) => s.key !== key));
@@ -526,6 +475,8 @@
 			saving = false;
 			return (why = notKept(e, 'This phone would not save the trip, so it is not saved.'));
 		}
+		// On the queue now, as a trip: the one being driven is let go, and not before.
+		if (tapped) finish(clientUuid);
 		// A few seconds for the server to take it; no longer, so a phone with a
 		// weak signal is not left waiting on a page that has done its part.
 		await Promise.race([flush().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
@@ -554,105 +505,12 @@
 {/snippet}
 
 {#if adding}
-	<Top title="Add a stop" sub="The next place on this trip" />
-	<div class="pad">
-		<form class="box form" novalidate onsubmit={addStop} bind:this={stopForm}>
-			<div class="box-row fields">
-				<fieldset class="fc">
-					<legend class="fc-l">The stop</legend>
-					<label class="rad">
-						<input type="radio" name="s-mode" value="site" bind:group={mode} />
-						<span class="rad-t">A client’s site</span>
-					</label>
-					<label class="rad">
-						<input type="radio" name="s-mode" value="address" bind:group={mode} />
-						<span class="rad-t">Somewhere else</span>
-					</label>
-				</fieldset>
-				{#if mode === 'site'}
-					<div class="fc">
-						<label class="fc-l" for="s-client">Client</label>
-						<select id="s-client" class="ti" bind:value={pickClient} onchange={pickedClient}>
-							{#each withSites as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-						</select>
-					</div>
-					<div class="fc">
-						<label class="fc-l" for="s-site">Site</label>
-						<select
-							id="s-site"
-							class="ti"
-							bind:value={pickSite}
-							onchange={() => (alsoAdded = [])}
-							aria-invalid={errors.site ? 'true' : undefined}
-							aria-describedby={errors.site ? 't-site-e' : undefined}
-						>
-							{#each sitesOf as st (st.id)}<option value={st.id}>{st.label}</option>{/each}
-						</select>
-						{#if errors.site}
-							{@render wrong('site')}
-						{:else if siteOf(pickSite)?.round_trip_miles}
-							<p class="fc-c">
-								{milesOf(siteOf(pickSite)!.round_trip_miles, 'distance')} there and back from the base.
-							</p>
-						{/if}
-					</div>
-					{#if alsoHere.length}
-						<fieldset class="fc">
-							<legend class="fc-l">Here too</legend>
-							<p class="fc-c">Working for more than one in a visit is one drive.</p>
-							{#each alsoHere as st (st.id)}
-								<label class="chk">
-									<input
-										type="checkbox"
-										checked={alsoAdded.includes(st.id)}
-										onchange={(e) =>
-											(alsoAdded = e.currentTarget.checked
-												? [...alsoAdded, st.id]
-												: alsoAdded.filter((x) => x !== st.id))}
-									/>
-									<span>
-										<span class="chk-t">{nameOf(st.entity_id)}</span>
-										<span class="chk-c">Their {st.label}, at {street(st)}</span>
-									</span>
-								</label>
-							{/each}
-						</fieldset>
-					{/if}
-				{:else}
-					<div class="fc">
-						<label class="fc-l" for="s-address">Address</label>
-						<input
-							id="s-address"
-							class="ti"
-							autocomplete="off"
-							placeholder="Home Depot, 1610 E Main St, Woodland"
-							bind:value={pickAddress}
-							aria-invalid={errors.address ? 'true' : undefined}
-							aria-describedby={errors.address ? 't-address-e' : undefined}
-						/>
-						{@render wrong('address')}
-					</div>
-					<div class="fc">
-						<label class="fc-l" for="s-for">For</label>
-						<select id="s-for" class="ti" bind:value={pickFor} aria-describedby="s-for-c">
-							<option value="">Nobody, the business’s own errand</option>
-							{#each data.entities as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-						</select>
-						<p class="fc-c" id="s-for-c">
-							A stop for a client’s job is theirs, as their site would be. One for the business is
-							nobody’s, and its miles are kept off every invoice.
-						</p>
-					</div>
-				{/if}
-			</div>
-			<div class="box-row keep">
-				<button class="btn pri">Add the stop</button>
-				<button class="btn" type="button" onclick={() => ((adding = false), (errors = {}))}
-					>Back to the trip</button
-				>
-			</div>
-		</form>
-	</div>
+	<StopPicker
+		entities={data.entities}
+		sites={data.sites}
+		onadd={added}
+		oncancel={() => (adding = false)}
+	/>
 {:else}
 	{#if tripId}
 		<Top
@@ -660,6 +518,13 @@
 			sub="Its legs are worked out again when it is saved"
 			back={resolve('/trips/[id]', { id: tripId })}
 			backLabel="The trip"
+		/>
+	{:else if tapped}
+		<Top
+			title="Check the trip"
+			sub="As it was driven, each time as it was tapped"
+			back={resolve('/trips/driving')}
+			backLabel="Driving"
 		/>
 	{:else}
 		<Top

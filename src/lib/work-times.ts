@@ -83,6 +83,14 @@ export const clockOf = (t: Temporal.ZonedDateTime) =>
 	t.toPlainTime().toString({ smallestUnit: 'minute' });
 
 /**
+ * A clock's reading to the second, where it has one: "09:05" for a time typed
+ * to the minute, "09:05:23" for one tapped as it happened (#lib/trip/driving),
+ * so a time read back into a field is the time recorded.
+ */
+export const readingOf = (t: Temporal.ZonedDateTime) =>
+	t.toPlainTime().toString({ smallestUnit: t.second ? 'second' : 'minute' });
+
+/**
  * A length as people type one, in seconds: "2:40" for hours and minutes, "4.5"
  * or "4.5h" for hours, "45m" for minutes. Null when empty, NaN when it is none
  * of these.
