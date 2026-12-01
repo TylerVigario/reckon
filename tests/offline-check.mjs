@@ -516,12 +516,18 @@ if (phase === 'online') {
 	);
 	const trips = await keptAt('/trips');
 	const tripsData = await keptAt('/trips/__data.json');
+	// A trip someone rode in names them, so it is told by who drove it: each
+	// the list links is one kept as Avery's, and Sam's own drive is not there.
+	const linked = [...trips.matchAll(/trips\/([0-9a-f-]{36})/g)].map((m) => `/trips/${m[1]}`);
+	const samsId = SAMS_TRIP.slice('/trips/'.length);
 	check(
 		trips.includes('need a connection') &&
-			!trips.includes('Sam Ortega') &&
-			!tripsData.includes('Sam Ortega') &&
+			linked.length > 0 &&
+			linked.every((p) => screens.includes(p)) &&
+			!trips.includes(samsId) &&
+			!tripsData.includes(samsId) &&
 			!/\$\d/.test(trips),
-		'Trips is kept as Avery’s own, with nothing they bill'
+		'Trips is kept as Avery’s own, the trips she drove, with nothing they bill'
 	);
 	const trip = await keptAt(`/trips/${ownTrip}`);
 	check(
@@ -918,8 +924,16 @@ if (phase === 'offline') {
 		'/trips opens with no server, saying how old it is'
 	);
 	const tripsShown = /** @type {string} */ (await text());
+	// Told by who drove it, not by name: Sam rode in one of Avery's.
+	const tripLinks = /** @type {string[]} */ (
+		await evaluate(
+			`[...document.querySelectorAll('a[href*="trips/"]')].map((a) => new URL(a.href).pathname)`
+		)
+	);
 	check(
-		!tripsShown.includes('Sam Ortega') && tripsShown.includes('everyone else’s'),
+		tripLinks.length > 0 &&
+			!tripLinks.includes(SAMS_TRIP) &&
+			tripsShown.includes('everyone else’s'),
 		'it lists Avery’s own trips, and says everyone else’s need a connection'
 	);
 	await go(SAMS_TRIP);
