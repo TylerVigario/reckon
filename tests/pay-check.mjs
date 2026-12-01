@@ -15,7 +15,8 @@
  * Pays Sam on the demo: everything Sam is owed, the trip in the Corolla among
  * it, and the ride beside Avery to Woodland. Runs after offline-check, which
  * changes that trip with no signal. Enters internal work for Jordan last month,
- * which no rule pays a contractor for.
+ * which no rule pays a contractor for. On a first, last month also holds what
+ * the checks before it entered the day before, some of which no rule pays.
  *
  * Uses the browser on 9222, as console-check does.
  */
@@ -185,6 +186,27 @@ const byJob = async () => {
 };
 /** A figure as it reads, "-$20.00", in cents. */
 const cents = (/** @type {string} */ s) => Math.round(Number(s.replace(/[^0-9.-]/g, '')) * 100);
+/**
+ * The month's work that no rule pays.
+ * @template {{ text: string }} Row
+ * @param {Row[]} work
+ */
+const unpaid = (work) => work.filter((r) => r.text.includes('No rule pays it'));
+/**
+ * Whether the month's pay due reads as its work does: what it paid, added up;
+ * or, where no rule pays some of it, not known, saying how many.
+ */
+const dueReads = (
+	/** @type {{ text: string, v: string, kept: string }} */ due,
+	/** @type {{ text: string, v: string }[]} */ work
+) => {
+	const n = unpaid(work).length;
+	return n === 0
+		? cents(due.v) === work.reduce((sum, r) => sum + cents(r.v), 0)
+		: due.v === '—' &&
+				due.kept === 'kept —' &&
+				due.text.includes(`No rule pays ${n} of these, so it is not known`);
+};
 {
 	const { month, rows } = await byJob();
 	const total = rows.find((r) => r.n === 'Pay due');
@@ -195,9 +217,22 @@ const cents = (/** @type {string} */ s) => Math.round(Number(s.replace(/[^0-9.-]
 			own.every((r) => r.text.includes('Not billable') && cents(r.kept) === -cents(r.v)),
 		`${month} by job counts the business's own work, not billable, kept at minus what it paid (${own.map((r) => `${r.n} ${r.v} ${r.kept}`).join('; ')})`
 	);
+	// On a first, the day before is the month's last, and what the checks before
+	// this one enter on it is here too: offline-check's hour under the service it
+	// adds with no signal, which no rule pays, among it. Nothing else in the
+	// month may go unpaid.
+	const [name, year] = month.split(' ');
+	const lastDay = new Date(
+		Date.UTC(Number(year), new Date(`${name} 1, ${year} 12:00 UTC`).getUTCMonth() + 1, 0)
+	).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+	const before = unpaid(work);
 	check(
-		!!total && cents(total.v) === work.reduce((n, r) => n + cents(r.v), 0),
-		`its pay due is what its jobs and trips paid, added up (${total?.v})`
+		before.every((r) => r.n.endsWith(` · ${lastDay}`)),
+		`a rule pays all of it but what the checks before this one entered on ${lastDay} (${before.map((r) => r.n).join('; ') || 'nothing unpaid'})`
+	);
+	check(
+		!!total && dueReads(total, work),
+		`its pay due is what its jobs and trips paid, added up, or not known where no rule pays some (${total?.text})`
 	);
 
 	// Jordan, a contractor, paid for field work alone, on the business's own.
@@ -209,7 +244,6 @@ const cents = (/** @type {string} */ s) => Math.round(Number(s.replace(/[^0-9.-]
 				.find((o) => o.textContent?.trim() === 'Internal projects')
 				?.getAttribute('value') ?? null
 	);
-	const [name, year] = month.split(' ');
 	const status = await run(
 		async (/** @type {Record<string, unknown>} */ body) =>
 			(
@@ -232,19 +266,20 @@ const cents = (/** @type {string} */ s) => Math.round(Number(s.replace(/[^0-9.-]
 		}
 	);
 	const after = await byJob();
-	const unpaid = after.rows.find(
+	const jordans = after.rows.find(
 		(r) => r.n.startsWith('Internal ·') && r.text.includes('Jordan Pike')
 	);
 	const due = after.rows.find((r) => r.n === 'Pay due');
+	const afterWork = after.rows.filter((r) => r !== due);
 	check(
-		status === 200 && !!unpaid && unpaid.text.includes('No rule pays it') && unpaid.v === '—',
-		`work no rule pays is listed as that, at no figure (${status}: ${unpaid?.text})`
+		status === 200 && !!jordans && jordans.text.includes('No rule pays it') && jordans.v === '—',
+		`work no rule pays is listed as that, at no figure (${status}: ${jordans?.text})`
 	);
 	check(
 		!!due &&
 			due.v === '—' &&
-			due.kept === 'kept —' &&
-			due.text.includes('No rule pays 1 of these, so it is not known'),
+			unpaid(afterWork).length === before.length + 1 &&
+			dueReads(due, afterWork),
 		`and the month's pay due is not known, saying why, rather than counted as nothing (${due?.text})`
 	);
 }
