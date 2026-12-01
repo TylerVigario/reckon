@@ -4,6 +4,7 @@ import type { DB } from '#lib/server/db/database.ts';
 import { db } from '#lib/server/db/index.ts';
 import { businessToday } from '#lib/server/calendar.ts';
 import { crewNames } from '#lib/server/choices.ts';
+import { ridersOf } from '#lib/server/trips.ts';
 import { entryColumns, valueEntries, valueLegs } from '#lib/server/valuation/load.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
 import type { PageServerLoad } from './$types';
@@ -73,14 +74,16 @@ export const load: PageServerLoad = async () => {
 		db
 			.selectFrom('trip_leg')
 			.innerJoin('trip', 'trip.id', 'trip_leg.trip_id')
-			.select([
+			.select((eb) => [
 				'trip_leg.id',
 				'trip_leg.trip_id as tripId',
 				'trip_leg.service_id as serviceId',
 				'trip_leg.entity_id as entityId',
 				'trip_leg.miles',
 				'trip_leg.seconds',
-				'trip.travelled_on as travelledOn'
+				'trip.travelled_on as travelledOn',
+				'trip.driven_by as driverId',
+				ridersOf(eb.ref('trip.id')).as('riders')
 			])
 			.where('trip_leg.entity_id', 'is not', null)
 			.where((eb) => notOnAnInvoice('invoice_line.trip_leg_id', eb.ref('trip_leg.id')))
@@ -110,7 +113,11 @@ export const load: PageServerLoad = async () => {
 	]);
 	const [worth, legWorth, places] = await Promise.all([
 		valueEntries(db, entries),
-		valueLegs(db, legs),
+		// Its time at the head count: everyone in the vehicle.
+		valueLegs(
+			db,
+			legs.map((l) => ({ ...l, aboard: [l.driverId, ...l.riders] }))
+		),
 		moneyPlaces()
 	]);
 	const alertDays = operator?.days ?? 30;

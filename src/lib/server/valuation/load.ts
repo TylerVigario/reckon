@@ -15,9 +15,9 @@ import {
 	type Worth
 } from './entries.ts';
 import type { ServiceTerms } from './pricing.ts';
-import type { Decimal } from '#lib/decimal.ts';
+import { sum, type Decimal } from '#lib/decimal.ts';
 import { periodOn, type AgreementPeriod } from '#lib/agreement-periods.ts';
-import { hoursOf, legDriverPay, legVehiclePay, legWorth, type LegQuantity } from './misc.ts';
+import { hoursOf, legTimePay, legVehiclePay, legWorth, type LegQuantity } from './misc.ts';
 import { moneyPlaces } from '../business.ts';
 import { TAX_ROUNDING } from '../tax-rules.ts';
 import { invoiceTax, type InvoiceTax } from './tax.ts';
@@ -297,11 +297,16 @@ export async function valueEntries(
 	return valued;
 }
 
+/** What one person in a vehicle is paid for a leg of its time, or null where no rule says. */
+export type PaidEach = { userId: string; paid: Decimal | null };
+
 /**
  * What each of these trip legs bills, at its service's price on the day it was
  * driven, and what it pays: a leg of miles, the owner of the vehicle it was
  * driven in (`vehicleId` and `vehicleOwnerId` are its trip's, and a leg given
- * neither pays nobody known); a leg of time, whoever drove it (`drivenBy`).
+ * neither pays nobody known); a leg of time, at the head count, everyone
+ * `aboard` -- whoever drove, then each rider -- each by their own rule, in
+ * `each`, and `paid` all of it once every one of them is known.
  */
 export async function valueLegs(
 	r: Reader,
@@ -312,9 +317,9 @@ export async function valueLegs(
 		travelledOn: string;
 		vehicleId?: string | null;
 		vehicleOwnerId?: string | null;
-		drivenBy?: string | null;
+		aboard?: readonly string[];
 	} & LegQuantity)[]
-): Promise<Map<string, ReturnType<typeof legWorth> & { paid: Decimal | null }>> {
+): Promise<Map<string, ReturnType<typeof legWorth> & { paid: Decimal | null; each: PaidEach[] }>> {
 	if (!legs.length) return new Map();
 	const [{ services, prices, rules, people }, places] = await Promise.all([
 		loadCatalogue(r),
@@ -324,19 +329,26 @@ export async function valueLegs(
 		id === null ? null : { id, roleId: people.find((p) => p.id === id)?.roleId ?? null };
 	return new Map(
 		legs.map((l) => {
-			const w = legWorth(l, l.travelledOn, services, prices, places);
+			const aboard = l.aboard ?? [];
+			const w = legWorth(l, l.travelledOn, services, prices, places, aboard.length);
+			if (l.miles !== null) {
+				const paid = legVehiclePay(
+					l,
+					w.billed,
+					l.travelledOn,
+					l.vehicleId ? { owner: payee(l.vehicleOwnerId ?? null) } : null,
+					rules,
+					places
+				);
+				return [l.id, { ...w, paid, each: [] }];
+			}
+			const each = aboard.map((id) => ({
+				userId: id,
+				paid: legTimePay(l, w.billed, l.travelledOn, payee(id), rules, places)
+			}));
 			const paid =
-				l.miles !== null
-					? legVehiclePay(
-							l,
-							w.billed,
-							l.travelledOn,
-							l.vehicleId ? { owner: payee(l.vehicleOwnerId ?? null) } : null,
-							rules,
-							places
-						)
-					: legDriverPay(l, w.billed, l.travelledOn, payee(l.drivenBy ?? null), rules, places);
-			return [l.id, { ...w, paid }];
+				each.length && each.every((e) => e.paid !== null) ? sum(each.map((e) => e.paid)) : null;
+			return [l.id, { ...w, paid, each }];
 		})
 	);
 }

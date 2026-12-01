@@ -3,15 +3,18 @@ import { personalToday } from './calendar.ts';
 import { operatorRow } from './operator.ts';
 import { knownDrives } from './trips.ts';
 import { mileServices } from './trip-worth.ts';
+import { theTeam } from './choices.ts';
 
 /**
  * What a trip being driven needs (#routes/trips/driving): who drove, in what,
- * from the base, and every client's sites, to name each stop as it comes.
- * `me` is whoever is driving it; with Field, the only one who can (#lib/access).
- * Nothing of what a trip bills or pays: that waits for the trip form.
+ * who else was in it, from the base, and every client's sites, to name each
+ * stop as it comes. `me` is whoever is driving it; with Field, the only one
+ * who can (#lib/access) -- and anyone on the team can ride with them, as anyone
+ * can be on a team entry's crew. Nothing of what a trip bills or pays: that
+ * waits for the trip form.
  */
 export async function drivingChoices(me: string, field: boolean) {
-	const [people, vehicles, lastDriven, entities, sites, operator] = await Promise.all([
+	const [people, team, vehicles, lastDriven, entities, sites, operator] = await Promise.all([
 		db
 			.selectFrom('user')
 			.select(['id', 'name'])
@@ -19,6 +22,7 @@ export async function drivingChoices(me: string, field: boolean) {
 			.$if(field, (qb) => qb.where('id', '=', me))
 			.orderBy('name')
 			.execute(),
+		theTeam(),
 		db
 			.selectFrom('vehicle')
 			.leftJoin('user', 'user.id', 'vehicle.owner_id')
@@ -64,6 +68,7 @@ export async function drivingChoices(me: string, field: boolean) {
 		me,
 		field,
 		people,
+		team,
 		vehicles,
 		last: Object.fromEntries(lastDriven.map((l) => [l.driver, l.vehicle])),
 		entities,

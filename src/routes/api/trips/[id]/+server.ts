@@ -7,6 +7,7 @@ import {
 	settled,
 	SETTLED,
 	tripColumns,
+	writeRiders,
 	writeStops
 } from '#lib/server/trip-write.ts';
 import { UUID } from '#lib/field-rules.ts';
@@ -17,9 +18,9 @@ import type { RequestHandler } from './$types';
 
 /**
  * Changes a saved trip: everything about it, sent whole as the form sends a new
- * one, its legs worked out again by #lib/trip-legs and its stops and legs
- * replaced. Not once any of its miles are on an invoice: then it is as billed,
- * and a correction goes through the invoice. Someone with Field changes only a
+ * one, its legs worked out again by #lib/trip-legs and its stops, legs and
+ * riders replaced. Not once any of its legs are on an invoice: then it is as
+ * billed, and a correction goes through the invoice. Someone with Field changes only a
  * trip they drove and recorded, and it stays theirs (#lib/access).
  */
 export const PUT: RequestHandler = async ({ params, request, locals }) => {
@@ -47,10 +48,12 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 			if (field && held.createdBy !== me) return 'notYours' as const;
 			const done = await settled(tx, params.id);
 			if (done) return done;
+			await tx.deleteFrom('trip_rider').where('trip_id', '=', params.id).execute();
 			await tx.updateTable('trip').set(tripColumns(trip)).where('id', '=', params.id).execute();
 			await tx.deleteFrom('trip_leg').where('trip_id', '=', params.id).execute();
 			await tx.deleteFrom('trip_stop').where('trip_id', '=', params.id).execute();
 			await writeStops(tx, params.id, trip, worked);
+			await writeRiders(tx, params.id, trip.riders);
 			return 'changed' as const;
 		});
 		if (outcome === 'gone') return problem('notFound', 'No trip with that id.');

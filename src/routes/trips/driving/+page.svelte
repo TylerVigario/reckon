@@ -6,7 +6,7 @@
 	import Octicon from '#lib/Octicon.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import StopPicker from '#lib/trip/StopPicker.svelte';
-	import { clock, elapsed } from '#lib/format.ts';
+	import { clock, elapsed, names } from '#lib/format.ts';
 	import { clockOf } from '#lib/work-times.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import {
@@ -90,6 +90,9 @@
 		)
 	);
 	let vehicleId = $state<string | null>(untrack(() => usual(driver)));
+	/** Everyone else in it, from the team, as a team entry's crew is. */
+	let riders = $state<string[]>([]);
+	const others = $derived(data.team.filter((p) => p.id !== driver));
 	let startAddress = $state<string | null>(null);
 	/** Stops named before it leaves; more can be named on the way. */
 	let planned = $state<StopPlace[]>([]);
@@ -102,6 +105,7 @@
 			const d = leave({
 				zone: personalZone(),
 				driver,
+				riders,
 				vehicleId,
 				startAddress: startAddress?.trim() || null,
 				stops: planned.map((s) => ({ ...s, name: placeName(s) }))
@@ -118,7 +122,17 @@
 	const zone = $derived(trip?.zone ?? personalZone());
 	const at = (t: number) => clock(t, zone);
 	const vehicle = $derived(data.vehicles.find((v) => v.id === trip?.vehicleId) ?? null);
-	const driverName = $derived(data.people.find((p) => p.id === trip?.driver)?.name ?? '');
+	const named = (id: string) =>
+		data.team.find((p) => p.id === id)?.name ?? data.people.find((p) => p.id === id)?.name ?? '';
+	// Who drove, and anyone with them.
+	const driverName = $derived(
+		trip
+			? [
+					named(trip.driver),
+					...(trip.riders.length ? [`with ${names(trip.riders.map(named))}`] : [])
+				].join(' ')
+			: ''
+	);
 	const doing = $derived(trip ? doingOf(trip) : '');
 	const since = $derived.by(() => {
 		const s = trip ? Math.max(0, Math.floor((now - lastTap(trip)) / 1000)) : 0;
@@ -328,12 +342,33 @@
 									onchange={() => {
 										driver = p.id;
 										vehicleId = usual(p.id);
+										riders = riders.filter((r) => r !== p.id);
 									}}
 								/>
 								<span class="rad-t">{p.name}</span>
 							</label>
 						{/each}
 					</fieldset>
+					{#if others.length}
+						<fieldset class="fc">
+							<legend class="fc-l">Also in it</legend>
+							{#each others as p (p.id)}
+								<label class="chk">
+									<input
+										type="checkbox"
+										name="d-riders"
+										value={p.id}
+										checked={riders.includes(p.id)}
+										onchange={(e) =>
+											(riders = e.currentTarget.checked
+												? [...riders, p.id]
+												: riders.filter((r) => r !== p.id))}
+									/>
+									<span class="chk-t">{p.name}</span>
+								</label>
+							{/each}
+						</fieldset>
+					{/if}
 					{#if data.vehicles.length}
 						<div class="fc">
 							<label class="fc-l" for="d-vehicle">In</label>

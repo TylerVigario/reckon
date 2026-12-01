@@ -43,7 +43,17 @@ describe('a trip being driven', () => {
 	});
 
 	const setOff = (stops = [harbor]) =>
-		d.leave({ zone: LA, driver: 'avery', vehicleId: 'tacoma', startAddress: null, stops }, T0);
+		d.leave(
+			{
+				zone: LA,
+				driver: 'avery',
+				riders: ['sam'],
+				vehicleId: 'tacoma',
+				startAddress: null,
+				stops
+			},
+			T0
+		);
 
 	it('leaves now, and is kept on the phone', () => {
 		setOff();
@@ -132,6 +142,7 @@ describe('a trip being driven', () => {
 			clientUuid: d.driving()!.id,
 			day: '2026-11-03',
 			driver: 'avery',
+			riders: ['sam'],
 			vehicleId: 'tacoma',
 			startAddress: null,
 			endAddress: null,
@@ -148,6 +159,7 @@ describe('a trip being driven', () => {
 			{
 				zone: LA,
 				driver: 'avery',
+				riders: [],
 				vehicleId: null,
 				startAddress: null,
 				stops: []

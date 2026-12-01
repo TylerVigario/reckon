@@ -583,6 +583,7 @@ describe('a trip recorded or changed on the phone', () => {
 			clientUuid: key,
 			day: '2026-10-07',
 			driver: 'sam',
+			riders: [],
 			vehicleId: null,
 			serviceId: null,
 			startAddress: null,

@@ -7,10 +7,10 @@ import type { Access } from './server/db/database.ts';
  *
  * Full is everything, and the only level that bills or pays. Field is the work
  * someone does and what they are paid for it: their own time and trips, team
- * work they were on, lines added to a draft, the clients and sites they work
- * at, and their own pay, to read. A level is set on each person, by someone
- * with Full; someone new starts with Field, and the database keeps one active
- * person on Full.
+ * work and trips they were on, lines added to a draft, the clients and sites
+ * they work at, and their own pay, to read. A level is set on each person, by
+ * someone with Full; someone new starts with Field, and the database keeps one
+ * active person on Full.
  */
 export const ACCESS = everyWord<Access>()(['full', 'field']);
 export type { Access };
@@ -27,7 +27,7 @@ export const ACCESS_WORDS: Record<Access, { label: string; reach: string; detail
 		label: 'Field',
 		reach: 'Their own work, and what they are paid for it',
 		detail:
-			'Their own time and trips, and team work they were on; clients and sites, to work at; lines added to a draft, and changing the ones they added; their own pay, to read.'
+			'Their own time and trips, and team work and trips they were on; clients and sites, to work at; lines added to a draft, and changing the ones they added; their own pay, to read.'
 	}
 };
 

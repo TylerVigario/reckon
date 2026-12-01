@@ -236,6 +236,35 @@ check(
 		timed.includes('$37.76'),
 	'each drive takes its time, billed $63.75 as Drive time, paying Avery $29.75 for driving and keeping $37.76'
 );
+// Sam beside Avery: the same 85 minutes bill for two, $45.00 and $30.00 more an
+// hour, $106.25, and pay Sam $24.00 an hour for riding along, $34.00.
+const rides = (/** @type {string} */ name) =>
+	run((/** @type {string} */ who) => {
+		const box = /** @type {HTMLInputElement | undefined} */ (
+			[...document.querySelectorAll('input[name="t-riders"]')].find(
+				(i) => i.closest('label')?.textContent?.trim() === who
+			)
+		);
+		box?.click();
+		return !!box;
+	}, name);
+check(await rides('Sam Ortega'), 'anyone else on the team can be ticked as riding');
+await settle(1500);
+const two = await page();
+check(
+	two.includes('$106.25') &&
+		two.includes('for 2') &&
+		two.includes('Sam Ortega, for riding along') &&
+		two.includes('$34.00') &&
+		two.includes('$46.26'),
+	'with Sam riding, its drive time bills for two, $106.25, pays Sam $34.00 and keeps $46.26'
+);
+await rides('Sam Ortega');
+await settle(1500);
+check(
+	(await page()).includes('$63.75') && !(await page()).includes('for riding along'),
+	'and alone again, for one'
+);
 await set('#t-left', '1000');
 await set('#t-back', '1057');
 await set('#t-note', 'Cable, then the clinic');
@@ -351,6 +380,13 @@ check((await evaluate('location.pathname')) === '/trips', 'a trip recorded wrong
 await go('/trips');
 check(/Not driving/.test(await page()), 'Trips says nothing is being driven');
 await go('/trips/driving');
+await run(() =>
+	/** @type {HTMLInputElement | undefined} */ (
+		[...document.querySelectorAll('input[name="d-riders"]')].find(
+			(i) => i.closest('label')?.textContent?.trim() === 'Sam Ortega'
+		)
+	)?.click()
+);
 await tap('Add a stop');
 await settle(300);
 await choose('#s-client', 'Valley Oak Veterinary');
@@ -404,8 +440,10 @@ check(
 	/^\/trips\/[0-9a-f-]{36}$/.test(drivenAt) &&
 		drove.includes('Clinic') &&
 		/Got there \d/.test(drove) &&
-		/Got back \d/.test(drove),
-	`saved, it is a trip with its times (${drivenAt})`
+		/Got back \d/.test(drove) &&
+		drove.includes('With Sam Ortega') &&
+		drove.includes('Sam Ortega, for riding along'),
+	`saved, it is a trip with its times, and Sam rode along (${drivenAt})`
 );
 await go('/trips');
 check(/Not driving/.test(await page()), 'and the phone lets the trip being driven go');

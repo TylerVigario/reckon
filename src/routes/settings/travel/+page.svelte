@@ -136,7 +136,7 @@
 				<span class="what">
 					<span class="n">Not priced</span>
 					<span class="sub"
-						>A trip’s recorded time is kept all the same, and pays whoever drove; it bills once {data
+						>A trip’s recorded time is kept all the same, and pays everyone in it; it bills once {data
 							.drive.name} has a rate.</span
 					>
 				</span>

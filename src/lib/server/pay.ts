@@ -7,7 +7,7 @@ import { businessDefaults, moneyPlaces } from './business.ts';
 import { businessDay } from './calendar.ts';
 import { entryColumns, loadCatalogue, valueEntries, valueLegs } from './valuation/load.ts';
 import { ruleOn, type PayRule } from './valuation/pay.ts';
-import { townsOf } from './trips.ts';
+import { ridersOf, townsOf } from './trips.ts';
 
 /**
  * PAY, AS IT IS OWED AND AS IT WAS PAID (0026).
@@ -27,7 +27,7 @@ import { townsOf } from './trips.ts';
 
 /** A piece of work a person is owed for. `amount` is null where no rule reaches them. */
 export type Owed = {
-	/** A time entry, a trip's miles to the vehicle's owner, or a trip's time to whoever drove it. */
+	/** A time entry, a trip's miles to the vehicle's owner, or a trip's time to someone in it. */
 	kind: 'time' | 'trip' | 'drive';
 	id: string;
 	day: string;
@@ -185,7 +185,7 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 				'miles'
 			])
 			.where('trip_id', '=', (eb) => eb.fn.any(eb.val(mine.map((x) => x.id))))
-			// Its miles pay the vehicle; its time, whoever drove, below.
+			// Its miles pay the vehicle; its time, everyone in it, below.
 			.where('miles', 'is not', null)
 			.execute();
 		const legWorth = await valueLegs(
@@ -233,14 +233,16 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 		}
 	}
 
-	// A trip's time: its legs of time pay whoever drove it, by their time rule
-	// on Drive time, as their pay.
+	// A trip's time: its legs of time pay everyone in the vehicle -- whoever
+	// drove it, then each rider -- by their own time rule on Drive time, as
+	// their pay, each owed it apart, as each of a team is for its hour.
 	const driven = await r
 		.selectFrom('trip')
 		.select((eb) => [
 			'trip.id',
 			'trip.travelled_on as day',
 			'trip.driven_by as driverId',
+			ridersOf(eb.ref('trip.id')).as('riders'),
 			townsOf(eb.ref('trip.id')).as('place')
 		])
 		.where((eb) =>
@@ -256,10 +258,17 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 		.orderBy('trip.created_at')
 		.orderBy('trip.id')
 		.execute();
-	const drove = driven.filter(
-		(x) => wanted(x.driverId) && !paid.has(`drive:${x.driverId}:${x.id}`)
-	);
-	if (drove.length) {
+	const owing = driven
+		.map((x) => {
+			const aboard = [x.driverId, ...x.riders];
+			return {
+				...x,
+				aboard,
+				owed: aboard.filter((u) => wanted(u) && !paid.has(`drive:${u}:${x.id}`))
+			};
+		})
+		.filter((x) => x.owed.length);
+	if (owing.length) {
 		const legs = await r
 			.selectFrom('trip_leg')
 			.select([
@@ -270,47 +279,57 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 				'miles',
 				'seconds'
 			])
-			.where('trip_id', '=', (eb) => eb.fn.any(eb.val(drove.map((x) => x.id))))
+			.where('trip_id', '=', (eb) => eb.fn.any(eb.val(owing.map((x) => x.id))))
 			.where('seconds', 'is not', null)
 			.execute();
 		const worth = await valueLegs(
 			r,
 			legs.map((l) => {
-				const x = drove.find((m) => m.id === l.tripId)!;
-				return { ...l, travelledOn: x.day, drivenBy: x.driverId };
+				const x = owing.find((m) => m.id === l.tripId)!;
+				return { ...l, travelledOn: x.day, aboard: x.aboard };
 			})
 		);
-		for (const x of drove) {
+		for (const x of owing) {
 			const its = legs.filter((l) => l.tripId === x.id);
-			const pays = its.map((l) => worth.get(l.id)?.paid ?? null);
-			const amount = pays.every((v) => v !== null) ? sum(pays) : null;
-			if (amount !== null && amount.isZero()) continue;
-			const driver = {
-				id: x.driverId,
-				roleId: catalogue.people.find((p) => p.id === x.driverId)?.roleId ?? null
-			};
-			const used = [
-				...new Set(
-					its.map((l) => ruleOn(catalogue.rules, l.serviceId!, driver, l.entityId, 'time', x.day))
-				)
-			];
-			add(x.driverId, {
-				kind: 'drive',
-				id: x.id,
-				day: x.day,
-				place: x.place ?? 'A trip',
-				said: [
-					'Drive time',
-					`${hoursOf(its.reduce((n, l) => n + (l.seconds ?? 0), 0))} hr`,
-					amount === null
-						? 'no rule pays it'
-						: used.length === 1
-							? rulesSaid(used, roles, names, currency)
-							: "by each leg's own rule"
-				].join(' · '),
-				amount: amount?.toString() ?? null,
-				paidAs: paysAs.get(x.driverId) ?? null
-			});
+			const heads = x.aboard.length;
+			for (const u of x.owed) {
+				const pays = its.map(
+					(l) => worth.get(l.id)?.each.find((e) => e.userId === u)?.paid ?? null
+				);
+				const amount = pays.every((v) => v !== null) ? sum(pays) : null;
+				if (amount !== null && amount.isZero()) continue;
+				const person = {
+					id: u,
+					roleId: catalogue.people.find((p) => p.id === u)?.roleId ?? null
+				};
+				const used = [
+					...new Set(
+						its.map((l) => ruleOn(catalogue.rules, l.serviceId!, person, l.entityId, 'time', x.day))
+					)
+				];
+				add(u, {
+					kind: 'drive',
+					id: x.id,
+					day: x.day,
+					place: x.place ?? 'A trip',
+					said: [
+						'Drive time',
+						`${hoursOf(its.reduce((n, l) => n + (l.seconds ?? 0), 0))} hr`,
+						heads > 1
+							? `${u === x.driverId ? 'driving' : 'riding'}, ${heads} in the vehicle`
+							: null,
+						amount === null
+							? 'no rule pays it'
+							: used.length === 1
+								? rulesSaid(used, roles, names, currency)
+								: "by each leg's own rule"
+					]
+						.filter(Boolean)
+						.join(' · '),
+					amount: amount?.toString() ?? null,
+					paidAs: paysAs.get(u) ?? null
+				});
+			}
 		}
 	}
 
@@ -454,7 +473,7 @@ export async function recordedFor(
 	r: Reader = db
 ) {
 	// A trip's own item, keyed by the trip, is its miles to the vehicle's owner;
-	// its time, to whoever drove it, is keyed `drive:` and the trip.
+	// its time, to each person in it, is keyed `drive:` and the trip.
 	if (!entryIds.length && !tripIds.length)
 		return new Map<string, { amount: Decimal; paidOn: string; userId: string; paidAs: PaidAs }>();
 	const rows = await r

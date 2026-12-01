@@ -25,12 +25,14 @@ const routeOf = async (trip: TripInput) => {
  * client it went to, billed as the trip's service charged by the mile, and,
  * where the drive's time was recorded, a leg of its time beside it, billed as
  * Drive time -- and the stops, who each was for, when each was reached and
- * left, and the legs written under the trip.
+ * left, the legs, and who rode in it beside whoever drove, written under the
+ * trip.
  */
 
 /** Each foreign key a trip can break, and what it means to the person recording it. */
 const GONE: Record<string, [field: string, why: string]> = {
 	trip_driven_by_fkey: ['driven_by', 'That person no longer exists.'],
+	trip_rider_user_id_fkey: ['riders', 'Somebody in it no longer exists.'],
 	trip_vehicle_id_fkey: ['vehicle_id', 'That vehicle no longer exists.'],
 	trip_stop_site_id_fkey: ['stops', 'A site on it no longer exists.'],
 	trip_stop_client_entity_id_fkey: ['stops', 'A client on it no longer exists.'],
@@ -41,6 +43,7 @@ const GONE: Record<string, [field: string, why: string]> = {
 const FIELDS = [
 	'travelled_on',
 	'driven_by',
+	'riders',
 	'vehicle_id',
 	'service_id',
 	'start_address',
@@ -153,7 +156,7 @@ export async function writeStops(tx: Reader, tripId: string, trip: TripInput, wo
 				service_id: l.entityId ? serviceId : null,
 				to_stop_id: toStop(l.drive)
 			})),
-			// Time pays whoever drove it, a client's or nobody's, so every leg of it
+			// Time pays everyone in the vehicle, a client's or nobody's, so every leg of it
 			// names Drive time.
 			...timeLegs.map((l, k) => ({
 				trip_id: tripId,
@@ -170,9 +173,23 @@ export async function writeStops(tx: Reader, tripId: string, trip: TripInput, wo
 }
 
 /**
+ * Who rode in a trip beside whoever drove it, as a team entry's crew is
+ * written. A change takes them all off before the trip changes, since its new
+ * driver may have been riding (a_driver_is_not_a_rider), and puts them back
+ * after.
+ */
+export async function writeRiders(tx: Reader, tripId: string, riders: readonly string[]) {
+	if (riders.length)
+		await tx
+			.insertInto('trip_rider')
+			.values(riders.map((r) => ({ trip_id: tripId, user_id: r })))
+			.execute();
+}
+
+/**
  * Whether a trip is settled, and how: any of its legs on an invoice, which
  * leaves it as billed, or in a payment -- its miles to its vehicle's owner
- * (0026), or its time to whoever drove it -- which leaves it as paid. Null
+ * (0026), or its time to anyone in it -- which leaves it as paid. Null
  * while it is neither, and may change.
  */
 export async function settled(tx: Reader, tripId: string): Promise<'billed' | 'paid' | null> {

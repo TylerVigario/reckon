@@ -2,7 +2,7 @@
 	import Top from '#lib/Top.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
-	import { clock, dated, miles, quantity, secondsAsHours, took } from '#lib/format.ts';
+	import { clock, dated, miles, names, quantity, secondsAsHours, took } from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { goto } from '$app/navigation';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -78,6 +78,8 @@
 	// trip would bill the client and what it owes the vehicle's owner.
 	let removing = $state(false);
 	let working = $state(false);
+	// Everyone in it, whoever drove first.
+	const aboard = $derived(names([data.trip.driver ?? 'whoever drove', ...data.trip.riders]));
 	const goesWith = $derived(
 		[
 			data.trip.billed === null || Decimal.from(data.trip.billed).isZero()
@@ -90,7 +92,7 @@
 				? `${money(data.trip.drive.billed)} of drive time not yet billed`
 				: null,
 			data.trip.drive?.paid && !Decimal.from(data.trip.drive.paid).isZero()
-				? `${money(data.trip.drive.paid)} owed to ${data.trip.driver} for driving`
+				? `${money(data.trip.drive.paid)} owed to ${aboard} for the drive`
 				: null
 		].filter(Boolean)
 	);
@@ -119,15 +121,15 @@
 		]
 			.filter(Boolean)
 			.join(', ');
-	// How driving was paid.
-	const drove = $derived.by(() => {
-		const d = data.trip.drive;
-		if (!d) return '';
-		if (d.paid === null) return 'No time rule on Drive time reaches them';
-		if (!d.rule) return "By each leg's own rule";
-		const w = paysWhat(d.rule, { money, unitPrice });
+	// How each of them was paid for the drive.
+	type Aboard = NonNullable<typeof data.trip.drive>['people'][number];
+	const drove = (p: Aboard) => {
+		if (p.withheld) return 'What it pays them is theirs to see';
+		if (p.paid === null) return 'No time rule on Drive time reaches them';
+		if (!p.rule) return "By each leg's own rule";
+		const w = paysWhat(p.rule, { money, unitPrice });
 		return `${w.v} ${w.x}`;
-	});
+	};
 
 	// Whose the vehicle is, and how its miles were paid.
 	const whose = $derived(data.trip.owner ? `${data.trip.owner}'s` : "The business's");
@@ -143,7 +145,7 @@
 	const sub = $derived(
 		[
 			dated(data.trip.travelled_on),
-			data.trip.driver,
+			aboard,
 			`${miles(data.trip.miles)} driven`,
 			data.trip.drive ? took(data.trip.drive.seconds) : null
 		]
@@ -203,7 +205,7 @@
 			>
 			<span class="muted">
 				{money(data.trip.billed)} for {miles(data.trip.miles)}{data.trip.drive?.billed
-					? `, and ${money(data.trip.drive.billed)} for ${secondsAsHours(data.trip.drive.seconds, 'allotted')} of driving`
+					? `, and ${money(data.trip.drive.billed)} for ${secondsAsHours(data.trip.drive.seconds, 'allotted')} of driving${data.trip.drive.heads > 1 ? `, for ${data.trip.drive.heads}` : ''}`
 					: ''}{saved !== null && saved.gt(0)
 					? ` · ${money(saved.toString())} less than a round trip to each`
 					: ''}
@@ -226,6 +228,14 @@
 			</span>
 			{#if data.trip.vehicle_retired_on}<span class="lab">Retired</span>{/if}
 			{#if !data.trip.vehicle}<span class="lab warn">No vehicle</span>{/if}
+		</div>
+		<div class="box-row line">
+			<span class="what">
+				<span class="n">{data.trip.driver ?? 'Whoever drove'}, driving</span>
+				<span class="sub"
+					>{data.trip.riders.length ? `With ${names(data.trip.riders)}` : 'Nobody else in it'}</span
+				>
+			</span>
 		</div>
 	</section>
 
@@ -336,16 +346,20 @@
 	{#if (data.trip.vehicle || data.trip.drive) && !data.offline}
 		<section class="box" aria-labelledby="paid-h">
 			<div class="box-h"><h2 class="box-t" id="paid-h">What it pays</h2></div>
-			{#if data.trip.drive}
+			{#each data.trip.drive?.people ?? [] as p (p.id)}
 				<div class="box-row line">
 					<span class="what">
-						<span class="n">{data.trip.driver ?? 'Whoever drove'}, for driving</span>
-						<span class="sub">{drove}</span>
+						<span class="n"
+							>{p.name || 'Whoever drove'}, for {p.drove ? 'driving' : 'riding along'}</span
+						>
+						<span class="sub">{drove(p)}</span>
 					</span>
-					{#if data.trip.drive.paid === null}<span class="lab warn">No rule</span>{/if}
-					<span class="fig"><span class="v">{money(data.trip.drive.paid)}</span></span>
+					{#if p.paid === null && !p.withheld}<span class="lab warn">No rule</span>{/if}
+					<span class="fig"
+						><span class="v" class:mut={p.withheld}>{p.withheld ? '—' : money(p.paid)}</span></span
+					>
 				</div>
-			{/if}
+			{/each}
 			{#if data.trip.vehicle}
 				<div class="box-row line">
 					<span class="what">

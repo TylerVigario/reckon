@@ -4,7 +4,7 @@ import type { Leg, TimeLeg } from '#lib/trip-legs.ts';
 import { db } from './db/index.ts';
 import { moneyPlaces } from './business.ts';
 import { loadCatalogue } from './valuation/load.ts';
-import { legDriverPay, legVehiclePay, legWorth } from './valuation/misc.ts';
+import { legTimePay, legVehiclePay, legWorth } from './valuation/misc.ts';
 import { ruleOn } from './valuation/pay.ts';
 
 /**
@@ -56,14 +56,16 @@ export const driveTimeId = async () =>
 
 /**
  * What a trip's legs bill, and what each pays -- its miles the vehicle it was
- * driven in, its time whoever drove it -- before the trip is saved: the
- * valuation's own functions, so the figures the form shows are the ones the
- * saved trip will have.
+ * driven in, its time everyone in the vehicle, at the head count -- before the
+ * trip is saved: the valuation's own functions, so the figures the form shows
+ * are the ones the saved trip will have.
  */
 export async function tripWorth(input: {
 	travelledOn: string;
 	vehicleId: string | null;
 	drivenBy: string;
+	/** Everyone else in the vehicle. */
+	riders: readonly string[];
 	serviceId: string | null;
 	legs: readonly Leg[];
 	timeLegs: readonly TimeLeg[];
@@ -118,35 +120,50 @@ export async function tripWorth(input: {
 	const billed = legs.every((l) => l.billed !== null) ? sum(legs.map((l) => l.billed)) : null;
 	const paid = vehicle && legs.every((l) => l.paid !== null) ? sum(legs.map((l) => l.paid)) : null;
 
-	// Its time: billed as Drive time to whoever caused each drive, and paid to
-	// whoever drove, a client's drive or nobody's.
-	const driver = {
-		id: input.drivenBy,
-		roleId: people.find((p) => p.id === input.drivenBy)?.roleId ?? null
-	};
+	// Its time: billed as Drive time to whoever caused each drive, at the head
+	// count, and paid to everyone in the vehicle -- whoever drove, then each
+	// rider -- by their own rule, a client's drive or nobody's.
+	const aboard = [input.drivenBy, ...input.riders].map((id) => ({
+		id,
+		roleId: people.find((p) => p.id === id)?.roleId ?? null
+	}));
 	const time = drive
 		? input.timeLegs.map((l) => {
 				const leg = { serviceId: drive, entityId: l.entityId, miles: null, seconds: l.seconds };
-				const w = legWorth(leg, input.travelledOn, services, prices, places);
+				const w = legWorth(leg, input.travelledOn, services, prices, places, aboard.length);
 				const billed = l.entityId ? w.billed : Decimal.ZERO.round(places);
+				const each = aboard.map((p) => ({
+					paid: legTimePay(leg, billed, input.travelledOn, p, rules, places),
+					rule: ruleOn(rules, drive, p, l.entityId, 'time', input.travelledOn)
+				}));
 				return {
 					billed: billed?.toFixed(places) ?? null,
-					paid:
-						legDriverPay(leg, billed, input.travelledOn, driver, rules, places)?.toFixed(places) ??
-						null,
-					rate: l.entityId ? (w.rate?.toString() ?? null) : null,
-					rule: ruleOn(rules, drive, driver, l.entityId, 'time', input.travelledOn)
+					paid: each.every((e) => e.paid !== null) ? sum(each.map((e) => e.paid)) : null,
+					each,
+					rate: l.entityId ? (w.rate?.toString() ?? null) : null
 				};
 			})
 		: [];
 	const timeRates = [
 		...new Set(time.filter((_, k) => input.timeLegs[k].entityId).map((l) => l.rate))
 	];
-	const timeRules = [...new Set(time.map((l) => l.rule))];
 	const timeBilled = time.every((l) => l.billed !== null) ? sum(time.map((l) => l.billed)) : null;
 	const timePaid = time.every((l) => l.paid !== null) ? sum(time.map((l) => l.paid)) : null;
+	// What each of them is paid for it, and the rule, said where one set all of it.
+	const paidEach = aboard.map((p, k) => {
+		const pays = time.map((l) => l.each[k].paid);
+		const used = [...new Set(time.map((l) => l.each[k].rule))];
+		return {
+			id: p.id,
+			paid: pays.every((x) => x !== null) ? sum(pays).toFixed(places) : null,
+			rule:
+				used.length === 1 && used[0]
+					? { pays_for: used[0].paysFor, method: used[0].method, amount: used[0].amount }
+					: null
+		};
+	});
 	// What is kept: all it bills, less what it pays the vehicle -- nothing where
-	// none is recorded -- and whoever drove. Not known while any of it is not.
+	// none is recorded -- and everyone in it. Not known while any of it is not.
 	const allBilled = billed && timeBilled ? billed.add(timeBilled) : null;
 	const vehiclePaid = vehicle ? paid : Decimal.ZERO;
 	const allPaid = vehiclePaid && timePaid ? vehiclePaid.add(timePaid) : null;
@@ -161,17 +178,12 @@ export async function tripWorth(input: {
 		paid: paid?.toFixed(places) ?? null,
 		time: time.length
 			? {
-					legs: time.map((l) => ({ billed: l.billed, paid: l.paid })),
+					legs: time.map((l) => ({ billed: l.billed, paid: l.paid?.toFixed(places) ?? null })),
 					seconds: input.timeLegs.reduce((n, l) => n + l.seconds, 0),
+					/** How many were in the vehicle, which its time bills for. */
+					heads: aboard.length,
 					rate: timeRates.length === 1 ? timeRates[0] : null,
-					rule:
-						timeRules.length === 1 && timeRules[0]
-							? {
-									pays_for: timeRules[0].paysFor,
-									method: timeRules[0].method,
-									amount: timeRules[0].amount
-								}
-							: null,
+					people: paidEach,
 					billed: timeBilled?.toFixed(places) ?? null,
 					paid: timePaid?.toFixed(places) ?? null
 				}
