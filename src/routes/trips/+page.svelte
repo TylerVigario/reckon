@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import { day, miles } from '#lib/format.ts';
+	import { clock, day, elapsed, miles } from '#lib/format.ts';
+	import { doingOf, driving, lastTap, type Driving } from '#lib/trip/driving.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import { discardTrip, flush, tripsHeld, waitingCount, type QueuedTrip } from '#lib/queue.ts';
@@ -19,12 +20,26 @@
 		onPhone = await tripsHeld().catch(() => []);
 		waiting = await waitingCount().catch(() => 0);
 	};
+	// The trip being driven is the phone's own (#lib/trip/driving): read on
+	// mount, and each second after, as Time reads its timers.
+	let trip = $state<Driving | null>(null);
+	let ready = $state(false);
+	let now = $state(Date.now());
 	// Back in signal with the list open, what waits goes, and the list says so.
 	onMount(() => {
 		void read();
+		trip = driving();
+		ready = true;
+		const tick = setInterval(() => {
+			now = Date.now();
+			trip = driving();
+		}, 1000);
 		const back = () => void flush().then(read, read);
 		addEventListener('online', back);
-		return () => removeEventListener('online', back);
+		return () => {
+			clearInterval(tick);
+			removeEventListener('online', back);
+		};
 	});
 	// One tap does not let a trip go; a second, within a few seconds, does.
 	let confirming = $state<string | null>(null);
@@ -88,6 +103,37 @@
 <OfflineBanner asOf={data.as_of} {waiting} />
 
 <div class="pad">
+	{#if ready && trip}
+		<section class="box" aria-labelledby="drive-h">
+			<div class="box-h">
+				<h2 class="box-t" id="drive-h">Driving</h2>
+				{#if trip.back !== undefined}<span class="lab warn">Not saved yet</span>{/if}
+			</div>
+			<a class="box-row line" href={resolve('/trips/driving')}>
+				<span class="what">
+					<span class="n">{doingOf(trip)}</span>
+					<span class="sub">Left {clock(trip.left, trip.zone)}</span>
+				</span>
+				{#if trip.back === undefined}
+					<span class="fig"
+						><span class="v">{elapsed(Math.max(0, Math.floor((now - lastTap(trip)) / 1000)))}</span
+						></span
+					>
+				{/if}
+			</a>
+		</section>
+	{:else if ready}
+		<section class="box" aria-labelledby="drive-h">
+			<div class="blank">
+				<h2 class="blank-h" id="drive-h">Not driving</h2>
+				<p class="blank-d">
+					A trip is kept on this phone as it is driven, signal or not, each time tapped as it
+					happens.
+				</p>
+				<a class="btn pri" href={resolve('/trips/driving')}>Start a trip</a>
+			</div>
+		</section>
+	{/if}
 	{#if onPhone.length}
 		<section class="box" aria-labelledby="phone-h">
 			<div class="box-h">

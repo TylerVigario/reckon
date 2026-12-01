@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 /**
- * Proves a trip is recorded in the app: the stops in order, each drive's miles
- * before anyone types them, each leg given to whoever caused it, when it was
- * driven and how long each drive took, what the trip bills -- its miles, and
- * its time as Drive time -- and pays the vehicle it was driven in and whoever
- * drove it, and the trip as it is kept.
+ * Proves a trip is recorded in the app, or driven with its times tapped as they
+ * happen: the stops in order, each drive's miles before anyone types them,
+ * each leg given to whoever caused it, when it was driven and how long each
+ * drive took, what the trip bills -- its miles, and its time as Drive time --
+ * and pays the vehicle it was driven in and whoever drove it, and the trip as
+ * it is kept.
  *
  *   node tests/trips-check.mjs <base-url> <email>
  *
- * Two trips on the demo. Harbor Light's Woodland office and then Valley Oak's
- * clinic, each drive starting as Sam drove it today, the way back the
- * clinic's. Then the
- * building on Maple Street, where Harbor Light and Pinecrest both have a site:
- * one stop, each way half the site's round trip and split between them, until
- * Pinecrest asked once the driver was there. The second is taken back again.
+ * Three trips on the demo. Harbor Light's Woodland office and then Valley
+ * Oak's clinic, each drive starting as Sam drove it today, the way back the
+ * clinic's. Then the building on Maple Street, where Harbor Light and
+ * Pinecrest both have a site: one stop, each way half the site's round trip
+ * and split between them, until Pinecrest asked once the driver was there.
+ * The second is taken back again. Then the third, to Valley Oak's clinic,
+ * driven with each time tapped as it happens, saved once back, and taken back
+ * too.
  *
  * Uses the browser on 9222, as console-check does.
  */
@@ -341,6 +344,78 @@ check(
 await tap('Remove it for good');
 await settle(2000);
 check((await evaluate('location.pathname')) === '/trips', 'a trip recorded wrongly is taken back');
+
+// ------------------------------- driven, each time tapped as it happens
+// Kept on the phone as it goes (#lib/trip/driving): Today says so, a reload
+// keeps it, and getting back opens it as a trip to check over and save.
+await go('/trips');
+check(/Not driving/.test(await page()), 'Trips says nothing is being driven');
+await go('/trips/driving');
+await tap('Add a stop');
+await settle(300);
+await choose('#s-client', 'Valley Oak Veterinary');
+await settle(200);
+await choose('#s-site', 'Clinic');
+await settle(200);
+await tap('Add the stop');
+await settle(400);
+check(
+	(await page()).includes('Valley Oak Veterinary · Clinic'),
+	'a stop is named before it leaves'
+);
+await tap('Leave now');
+await settle(1500);
+const leaving = await page();
+check(
+	leaving.includes('On the way to Valley Oak Veterinary · Clinic') &&
+		/Left \d/.test(leaving) &&
+		(await tap('Got there')) === true,
+	'it leaves now, on the way to its first stop, and the next tap is getting there'
+);
+await settle(1500);
+await go('/');
+check(
+	/Driving\s+At Valley Oak Veterinary · Clinic/.test(await page()),
+	'Today says it is being driven, and where it is'
+);
+await go('/trips/driving');
+check(
+	(await page()).includes('At Valley Oak Veterinary · Clinic') && (await tap('Leaving')) === true,
+	'a reload keeps it, and the next tap is leaving'
+);
+await settle(1500);
+await tap('Got back');
+await settle(2500);
+const tapped = /** @type {string[]} */ (
+	await evaluate(`[...document.querySelectorAll('input[type="time"]')].map((f) => f.value)`)
+);
+check(
+	(await evaluate('location.pathname')) === '/trips/new' &&
+		(await page()).includes('Check the trip') &&
+		tapped.length === 4 &&
+		tapped.every((t) => /^\d\d:\d\d(:\d\d)?$/.test(t)),
+	`getting back opens it as a trip, each time as it was tapped (${tapped.join(' ')})`
+);
+await tap('Save the trip');
+await settle(2500);
+const drivenAt = /** @type {string} */ (await evaluate('location.pathname'));
+const drove = await page();
+check(
+	/^\/trips\/[0-9a-f-]{36}$/.test(drivenAt) &&
+		drove.includes('Clinic') &&
+		/Got there \d/.test(drove) &&
+		/Got back \d/.test(drove),
+	`saved, it is a trip with its times (${drivenAt})`
+);
+await go('/trips');
+check(/Not driving/.test(await page()), 'and the phone lets the trip being driven go');
+// One set going by mistake is finished, saved, and removed, as a timer's entry is.
+await go(drivenAt);
+await tap('Remove this trip');
+await settle(500);
+await tap('Remove it for good');
+await settle(2000);
+check((await evaluate('location.pathname')) === '/trips', 'the trip driven is taken back');
 
 check(
 	uncaught.length === 0,

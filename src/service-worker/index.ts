@@ -85,11 +85,11 @@ const OFFLINE_DATA = OFFLINE_SCREENS.map(dataOf);
  * The data of the screens the list may name: the invoices list, New draft, a
  * draft started on the phone and its Add a line, and a draft, its Add a line,
  * and each line added by hand with its Change; All entries and a time entry;
- * the trips list, New trip, and a trip with its Change; Materials, a material
- * and its Details, Receive, a count, and New service.
+ * the trips list, New trip, Driving, and a trip with its Change; Materials, a
+ * material and its Details, Receive, a count, and New service.
  */
 const LISTED_DATA =
-	/^\/(invoices(\/new|\/on-phone(\/add)?|\/[0-9a-f-]{36}(\/add|\/lines\/[0-9a-f-]{36}(\/change)?)?)?|timesheet\/(all|[0-9a-f-]{36})|trips(\/new|\/[0-9a-f-]{36}(\/change)?)?|catalogue\/(materials(\/[0-9a-f-]{36}(\/details)?)?|receipts\/new|services\/new|counts\/(on-phone|[0-9a-f-]{36})))\/__data\.json$/;
+	/^\/(invoices(\/new|\/on-phone(\/add)?|\/[0-9a-f-]{36}(\/add|\/lines\/[0-9a-f-]{36}(\/change)?)?)?|timesheet\/(all|[0-9a-f-]{36})|trips(\/new|\/driving|\/[0-9a-f-]{36}(\/change)?)?|catalogue\/(materials(\/[0-9a-f-]{36}(\/details)?)?|receipts\/new|services\/new|counts\/(on-phone|[0-9a-f-]{36})))\/__data\.json$/;
 
 /** The screens kept now, as listed: the ones always kept, and the ones the server last listed. */
 let listed: string[] | null = null;

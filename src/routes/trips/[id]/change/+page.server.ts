@@ -7,7 +7,7 @@ import { UUID } from '#lib/field-rules.ts';
 import { sum } from '#lib/decimal.ts';
 import { driveKey, type Place } from '#lib/trip-legs.ts';
 import type { TripDraft } from '#lib/trip/draft.ts';
-import { clockOf } from '#lib/work-times.ts';
+import { readingOf } from '#lib/work-times.ts';
 import { businessZone } from '#lib/server/calendar.ts';
 import { resolve } from '$app/paths';
 import { refusedForAccess } from '#lib/server/refused.ts';
@@ -98,10 +98,11 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 				given[key] = mine.flatMap((l) => (l.entityId ? [l.entityId] : []));
 		});
 
-	// Each time as the clock read it where it was recorded.
+	// Each time as the clock read it where it was recorded: to the second, where
+	// it was tapped as it happened, so saving the change keeps it.
 	const zone = trip.zone ?? businessZone();
 	const clock = (t: Date | null) =>
-		t ? clockOf(Temporal.Instant.from(t.toISOString()).toZonedDateTimeISO(zone)) : '';
+		t ? readingOf(Temporal.Instant.from(t.toISOString()).toZonedDateTimeISO(zone)) : '';
 	const draft: TripDraft = {
 		clientUuid: trip.client_uuid,
 		day: trip.travelled_on,

@@ -14,9 +14,9 @@ import type { RequestHandler } from './$types';
  * and is shown only with a signal. A line refused for one is fixed from
  * Invoices on the phone's own screen for it, which is kept too.
  *
- * Trips too: the list, New trip, and each trip the person drove whose miles
- * are neither billed nor paid, with its Change, so a trip is recorded or put
- * right on the road (#lib/server/kept).
+ * Trips too: the list, New trip, Driving, and each trip the person drove
+ * whose miles are neither billed nor paid, with its Change, so a trip is
+ * driven, recorded or put right on the road (#lib/server/kept).
  *
  * And All entries, with the time entries the person entered this week and
  * last that are neither billed nor paid, each on its own screen, so an entry
@@ -116,6 +116,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 						]),
 				'/trips',
 				'/trips/new',
+				'/trips/driving',
 				...trips.flatMap((t) => [
 					`/trips/${t.id}`,
 					...(!field || t.mine ? [`/trips/${t.id}/change`] : [])

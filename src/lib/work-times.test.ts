@@ -7,7 +7,8 @@ import {
 	inOrder,
 	lastAt,
 	lengthText,
-	parseLength
+	parseLength,
+	readingOf
 } from './work-times.ts';
 
 const LA = 'America/Los_Angeles';
@@ -106,5 +107,21 @@ describe('times read in the order they happened', () => {
 			'2026-11-03T23:40',
 			'2026-11-04T00:25'
 		]);
+	});
+
+	it('reads a time tapped to the second as it was tapped', () => {
+		const [left, back] = inOrder('2026-11-03', ['08:10:23', '08:10:23'], LA);
+		expect(left?.toString().slice(0, 19)).toBe('2026-11-03T08:10:23');
+		expect(back?.toString().slice(0, 19)).toBe('2026-11-03T08:10:23');
+	});
+});
+
+describe('a clock read back into a field', () => {
+	it('keeps the seconds of a time tapped as it happened', () => {
+		expect(readingOf(at('2026-11-03', '08:10:23', LA))).toBe('08:10:23');
+	});
+
+	it('is to the minute for a time typed to the minute', () => {
+		expect(readingOf(at('2026-11-03', '08:10', LA))).toBe('08:10');
 	});
 });
