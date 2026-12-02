@@ -89,6 +89,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 					'trip_leg.trip_id as tripId',
 					'trip_leg.service_id as serviceId',
 					'trip_leg.entity_id as entityId',
+					'trip_leg.site_id as siteId',
 					'trip_leg.miles',
 					'trip_leg.seconds',
 					'trip.travelled_on as travelledOn',

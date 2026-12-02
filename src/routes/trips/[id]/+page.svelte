@@ -2,7 +2,16 @@
 	import Top from '#lib/Top.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
-	import { clock, dated, miles, names, quantity, secondsAsHours, took } from '#lib/format.ts';
+	import {
+		clock,
+		dated,
+		miles,
+		names,
+		quantity,
+		radius,
+		secondsAsHours,
+		took
+	} from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { goto } from '$app/navigation';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -206,6 +215,10 @@
 			<span class="muted">
 				{money(data.trip.billed)} for {miles(data.trip.miles)}{data.trip.drive?.billed
 					? `, and ${money(data.trip.drive.billed)} for ${secondsAsHours(data.trip.drive.seconds, 'allotted')} of driving${data.trip.drive.heads > 1 ? `, for ${data.trip.drive.heads}` : ''}`
+					: ''}{data.trip.free
+					? data.trip.free.all
+						? ` · Free: within ${radius(data.trip.free.radius)}`
+						: ` · ${miles(data.trip.free.miles)} of it free, within ${radius(data.trip.free.radius)}`
 					: ''}{saved !== null && saved.gt(0)
 					? ` · ${money(saved.toString())} less than a round trip to each`
 					: ''}
@@ -282,6 +295,7 @@
 				<span class="what">
 					<span class="n">{l.who ?? 'Nobody'}</span>
 					<span class="sub">{l.rule ? RULE[l.rule] : 'no rule recorded'}</span>
+					{#if l.free}<span class="sub">Free: within {radius(l.free)}</span>{/if}
 					{#if l.seconds !== null && l.who && !data.offline}
 						<span class="sub"
 							>{money(l.value)} for {miles(l.miles)} · {money(l.timeValue)} for {took(

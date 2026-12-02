@@ -537,6 +537,7 @@ async function tripsPaid(
 			'trip_id as tripId',
 			'service_id as serviceId',
 			'entity_id as entityId',
+			'site_id as siteId',
 			'miles',
 			'seconds'
 		])

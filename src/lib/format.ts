@@ -226,6 +226,17 @@ export function miles(v: Figure, as: keyof typeof MILES = 'driven'): string {
 	}).format(exact(v));
 }
 
+/** How far a free radius reaches, one way from the base: "15 miles", "12.5 miles", "1 mile". */
+export function radius(v: Figure): string {
+	if (absent(v)) return ABSENT;
+	return numbers({
+		style: 'unit',
+		unit: 'mile',
+		unitDisplay: 'long',
+		maximumFractionDigits: 1
+	}).format(exact(v));
+}
+
 /**
  * A count of days, months or minutes, one being one: "1 day", "12 days",
  * "5 minutes" -- or shorter, where the column is narrow: "36 min", "9d".

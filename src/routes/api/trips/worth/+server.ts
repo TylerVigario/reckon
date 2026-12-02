@@ -47,12 +47,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const riders = trip.riders.length > 0;
 	return Response.json({
 		...worth,
-		legs: worth.legs.map((l) => ({ billed: l.billed, paid: withheld ? null : l.paid })),
+		legs: worth.legs.map((l) => ({ ...l, paid: withheld ? null : l.paid })),
 		rule: withheld ? null : worth.rule,
 		paid: withheld ? null : worth.paid,
 		time: worth.time && {
 			...worth.time,
-			legs: worth.time.legs.map((l) => ({ billed: l.billed, paid: riders ? null : l.paid })),
+			legs: worth.time.legs.map((l) => ({ ...l, paid: riders ? null : l.paid })),
 			people: worth.time.people.map((p) => (p.id === me ? p : { ...p, paid: null, rule: null })),
 			paid: riders ? null : worth.time.paid
 		},
