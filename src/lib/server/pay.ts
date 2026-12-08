@@ -182,6 +182,7 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 				'trip_id as tripId',
 				'service_id as serviceId',
 				'entity_id as entityId',
+				'site_id as siteId',
 				'miles'
 			])
 			.where('trip_id', '=', (eb) => eb.fn.any(eb.val(mine.map((x) => x.id))))
@@ -276,6 +277,7 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 				'trip_id as tripId',
 				'service_id as serviceId',
 				'entity_id as entityId',
+				'site_id as siteId',
 				'miles',
 				'seconds'
 			])

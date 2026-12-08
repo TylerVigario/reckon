@@ -11,7 +11,8 @@
  *
  * Three trips on the demo. Harbor Light's Woodland office and then Valley
  * Oak's clinic, each drive starting as Sam drove it today, the way back the
- * clinic's. Then the building on Maple Street, where Harbor Light and
+ * clinic's -- and the clinic inside the demo's free radius, so what was driven
+ * for it bills nothing, its miles or its time. Then the building on Maple Street, where Harbor Light and
  * Pinecrest both have a site: one stop, each way half the site's round trip
  * and split between them, until Pinecrest asked once the driver was there.
  * The second is taken back again. Then the third, to Valley Oak's clinic,
@@ -205,16 +206,22 @@ check(
 	vehicle.startsWith('Tacoma'),
 	`it starts in the driver's own vehicle, the Ranger being retired (${vehicle})`
 );
+// The clinic, 14 miles one way, is inside the 15-mile free radius: the drives
+// that are its, 22 and 14 miles, bill nothing, and Harbor Light's 21 bill
+// $13.86, of which the Tacoma is paid 90%.
 check(
-	first.includes('$37.62') &&
+	first.includes('$13.86') &&
+		first.includes('36.0 mi of it free within 15 miles') &&
+		(first.match(/Free: within 15 miles/g) ?? []).length === 2 &&
 		first.includes('Avery Lind, for the Tacoma') &&
-		first.includes('$33.86'),
-	'it comes to $37.62, of which the Tacoma is paid $33.86'
+		first.includes('$12.47'),
+	"it comes to $13.86, the clinic's 36 miles free, of which the Tacoma is paid $12.47"
 );
 // When it was driven: yesterday, so no time it says is still to come. Each
 // drive takes from leaving one place to reaching the next: 30, 25 and 30
-// minutes, which bill $63.75 as Drive time at $45.00 an hour and pay Avery
-// $21.00 an hour for driving.
+// minutes. Harbor Light's 30 bill $22.50 as Drive time at $45.00 an hour, and
+// the clinic's 55 nothing; all 85 pay Avery $21.00 an hour for driving, so the
+// trip keeps less than it pays.
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 const TIMES = ['08:00', '08:30', '09:40', '10:05', '11:00', '11:30'];
 await set('#t-day', yesterday);
@@ -230,14 +237,15 @@ check(
 	(timed.match(/30 min/g) ?? []).length >= 2 &&
 		timed.includes('25 min') &&
 		timed.includes('Drive time') &&
-		timed.includes('$63.75') &&
+		timed.includes('$22.50') &&
 		timed.includes('Avery Lind, for driving') &&
 		timed.includes('$29.75') &&
-		timed.includes('$37.76'),
-	'each drive takes its time, billed $63.75 as Drive time, paying Avery $29.75 for driving and keeping $37.76'
+		timed.includes('-$5.86'),
+	"each drive takes its time, Harbor Light's billed $22.50 as Drive time, paying Avery $29.75 for all of it and keeping -$5.86"
 );
-// Sam beside Avery: the same 85 minutes bill for two, $45.00 and $30.00 more an
-// hour, $106.25, and pay Sam $24.00 an hour for riding along, $34.00.
+// Sam beside Avery: Harbor Light's 30 minutes bill for two, $45.00 and $30.00
+// more an hour, $37.50, and all 85 pay Sam $24.00 an hour for riding along,
+// $34.00.
 const rides = (/** @type {string} */ name) =>
 	run((/** @type {string} */ who) => {
 		const box = /** @type {HTMLInputElement | undefined} */ (
@@ -252,17 +260,17 @@ check(await rides('Sam Ortega'), 'anyone else on the team can be ticked as ridin
 await settle(1500);
 const two = await page();
 check(
-	two.includes('$106.25') &&
+	two.includes('$37.50') &&
 		two.includes('for 2') &&
 		two.includes('Sam Ortega, for riding along') &&
 		two.includes('$34.00') &&
-		two.includes('$46.26'),
-	'with Sam riding, its drive time bills for two, $106.25, pays Sam $34.00 and keeps $46.26'
+		two.includes('-$24.86'),
+	'with Sam riding, its drive time bills for two, $37.50, pays Sam $34.00 and keeps -$24.86'
 );
 await rides('Sam Ortega');
 await settle(1500);
 check(
-	(await page()).includes('$63.75') && !(await page()).includes('for riding along'),
+	(await page()).includes('$22.50') && !(await page()).includes('for riding along'),
 	'and alone again, for one'
 );
 await set('#t-left', '1000');
@@ -279,7 +287,9 @@ check(
 	/^\/trips\/[0-9a-f-]{36}$/.test(saved) &&
 		kept.includes('Woodland office') &&
 		/what it pays/i.test(kept) &&
-		kept.includes('$33.86') &&
+		kept.includes('$12.47') &&
+		kept.includes('36.0 mi of it free, within 15 miles') &&
+		(kept.match(/Free: within 15 miles/g) ?? []).length === 2 &&
 		/Left 8:00\W*AM/i.test(kept) &&
 		/Got back 11:30\W*AM/i.test(kept) &&
 		kept.includes('Avery Lind, for driving') &&
@@ -315,10 +325,11 @@ check(
 		filledIn.title === 'Change the trip',
 	`Change opens the trip as it was saved (${before.join(', ')}; ${filledIn.left}; ${filledIn.times}; ${filledIn.note})`
 );
+// Harbor Light's drive was 24 miles, not 21, which bill $15.84.
 await run(() => {
-	const second = /** @type {HTMLInputElement} */ (document.querySelectorAll('.mi input')[1]);
-	second.value = '25';
-	second.dispatchEvent(new Event('input', { bubbles: true }));
+	const out = /** @type {HTMLInputElement} */ (document.querySelectorAll('.mi input')[0]);
+	out.value = '24';
+	out.dispatchEvent(new Event('input', { bubbles: true }));
 });
 await set('#t-back', '1060');
 await set('#t-note', 'Cable, then the clinic, the long way');
@@ -328,8 +339,9 @@ await settle(2500);
 const changed = await page();
 check(
 	(await evaluate('location.pathname')) === saved &&
-		changed.includes('$16.50') &&
-		changed.includes('$39.60') &&
+		changed.includes('$15.84') &&
+		changed.includes('$14.26') &&
+		changed.includes('60.0 mi') &&
 		changed.includes('the long way'),
 	'the change is saved, and its legs worked out again'
 );

@@ -2,7 +2,7 @@
 	import Top from '#lib/Top.svelte';
 	import Segmented from '#lib/Segmented.svelte';
 	import { page } from '$app/state';
-	import { count, day, hours, miles, names } from '#lib/format.ts';
+	import { count, day, hours, miles, names, radius } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
@@ -61,13 +61,38 @@
 		].sort((a, b) => b.days - a.days)
 	);
 
+	// Not billable, newest first: hours given away, and travel inside the free
+	// radius, which bills nothing.
+	const givenRows = $derived(
+		[
+			...data.given.map((g) => ({
+				key: `g${g.id}`,
+				href: null,
+				title: `${g.service}${g.who ? ` · ${g.who}` : ''}`,
+				detail: [worked('one', g.worked_by), day(g.worked_on), g.site].filter(Boolean).join(' · '),
+				measure: hours(g.hours),
+				on: g.worked_on
+			})),
+			...data.free.map((f) => ({
+				key: `f${f.id}`,
+				href: resolve('/trips/[id]', { id: f.trip_id }),
+				title: `${Number(f.hours) > 0 ? 'Mileage and drive time' : 'Mileage'}${f.who ? ` · ${f.who}` : ''}`,
+				detail: [f.driver, day(f.travelled_on), f.site, `free within ${radius(f.radius)}`]
+					.filter(Boolean)
+					.join(' · '),
+				measure: Number(f.hours) > 0 ? `${miles(f.miles)} · ${hours(f.hours)}` : miles(f.miles),
+				on: f.travelled_on
+			}))
+		].sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0))
+	);
+
 	const sub = $derived(`${money(data.total)} worked, not yet sent`);
 </script>
 
 <Top title="Unbilled work" {sub} back={resolve('/')} backLabel="Today" />
 
 <div class="pad">
-	{#if data.given.length}
+	{#if givenRows.length}
 		<Segmented
 			label="Unbilled work, seen"
 			items={[
@@ -77,7 +102,7 @@
 		/>
 	{/if}
 
-	{#if !given || !data.given.length}
+	{#if !given || !givenRows.length}
 		<section class="box" aria-labelledby="bill-h">
 			<div class="box-h">
 				<h2 class="box-t" id="bill-h">To bill, oldest first</h2>
@@ -116,19 +141,17 @@
 	{:else}
 		<section class="box" aria-labelledby="given-h">
 			<div class="box-h"><h2 class="box-t" id="given-h">Not billable, and counted anyway</h2></div>
-			{#each data.given as g (g.id)}
-				<div class="box-row line">
+			{#each givenRows as g (g.key)}
+				<svelte:element this={g.href ? 'a' : 'div'} class="box-row line" href={g.href}>
 					<span class="what">
-						<span class="n">{g.service}{g.who ? ` · ${g.who}` : ''}</span>
-						<span class="sub">
-							{[worked('one', g.worked_by), day(g.worked_on), g.site].filter(Boolean).join(' · ')}
-						</span>
+						<span class="n">{g.title}</span>
+						<span class="sub">{g.detail}</span>
 					</span>
 					<span class="fig">
 						<span class="v muted">—</span>
-						<span class="sub">{hours(g.hours)}</span>
+						<span class="sub">{g.measure}</span>
 					</span>
-				</div>
+				</svelte:element>
 			{/each}
 		</section>
 	{/if}
