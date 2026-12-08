@@ -15,10 +15,11 @@ import {
 	type Worth
 } from './entries.ts';
 import type { ServiceTerms } from './pricing.ts';
-import { sum, type Decimal } from '#lib/decimal.ts';
+import { Decimal, sum } from '#lib/decimal.ts';
 import { periodOn, type AgreementPeriod } from '#lib/agreement-periods.ts';
 import { hoursOf, legTimePay, legVehiclePay, legWorth, type LegQuantity } from './misc.ts';
 import { moneyPlaces } from '../business.ts';
+import { freeing, loadRadii, roundTrips } from './radius.ts';
 import { TAX_ROUNDING } from '../tax-rules.ts';
 import { invoiceTax, type InvoiceTax } from './tax.ts';
 
@@ -307,6 +308,9 @@ export type PaidEach = { userId: string; paid: Decimal | null };
  * neither pays nobody known); a leg of time, at the head count, everyone
  * `aboard` -- whoever drove, then each rider -- each by their own rule, in
  * `each`, and `paid` all of it once every one of them is known.
+ *
+ * A leg for a site inside the free radius on the day (./radius) bills
+ * nothing, and `free` is that radius; what it pays follows its rule.
  */
 export async function valueLegs(
 	r: Reader,
@@ -314,23 +318,38 @@ export async function valueLegs(
 		id: string;
 		serviceId: string | null;
 		entityId: string | null;
+		/** The site of the client it was driven for, which the free radius is measured to. */
+		siteId: string | null;
 		travelledOn: string;
 		vehicleId?: string | null;
 		vehicleOwnerId?: string | null;
 		aboard?: readonly string[];
 	} & LegQuantity)[]
-): Promise<Map<string, ReturnType<typeof legWorth> & { paid: Decimal | null; each: PaidEach[] }>> {
+): Promise<
+	Map<
+		string,
+		ReturnType<typeof legWorth> & { free: string | null; paid: Decimal | null; each: PaidEach[] }
+	>
+> {
 	if (!legs.length) return new Map();
-	const [{ services, prices, rules, people }, places] = await Promise.all([
+	const [{ services, prices, rules, people }, places, radii, trips] = await Promise.all([
 		loadCatalogue(r),
-		moneyPlaces()
+		moneyPlaces(),
+		loadRadii(r),
+		roundTrips(
+			r,
+			legs.map((l) => l.siteId)
+		)
 	]);
+	const freedBy = freeing(radii, trips);
 	const payee = (id: string | null) =>
 		id === null ? null : { id, roleId: people.find((p) => p.id === id)?.roleId ?? null };
 	return new Map(
 		legs.map((l) => {
 			const aboard = l.aboard ?? [];
-			const w = legWorth(l, l.travelledOn, services, prices, places, aboard.length);
+			const free = freedBy(l, l.travelledOn);
+			const priced = legWorth(l, l.travelledOn, services, prices, places, aboard.length);
+			const w = { ...priced, billed: free ? Decimal.ZERO.round(places) : priced.billed, free };
 			if (l.miles !== null) {
 				const paid = legVehiclePay(
 					l,

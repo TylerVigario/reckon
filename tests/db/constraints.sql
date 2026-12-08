@@ -4723,4 +4723,29 @@ SELECT must_pass($q$
   DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000065'
 $q$, 'a rider taken off a trip whose miles alone are billed');
 
+
+\echo ''
+\echo '=== 64. a free radius ==='
+-- How near the base travel bills nothing: miles one way, from a day, kept as a
+-- price is. One a day; a change is a radius from another. No miles is none
+-- from that day, and a radius that reaches nowhere is not one.
+SELECT must_pass($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-10-01', 15.0)
+$q$, 'free within 15 miles from a day');
+SELECT refused_by($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-10-01', 20.0)
+$q$, 'free_radius_from', 'a second radius from the same day');
+SELECT must_pass($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-11-01', NULL)
+$q$, 'no free radius from a later day');
+SELECT refused_by($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-12-01', 0)
+$q$, 'a_radius_goes_some_way', 'a radius of no miles');
+SELECT refused_by($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-12-01', -5)
+$q$, 'a_radius_goes_some_way', 'a radius of less than none');
+SELECT must_fail($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES (NULL, 15.0)
+$q$, 'a radius from no day');
+
 \echo 'All guards hold.'

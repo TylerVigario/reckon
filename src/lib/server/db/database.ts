@@ -223,6 +223,12 @@ export interface EntityContact {
   is_primary: Generated<boolean>;
 }
 
+export interface FreeRadius {
+  effective_from: string;
+  id: Generated<string>;
+  miles: NumericColumn | null;
+}
+
 export interface Integration {
   checked_at: Timestamp | null;
   connected: Generated<boolean>;
@@ -856,6 +862,7 @@ export interface DB {
   email_message: EmailMessage;
   entity: Entity;
   entity_contact: EntityContact;
+  free_radius: FreeRadius;
   integration: Integration;
   invoice: Invoice;
   invoice_line: InvoiceLine;

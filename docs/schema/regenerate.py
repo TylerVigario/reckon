@@ -305,6 +305,8 @@ T["trip"] = [("PK","id","uuid"),("","travelled_on","date"),("FK","driven_by","uu
     ("","departed_at","timestamptz · left the start"),("","arrived_at","timestamptz · reached the end"),
     ("","zone","text · where its times read")]
 T["trip_rider"] = [("PK","trip_id","uuid"),("PK","user_id","uuid · rode beside the driver")]
+T["free_radius"] = [("PK","id","uuid"),("UK","effective_from","date · one a day"),
+    ("","miles","numeric · one way, null = none")]
 T["trip_stop_client"] = [("PK","trip_stop_id","uuid"),("PK","entity_id","uuid · who it was for"),
     ("FK","site_id","uuid · null = not at their site"),("","asked_there","bool · pays for none of it")]
 T["vehicle"] = [("PK","id","uuid"),("","name","text"),
@@ -716,7 +718,7 @@ files.append(write("04-stock.drawio", "Stock", c, 1620, 1130))
 c = at("time_entry",40,60) + at("user",40,480) + at("time_entry_crew",480,480) \
   + at("vehicle",480,600) + at("trip_rider",480,790) + at("trip",880,60) \
   + at("trip_stop",880,440) + at("trip_stop_client",880,660) + at("trip_leg",1280,60) \
-  + at("entity",1280,330)
+  + at("entity",1280,330) + at("free_radius",1280,600)
 c += [edge("e40","user","time_entry","worked / created",
            S_EDGE.replace("exitX=1;exitY=0.5","exitX=0.5;exitY=0")
                  .replace("entryX=0;entryY=0.5","entryX=0.5;entryY=1")),
@@ -773,6 +775,11 @@ c += [note("n5", "started_at and ended_at are when the work was done and zone is
                  "time_entry_crew is a team's: its time bills at that head count and "
                  "pays each of them by their own rule. Whoever drove is not a rider too, "
                  "and who rode stands once the trip's time is billed or paid.\n\n"
+                 "free_radius is how far from the base travel is free, in miles one way, "
+                 "from a day, dated as a price is. On the day a trip is driven, a site "
+                 "whose round trip is at most twice the radius then bills nothing the "
+                 "trip drove for it, its miles or its time; what it pays follows its "
+                 "rule. A row with no miles says there is none from that day.\n\n"
                  "departed_at and arrived_at, on the trip and on each stop, are when it "
                  "was driven, read in trip.zone. A drive takes from leaving one place to "
                  "reaching the next; one with an end not recorded takes no time.\n\n"
@@ -789,8 +796,8 @@ c += [note("n5", "started_at and ended_at are when the work was done and zone is
                  "somebody gave it by hand. to_stop_id is where a leg went, so the same "
                  "drive later starts from its miles. note and the odometer are the "
                  "trip's own, as a mileage log asks.",
-           40, 924, 1576, 430)]
-files.append(write("05-work-captured.drawio", "Work as it is captured", c, 1680, 1394))
+           40, 924, 1576, 470)]
+files.append(write("05-work-captured.drawio", "Work as it is captured", c, 1680, 1434))
 
 # 06 -- agreements
 c = at("entity",40,60) + at("agreement",440,60) \

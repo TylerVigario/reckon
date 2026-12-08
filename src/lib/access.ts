@@ -228,6 +228,8 @@ export const REACH = {
 	'/settings/vehicles/new': 'full',
 	'/settings/units': 'full',
 	'/api/settings': 'full',
+	'/api/settings/radius': 'full',
+	'/api/settings/radius/[id]': 'full',
 	'/api/settings/tax/[state]': 'full',
 	'/api/settings/tax/[state]/areas': 'full',
 	'/api/settings/tax/[state]/areas/[area]': 'full',

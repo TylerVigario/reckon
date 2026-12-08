@@ -20,6 +20,7 @@ import {
 	increment,
 	levied,
 	miles,
+	radius,
 	monthName,
 	monthOf,
 	names,
@@ -214,6 +215,11 @@ describe('miles', () => {
 	it('driven to the tenth, a distance to the mile', () => {
 		expect(miles('57')).toBe('57.0 mi');
 		expect(miles('63.6', 'distance')).toBe('64 mi');
+	});
+	it('a free radius to the tenth where it has one, said in full', () => {
+		expect(radius('15.0')).toBe('15 miles');
+		expect(radius('12.5')).toBe('12.5 miles');
+		expect(radius('1.0')).toBe('1 mile');
 	});
 });
 

@@ -7,6 +7,9 @@
 	import Day from '#lib/Day.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import PriceForm from '#lib/service/PriceForm.svelte';
+	import RadiusForm from '#lib/trip/RadiusForm.svelte';
+	import { radius } from '#lib/format.ts';
+	import { readProblem } from '#lib/json.ts';
 	import { unitPrice } from '#lib/money.svelte.ts';
 	import { parseField } from '#lib/settings-fields.ts';
 	import type { PageProps } from './$types';
@@ -16,7 +19,9 @@
 	 * -- what a mile is charged at and what an hour of driving is, Mileage's and
 	 * Drive time's dated prices, each set here in a dialog
 	 * (#lib/service/PriceForm), and how a trip's legs are put to the clients
-	 * they were driven for, changed in place (#lib/Detail).
+	 * they were driven for, changed in place (#lib/Detail). The free radius,
+	 * how near the base travel bills nothing, is set in a dialog too
+	 * (#lib/trip/RadiusForm).
 	 */
 	let { data }: PageProps = $props();
 	const o = $derived(data.operator);
@@ -24,6 +29,30 @@
 	let pricing = $state<'mile' | 'hour' | null>(null);
 	let form = $state<PriceForm>();
 	let saving = $state(false);
+	let radiusing = $state(false);
+	let radiusForm = $state<RadiusForm>();
+	let radiusSaving = $state(false);
+	/** How far a radius reaches: "15 miles", or "None". */
+	const reach = (miles: string | null) => (miles === null ? 'None' : radius(miles));
+	// A radius can be taken back until the day it starts has passed: a
+	// scheduled one at a tap, one started today -- which already frees today's
+	// trips -- once asked (api/settings/radius/[id]).
+	type Radius = { id: string; effective_from: string; miles: string | null };
+	let takingRadius = $state<Radius | null>(null);
+	let takingBack = $state(false);
+	let problem = $state('');
+	async function takeBack(r: Radius) {
+		problem = '';
+		takingBack = true;
+		const res = await fetch(`/api/settings/radius/${r.id}`, { method: 'DELETE' }).catch(() => null);
+		takingBack = false;
+		takingRadius = null;
+		if (!res?.ok)
+			problem = res
+				? ((await readProblem(res)).detail ?? 'That was not taken back.')
+				: 'Not taken back — no connection.';
+		else await refreshAll();
+	}
 	const priced = $derived(
 		pricing === 'hour'
 			? { id: data.drive.id, name: data.drive.name, current: data.drive.current }
@@ -33,7 +62,7 @@
 
 <Top
 	title="Travel"
-	sub="Where trips start, and what a mile and an hour of driving are charged at"
+	sub="Where trips start, how near is free, and what a mile and an hour of driving are charged at"
 	back={resolve('/settings')}
 	backLabel="Settings"
 />
@@ -57,6 +86,117 @@
 		</div>
 	</section>
 
+	<section class="box" aria-labelledby="radius-h">
+		<div class="box-h">
+			<h2 class="box-t" id="radius-h">Free radius</h2>
+			<button type="button" class="btn sm" onclick={() => (radiusing = true)}
+				>{data.radius.current || data.radius.scheduled.length ? 'Change' : 'Set a radius'}</button
+			>
+		</div>
+		{#if data.radius.current}
+			<div class="box-row line">
+				<span class="what">
+					<span class="n">Current</span>
+					<span class="sub">From <Day iso={data.radius.current.effective_from} /></span>
+				</span>
+				<span class="fig"
+					><span class="v">{reach(data.radius.current.miles)}</span><span class="sub"
+						>{data.radius.current.miles === null ? 'every trip bills' : 'one way'}</span
+					></span
+				>
+				{#if data.radius.current.effective_from === data.today}
+					<span class="acts">
+						<button
+							type="button"
+							class="btn sm"
+							onclick={() => (takingRadius = data.radius.current)}>Take back</button
+						>
+					</span>
+				{/if}
+			</div>
+		{/if}
+		{#each data.radius.scheduled as r (r.id)}
+			<div class="box-row line">
+				<span class="what">
+					<span class="n">Scheduled</span>
+					<span class="sub">Takes over <Day iso={r.effective_from} /></span>
+				</span>
+				<span class="lab acc">Scheduled</span>
+				<span class="fig"
+					><span class="v">{reach(r.miles)}</span><span class="sub"
+						>{r.miles === null ? 'every trip bills' : 'one way'}</span
+					></span
+				>
+				<span class="acts">
+					<button type="button" class="btn sm" disabled={takingBack} onclick={() => takeBack(r)}
+						>Take back</button
+					>
+				</span>
+			</div>
+		{/each}
+		{#if !data.radius.current && !data.radius.scheduled.length}
+			<div class="box-row line">
+				<span class="what">
+					<span class="n">None</span>
+					<span class="sub">Every trip bills all it drove, however near the base.</span>
+				</span>
+			</div>
+		{:else}
+			<p class="box-row sub">
+				What a trip drives for a site within it, by half the site’s round trip, bills nothing:
+				neither its miles nor its time.
+			</p>
+		{/if}
+		{#each data.radius.earlier as r (r.id)}
+			<div class="box-row line">
+				<span class="what">
+					<span class="n">Earlier</span>
+					<span class="sub"
+						>From <Day iso={r.effective_from} />, still on every trip driven under it</span
+					>
+				</span>
+				<span class="fig"><span class="v">{reach(r.miles)}</span></span>
+			</div>
+		{/each}
+	</section>
+	{#if problem}<p class="fc-e">{problem}</p>{/if}
+	<Dialog
+		open={takingRadius !== null}
+		title="Take back {takingRadius ? reach(takingRadius.miles).toLowerCase() : ''}?"
+		go="Take back"
+		going="Taking back…"
+		working={takingBack}
+		tone="danger"
+		ongo={() => takingRadius && takeBack(takingRadius)}
+		onclose={() => (takingRadius = null)}
+	>
+		<p>
+			It has been in force since today. Today’s trips not yet billed go back to the radius before
+			it, if there was one. It isn’t kept anywhere: to have it again, it is entered again.
+		</p>
+	</Dialog>
+	<Dialog
+		open={radiusing}
+		title={data.radius.current ? 'Change the free radius' : 'Set a free radius'}
+		go="Save radius"
+		going="Saving…"
+		working={radiusSaving}
+		ongo={() => void radiusForm?.save()}
+		onclose={() => (radiusing = false)}
+	>
+		{#if radiusing}
+			<RadiusForm
+				bind:this={radiusForm}
+				onsaving={(busy) => (radiusSaving = busy)}
+				today={data.today}
+				preset={data.radius.current}
+				onsaved={async () => {
+					radiusing = false;
+					await refreshAll();
+				}}
+			/>
+		{/if}
+	</Dialog>
 	<section class="box" aria-labelledby="rate-h">
 		<div class="box-h">
 			<h2 class="box-t" id="rate-h">{data.mileage.name}</h2>
@@ -215,13 +355,15 @@
 <style>
 	.line {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 12px;
+		gap: 8px 12px;
 		min-height: 56px;
 		box-sizing: border-box;
 	}
 	.what {
-		flex: 1 1 auto;
+		/* Narrow enough that a label and its figure stay beside it at phone width. */
+		flex: 1 1 7rem;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
@@ -247,5 +389,14 @@
 	.v {
 		font-family: var(--fontStack-monospace);
 		font-weight: 600;
+	}
+	.acts {
+		flex: 1 0 100%;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.fc-e {
+		margin: 0;
 	}
 </style>

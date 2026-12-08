@@ -28,6 +28,9 @@ import type { PageServerLoad } from './$types';
  *
  * AN HOUR A RETAINER COVERS IS NOT HERE. The retainer has charged for it, so
  * there is nothing to ask for; only what falls past its allotment is.
+ *
+ * NOR IS TRAVEL INSIDE THE FREE RADIUS (#lib/server/valuation/radius), which
+ * bills nothing: it is counted with the hours given away, as not billable.
  */
 export const load: PageServerLoad = async () => {
 	const day = businessToday();
@@ -74,16 +77,23 @@ export const load: PageServerLoad = async () => {
 		db
 			.selectFrom('trip_leg')
 			.innerJoin('trip', 'trip.id', 'trip_leg.trip_id')
+			.leftJoin('entity', 'entity.id', 'trip_leg.entity_id')
+			.leftJoin('site', 'site.id', 'trip_leg.site_id')
+			.leftJoin('user as d', 'd.id', 'trip.driven_by')
 			.select((eb) => [
 				'trip_leg.id',
 				'trip_leg.trip_id as tripId',
 				'trip_leg.service_id as serviceId',
 				'trip_leg.entity_id as entityId',
+				'trip_leg.site_id as siteId',
 				'trip_leg.miles',
 				'trip_leg.seconds',
 				'trip.travelled_on as travelledOn',
 				'trip.driven_by as driverId',
-				ridersOf(eb.ref('trip.id')).as('riders')
+				ridersOf(eb.ref('trip.id')).as('riders'),
+				'entity.name as who',
+				'site.display as site',
+				'd.name as driver'
 			])
 			.where('trip_leg.entity_id', 'is not', null)
 			.where((eb) => notOnAnInvoice('invoice_line.trip_leg_id', eb.ref('trip_leg.id')))
@@ -124,6 +134,26 @@ export const load: PageServerLoad = async () => {
 	const daysSince = (d: string) => Temporal.PlainDate.from(d).until(day).days;
 	const hours = (seconds: number) => Ratio.of(seconds).div(3600).round(4).toFixed(4);
 
+	// Travel inside the free radius bills nothing, so it is not to bill: it is
+	// counted as not billable, by trip and client, as far back as the hours given.
+	const billable = legs.filter((l) => !legWorth.get(l.id)?.free);
+	const freed = legs.filter((l) => legWorth.get(l.id)?.free && l.travelledOn >= lastMonth);
+	const free = [...new Set(freed.map((l) => `${l.tripId}:${l.entityId}`))].map((key) => {
+		const mine = freed.filter((l) => `${l.tripId}:${l.entityId}` === key);
+		const [l] = mine;
+		return {
+			id: key,
+			trip_id: l.tripId,
+			who: l.who,
+			site: l.site,
+			driver: l.driver,
+			travelled_on: l.travelledOn,
+			miles: sum(mine.map((m) => m.miles)).toFixed(2),
+			hours: hours(mine.reduce((n, m) => n + (m.seconds ?? 0), 0)),
+			radius: legWorth.get(l.id)!.free!
+		};
+	});
+
 	const work = entries.flatMap((e) => {
 		const w = worth.get(e.id)!;
 		// The hours still to be asked for: a retainer has charged for any it
@@ -151,13 +181,14 @@ export const load: PageServerLoad = async () => {
 	// recorded. One drive can carry legs for several clients, and two drives on
 	// one day are one morning's driving -- so the day is the row, and the trip
 	// screen is where it comes apart.
-	const days = [...new Set(legs.map((l) => l.travelledOn))].sort();
+	const days = [...new Set(billable.map((l) => l.travelledOn))].sort();
 	const placeNames = days.length
 		? await db
 				.selectFrom('trip_stop')
 				.innerJoin('trip', 'trip.id', 'trip_stop.trip_id')
 				.leftJoin('site', 'site.id', 'trip_stop.site_id')
 				.select((eb) => [
+					'trip.id as tripId',
 					'trip.travelled_on as day',
 					eb.fn.coalesce('site.city', 'site.label', 'trip_stop.address').as('place')
 				])
@@ -165,14 +196,19 @@ export const load: PageServerLoad = async () => {
 				.execute()
 		: [];
 	const mileage = days.map((d) => {
-		const mine = legs.filter((l) => l.travelledOn === d);
+		const mine = billable.filter((l) => l.travelledOn === d);
+		const trips = new Set(mine.map((l) => l.tripId));
 		const worths = mine.map((l) => legWorth.get(l.id)?.billed ?? null).filter((x) => x !== null);
 		const named = [
-			...new Set(placeNames.filter((p) => p.day === d && p.place !== null).map((p) => p.place))
+			...new Set(
+				placeNames
+					.filter((p) => p.day === d && trips.has(p.tripId) && p.place !== null)
+					.map((p) => p.place)
+			)
 		].sort();
 		return {
 			travelled_on: d,
-			trips: new Set(mine.map((l) => l.tripId)).size,
+			trips: trips.size,
 			miles: sum(mine.map((l) => l.miles)).toFixed(2),
 			// Hours of drive time a client caused, to bill.
 			hours: hours(mine.reduce((n, l) => n + (l.seconds ?? 0), 0)),
@@ -194,6 +230,7 @@ export const load: PageServerLoad = async () => {
 		work,
 		mileage,
 		given: given.map(({ seconds, ...g }) => ({ ...g, hours: hours(seconds) })),
+		free,
 		alertDays,
 		total,
 		overdue

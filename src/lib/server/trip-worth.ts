@@ -4,6 +4,7 @@ import type { Leg, TimeLeg } from '#lib/trip-legs.ts';
 import { db } from './db/index.ts';
 import { moneyPlaces } from './business.ts';
 import { loadCatalogue } from './valuation/load.ts';
+import { freeing, loadRadii, roundTrips } from './valuation/radius.ts';
 import { legTimePay, legVehiclePay, legWorth } from './valuation/misc.ts';
 import { ruleOn } from './valuation/pay.ts';
 
@@ -70,19 +71,29 @@ export async function tripWorth(input: {
 	legs: readonly Leg[];
 	timeLegs: readonly TimeLeg[];
 }) {
-	const [{ services, prices, rules, people }, places, vehicle, drive] = await Promise.all([
-		loadCatalogue(db),
-		moneyPlaces(),
-		input.vehicleId
-			? db
-					.selectFrom('vehicle')
-					.select('owner_id as ownerId')
-					.where('id', '=', input.vehicleId)
-					.executeTakeFirst()
-					.then((r) => r ?? null)
-			: Promise.resolve(null),
-		input.timeLegs.length ? driveTimeId() : Promise.resolve(null)
-	]);
+	const [{ services, prices, rules, people }, places, vehicle, drive, radii, trips] =
+		await Promise.all([
+			loadCatalogue(db),
+			moneyPlaces(),
+			input.vehicleId
+				? db
+						.selectFrom('vehicle')
+						.select('owner_id as ownerId')
+						.where('id', '=', input.vehicleId)
+						.executeTakeFirst()
+						.then((r) => r ?? null)
+				: Promise.resolve(null),
+			input.timeLegs.length ? driveTimeId() : Promise.resolve(null),
+			loadRadii(db),
+			roundTrips(
+				db,
+				input.legs.map((l) => l.siteId)
+			)
+		]);
+	// A client's site inside the free radius on the day bills nothing for the
+	// drives it caused, its miles or its time (#lib/server/valuation/radius).
+	const freedBy = freeing(radii, trips);
+	const zero = Decimal.ZERO.round(places);
 	const owner = vehicle?.ownerId
 		? { id: vehicle.ownerId, roleId: people.find((p) => p.id === vehicle.ownerId)?.roleId ?? null }
 		: null;
@@ -93,7 +104,8 @@ export async function tripWorth(input: {
 			miles: l.miles
 		};
 		const w = legWorth(leg, input.travelledOn, services, prices, places);
-		const billed = l.entityId ? w.billed : Decimal.ZERO.round(places);
+		const free = freedBy(l, input.travelledOn);
+		const billed = l.entityId && !free ? w.billed : zero;
 		const paid = legVehiclePay(
 			leg,
 			billed,
@@ -110,7 +122,8 @@ export async function tripWorth(input: {
 			billed: billed?.toFixed(places) ?? null,
 			paid: paid?.toFixed(places) ?? null,
 			rate: l.entityId ? (w.rate?.toString() ?? null) : null,
-			rule
+			rule,
+			free
 		};
 	});
 	// The rate and the rule, said once where every billed leg shares them.
@@ -131,7 +144,8 @@ export async function tripWorth(input: {
 		? input.timeLegs.map((l) => {
 				const leg = { serviceId: drive, entityId: l.entityId, miles: null, seconds: l.seconds };
 				const w = legWorth(leg, input.travelledOn, services, prices, places, aboard.length);
-				const billed = l.entityId ? w.billed : Decimal.ZERO.round(places);
+				const free = freedBy(l, input.travelledOn);
+				const billed = l.entityId && !free ? w.billed : zero;
 				const each = aboard.map((p) => ({
 					paid: legTimePay(leg, billed, input.travelledOn, p, rules, places),
 					rule: ruleOn(rules, drive, p, l.entityId, 'time', input.travelledOn)
@@ -140,7 +154,8 @@ export async function tripWorth(input: {
 					billed: billed?.toFixed(places) ?? null,
 					paid: each.every((e) => e.paid !== null) ? sum(each.map((e) => e.paid)) : null,
 					each,
-					rate: l.entityId ? (w.rate?.toString() ?? null) : null
+					rate: l.entityId ? (w.rate?.toString() ?? null) : null,
+					free
 				};
 			})
 		: [];
@@ -168,7 +183,7 @@ export async function tripWorth(input: {
 	const vehiclePaid = vehicle ? paid : Decimal.ZERO;
 	const allPaid = vehiclePaid && timePaid ? vehiclePaid.add(timePaid) : null;
 	return {
-		legs: legs.map((l) => ({ billed: l.billed, paid: l.paid })),
+		legs: legs.map((l) => ({ billed: l.billed, paid: l.paid, free: l.free })),
 		rate: rates.length === 1 ? rates[0] : null,
 		rule:
 			used.length === 1 && used[0]
@@ -178,7 +193,11 @@ export async function tripWorth(input: {
 		paid: paid?.toFixed(places) ?? null,
 		time: time.length
 			? {
-					legs: time.map((l) => ({ billed: l.billed, paid: l.paid?.toFixed(places) ?? null })),
+					legs: time.map((l) => ({
+						billed: l.billed,
+						paid: l.paid?.toFixed(places) ?? null,
+						free: l.free
+					})),
 					seconds: input.timeLegs.reduce((n, l) => n + l.seconds, 0),
 					/** How many were in the vehicle, which its time bills for. */
 					heads: aboard.length,
