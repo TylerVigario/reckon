@@ -392,7 +392,8 @@
 	let worth = $state<Worth | null>(null);
 	let asked = 0;
 	$effect(() => {
-		const draft = JSON.stringify(body);
+		// A change names its trip, whose miles keep their service though retired since.
+		const draft = JSON.stringify(tripId ? { ...body, trip_id: tripId } : body);
 		if (!complete) {
 			worth = null;
 			return;
@@ -452,6 +453,8 @@
 	const vehicle = $derived(data.vehicles.find((v) => v.id === vehicleId) ?? null);
 	/** Whether its miles bill as the service its vehicle names. */
 	const ownService = $derived(!!vehicle?.mile_service_id && serviceId === vehicle.mile_service_id);
+	/** The service a saved trip's miles bill as, retired since, which a change keeps. */
+	const retired = $derived(data.services.some((s) => s.id === serviceId && !s.active));
 	const serviceName = $derived(
 		data.services.find(
 			(s) => s.id === (data.services.length > 1 ? serviceId : data.services[0]?.id)
@@ -693,12 +696,16 @@
 							id="t-service"
 							class="ti"
 							bind:value={serviceId}
-							aria-describedby={ownService ? 't-service-c' : undefined}
+							aria-describedby={ownService || retired ? 't-service-c' : undefined}
 						>
-							{#each data.services as sv (sv.id)}<option value={sv.id}>{sv.name}</option>{/each}
+							{#each data.services as sv (sv.id)}<option value={sv.id}
+									>{sv.active ? sv.name : `${sv.name} (retired)`}</option
+								>{/each}
 						</select>
 						{#if ownService && vehicle}<p class="fc-c" id="t-service-c">
 								{vehicle.name}’s own.
+							</p>{:else if retired}<p class="fc-c" id="t-service-c">
+								Retired since: this trip keeps it.
 							</p>{/if}
 					</div>
 				{/if}
