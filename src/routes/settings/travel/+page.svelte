@@ -8,7 +8,7 @@
 	import Dialog from '#lib/Dialog.svelte';
 	import PriceForm from '#lib/service/PriceForm.svelte';
 	import RadiusForm from '#lib/trip/RadiusForm.svelte';
-	import { radius } from '#lib/format.ts';
+	import { names, radius } from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { unitPrice } from '#lib/money.svelte.ts';
 	import { parseField } from '#lib/settings-fields.ts';
@@ -34,6 +34,9 @@
 	let radiusSaving = $state(false);
 	/** How far a radius reaches: "15 miles", or "None". */
 	const reach = (miles: string | null) => (miles === null ? 'None' : radius(miles));
+	/** The vehicles that bill as a service: "Transit van’s own", a retired one said so. */
+	const whose = (vehicles: readonly { name: string; retired_on: string | null }[]) =>
+		`${names(vehicles.map((v) => (v.retired_on ? `${v.name} (retired)` : v.name)))}’s own`;
 	// A radius can be taken back until the day it starts has passed: a
 	// scheduled one at a tap, one started today -- which already frees today's
 	// trips -- once asked (api/settings/radius/[id]).
@@ -209,7 +212,9 @@
 				<span class="what">
 					<span class="n">{r.state === 'scheduled' ? 'Scheduled' : 'Current'}</span>
 					<span class="sub"
-						>{r.service} · {r.state === 'scheduled' ? 'takes over' : 'from'}
+						>Every vehicle that names no service of its own · {r.state === 'scheduled'
+							? 'takes over'
+							: 'from'}
 						<Day iso={r.effective_from} /></span
 					>
 				</span>
@@ -219,7 +224,7 @@
 				>
 			</div>
 		{/each}
-		{#if !data.rates.some((r) => r.own)}
+		{#if !data.rates.length}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">Not priced</span>
@@ -236,17 +241,55 @@
 				<span class="sub">On {data.mileage.name}’s Prices, with the rest of its prices</span>
 			</span>
 		</a>
-		{#each data.history as h (h.id)}
-			<a class="box-row line" href={resolve('/catalogue/services/[id]/history', { id: h.id })}>
+		{#if data.earlier}
+			<a
+				class="box-row line"
+				href={resolve('/catalogue/services/[id]/history', { id: data.mileage.id })}
+			>
 				<span class="what">
 					<span class="n">Earlier rates</span>
 					<span class="sub"
-						>{h.name} · {h.earlier} no longer in force, still priced on every line billed under them</span
+						>{data.earlier} no longer in force, still priced on every line billed under them</span
 					>
 				</span>
 			</a>
-		{/each}
+		{/if}
 	</section>
+
+	{#if data.others.length}
+		<section class="box" aria-labelledby="others-h">
+			<div class="box-h"><h2 class="box-t" id="others-h">Other rates a mile</h2></div>
+			{#each data.others as o (o.id)}
+				<a class="box-row line" href={resolve('/catalogue/services/[id]', { id: o.id })}>
+					<span class="what">
+						<span class="n">{o.name}</span>
+						<span class="sub"
+							>{o.vehicles.length
+								? whose(o.vehicles)
+								: 'No vehicle names it: a trip bills as it when it is chosen'}{#if o.scheduled}
+								· {unitPrice(o.scheduled.rate)} from <Day
+									iso={o.scheduled.effective_from}
+								/>{/if}</span
+						>
+					</span>
+					{#if o.current}
+						<span class="fig"
+							><span class="v">{unitPrice(o.current.rate)}</span><span class="sub">a mile</span
+							></span
+						>
+					{:else}
+						<span class="lab warn">No rate</span>
+					{/if}
+				</a>
+			{/each}
+			<a class="box-row line" href={resolve('/settings/vehicles')}>
+				<span class="what">
+					<span class="n">Which a vehicle bills as</span>
+					<span class="sub">On the vehicle’s own page, in Vehicles</span>
+				</span>
+			</a>
+		</section>
+	{/if}
 
 	<section class="box" aria-labelledby="drive-h">
 		<div class="box-h">

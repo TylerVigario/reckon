@@ -85,20 +85,23 @@
 		return theirs.length === 1 ? theirs[0].id : null;
 	};
 	let vehicleId = $state<string | null>(untrack(() => (was ? was.vehicleId : usual(driver))));
+	/** What a vehicle's miles bill as: the service it names, or Mileage. */
+	const milesAs = (vid: string | null) =>
+		data.vehicles.find((v) => v.id === vid)?.mile_service_id ??
+		(data.services.find((s) => s.reckons_own === 'mileage') ?? data.services[0])?.id ??
+		null;
 	/** Everyone else in the vehicle: its time bills for each of them, and pays each. */
 	let riders = $state<string[]>(untrack(() => was?.riders ?? []));
 	const others = $derived(data.team.filter((p) => p.id !== driver));
 	const nameIn = (id: string) => data.team.find((p) => p.id === id)?.name ?? '';
 	const lastOf = $derived(data.last[driver] === vehicleId && vehicleId !== null);
-	// Mileage unless the trip names another: a trip bills its miles as it.
-	let serviceId = $state<string | null>(
-		untrack(
-			() =>
-				was?.serviceId ??
-				(data.services.find((s) => s.reckons_own === 'mileage') ?? data.services[0])?.id ??
-				null
-		)
-	);
+	// Its vehicle's unless the trip names another: a trip bills its miles as it.
+	let serviceId = $state<string | null>(untrack(() => was?.serviceId ?? milesAs(vehicleId)));
+	/** Another vehicle bills its miles as its own. */
+	const driveIn = (vid: string | null) => {
+		vehicleId = vid;
+		serviceId = milesAs(vid);
+	};
 
 	let startAddress = $state<string | null>(was?.startAddress ?? null);
 	let endAddress = $state<string | null>(was?.endAddress ?? null);
@@ -447,6 +450,8 @@
 	});
 
 	const vehicle = $derived(data.vehicles.find((v) => v.id === vehicleId) ?? null);
+	/** Whether its miles bill as the service its vehicle names. */
+	const ownService = $derived(!!vehicle?.mile_service_id && serviceId === vehicle.mile_service_id);
 	const serviceName = $derived(
 		data.services.find(
 			(s) => s.id === (data.services.length > 1 ? serviceId : data.services[0]?.id)
@@ -623,7 +628,7 @@
 								checked={driver === p.id}
 								onchange={() => {
 									driver = p.id;
-									vehicleId = usual(p.id);
+									driveIn(usual(p.id));
 									riders = riders.filter((r) => r !== p.id);
 								}}
 							/>
@@ -658,7 +663,7 @@
 						<select
 							id="t-vehicle"
 							class="ti"
-							bind:value={vehicleId}
+							bind:value={() => vehicleId, driveIn}
 							aria-describedby={lastOf ? 't-vehicle-c' : undefined}
 						>
 							<option value={null}>Not recorded</option>
@@ -684,9 +689,17 @@
 				{#if data.services.length > 1}
 					<div class="fc">
 						<label class="fc-l" for="t-service">Its miles bill as</label>
-						<select id="t-service" class="ti" bind:value={serviceId}>
+						<select
+							id="t-service"
+							class="ti"
+							bind:value={serviceId}
+							aria-describedby={ownService ? 't-service-c' : undefined}
+						>
 							{#each data.services as sv (sv.id)}<option value={sv.id}>{sv.name}</option>{/each}
 						</select>
+						{#if ownService && vehicle}<p class="fc-c" id="t-service-c">
+								{vehicle.name}’s own.
+							</p>{/if}
 					</div>
 				{/if}
 			</div>

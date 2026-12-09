@@ -835,6 +835,7 @@ export interface User {
 export interface Vehicle {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
+  mile_service_id: string | null;
   name: string;
   owner_id: string | null;
   retired_on: string | null;

@@ -13,15 +13,28 @@
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
 	/**
-	 * A vehicle, as Primer draws a record: its name, whose it is and who its
-	 * miles pay, and what has been driven in it. Its name is changed in place
-	 * (#lib/Detail); retiring it, putting it back in use, and removing one
-	 * nothing was driven in are in its menu, removing asking first.
+	 * A vehicle, as Primer draws a record: its name, what its miles bill as,
+	 * whose it is and who its miles pay, and what has been driven in it. Its
+	 * name and what its miles bill as are changed in place (#lib/Detail);
+	 * retiring it, putting it back in use, and removing one nothing was driven
+	 * in are in its menu, removing asking first.
 	 */
 	let { data }: PageProps = $props();
 	const v = $derived(data.vehicle);
 	const whose = $derived(v.owner ? `${v.owner}'s` : "The business's");
-	const pays = $derived(vehicleWords(v.owner, data.terms, { money, unitPrice }));
+	/** What its miles bill as: the service it names, or Mileage, naming none. */
+	const mileage = $derived(data.services.find((s) => s.reckons_own === 'mileage'));
+	const bills = $derived(v.mile_service_id ?? mileage?.id);
+	const choices = $derived(
+		data.services.map((s) => ({ value: s.reckons_own === 'mileage' ? '' : s.id, label: s.name }))
+	);
+	const pays = $derived(
+		vehicleWords(
+			v.owner,
+			data.terms.filter((t) => t.id === bills),
+			{ money, unitPrice }
+		)
+	);
 	const driven = $derived(
 		v.trips === 0
 			? 'No trips yet'
@@ -105,6 +118,17 @@
 			label="Name"
 			value={v.name}
 			required
+			endpoint="/api/vehicles/{v.id}"
+			validate={parseVehicleChange}
+			onsaved={() => refreshAll()}
+		/>
+		<Detail
+			name="mile_service_id"
+			label="Its miles bill as"
+			value={v.mile_service_id ?? ''}
+			options={choices}
+			editable={choices.length > 1}
+			hint="What its trips bill a mile at, unless a trip is given another. Trips already driven keep what they billed."
 			endpoint="/api/vehicles/{v.id}"
 			validate={parseVehicleChange}
 			onsaved={() => refreshAll()}

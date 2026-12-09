@@ -12,8 +12,9 @@
 	import { resolve } from '$app/paths';
 	import { busy } from '#lib/busy.svelte.ts';
 	/**
-	 * A vehicle, added: what it is called, and whose it is, which decides who
-	 * its miles pay, not who drives it, and never changes.
+	 * A vehicle, added: what it is called, whose it is, which decides who its
+	 * miles pay, not who drives it, and never changes; and, where the business
+	 * has more than Mileage, what its miles bill as.
 	 */
 	let { data }: PageProps = $props();
 
@@ -22,17 +23,24 @@
 	let owner = $state<string | null>(
 		untrack(() => (data.people.some((p) => p.id === data.me) ? data.me : null))
 	);
+	/** What its miles bill as: '' for Mileage, as naming none is. */
+	let bills = $state('');
+	const mileage = $derived(data.services.find((s) => s.reckons_own === 'mileage'));
 	let saving = $state(false);
 	let problem = $state('');
-	/** Who each choice of owner its miles pay, said under it. */
+	/** Who each choice of owner its miles pay, on what they bill as, said under it. */
 	const pays = (id: string | null, name: string | null) =>
-		vehicleWords(name, id ? (data.terms[id] ?? []) : [], { money, unitPrice });
+		vehicleWords(
+			name,
+			id ? (data.terms[id] ?? []).filter((t) => t.id === (bills || mileage?.id)) : [],
+			{ money, unitPrice }
+		);
 	const back = resolve('/settings/vehicles');
 
 	async function add() {
-		const fields = { name, owner_id: owner ?? '' };
+		const fields = { name, owner_id: owner ?? '', mile_service_id: bills };
 		const local = parseAll(VEHICLE_FIELDS, fields).errors;
-		problem = local.name ?? local.owner_id ?? '';
+		problem = local.name ?? local.owner_id ?? local.mile_service_id ?? '';
 		if (problem) return;
 		saving = true;
 		const r = await fetch('/api/vehicles', {
@@ -44,7 +52,10 @@
 		if (!r?.ok) {
 			const p = r ? await readProblem(r) : null;
 			problem = p
-				? (p.errors?.name ?? p.errors?.owner_id ?? 'That did not save.')
+				? (p.errors?.name ??
+					p.errors?.owner_id ??
+					p.errors?.mile_service_id ??
+					'That did not save.')
 				: 'Not saved — no connection.';
 			return;
 		}
@@ -75,6 +86,20 @@
 					bind:value={name}
 				/>
 			</div>
+			{#if data.services.length > 1}
+				<div class="fc">
+					<label class="fc-l" for="v-bills">Its miles bill as</label>
+					<select id="v-bills" class="ti" bind:value={bills} aria-describedby="v-bills-c">
+						{#each data.services as s (s.id)}
+							<option value={s.reckons_own === 'mileage' ? '' : s.id}>{s.name}</option>
+						{/each}
+					</select>
+					<p class="fc-c" id="v-bills-c">
+						What its trips bill a mile at, unless a trip is given another, and what its owner is
+						paid on.
+					</p>
+				</div>
+			{/if}
 			<fieldset class="fc">
 				<legend class="fc-l">Whose</legend>
 				{#each data.people as p (p.id)}

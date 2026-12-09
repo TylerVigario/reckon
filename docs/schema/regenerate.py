@@ -310,7 +310,8 @@ T["free_radius"] = [("PK","id","uuid"),("UK","effective_from","date · one a day
 T["trip_stop_client"] = [("PK","trip_stop_id","uuid"),("PK","entity_id","uuid · who it was for"),
     ("FK","site_id","uuid · null = not at their site"),("","asked_there","bool · pays for none of it")]
 T["vehicle"] = [("PK","id","uuid"),("","name","text"),
-    ("FK","owner_id","uuid · null = the business's"),("","retired_on","date · null = in use"),
+    ("FK","owner_id","uuid · null = the business's"),
+    ("FK","mile_service_id","uuid · null = Mileage"),("","retired_on","date · null = in use"),
     ("","created_at","timestamptz")]
 T["trip_stop"] = [("PK","id","uuid"),("FK","trip_id","uuid"),("","seq","int"),
     ("FK","site_id","uuid"),("","arrived_at","timestamptz"),
@@ -735,7 +736,7 @@ c += [edge("e40","user","time_entry","worked / created",
            S_EDGE.replace("exitX=1;exitY=0.5","exitX=0;exitY=0.9")
                  .replace("entryX=0;entryY=0.5","entryX=1;entryY=0.3")),
       edge("e47","user","vehicle","owns",
-           S_EDGE.replace("exitY=0.5","exitY=0.7051").replace("entryY=0.5","entryY=0.7353")),
+           S_EDGE.replace("exitY=0.5","exitY=0.7051").replace("entryY=0.5","entryY=0.6329")),
       edge("e4a","trip","trip_rider","carries",
            S_EDGE.replace("exitX=1;exitY=0.5","exitX=0;exitY=0.97")
                  .replace("entryX=0;entryY=0.5","entryX=1;entryY=0.5")),
@@ -769,7 +770,8 @@ c += [note("n5", "started_at and ended_at are when the work was done and zone is
                  "what decides pay. A team row recorded before crews were named was given "
                  "everyone who held a role when they began to be.\n\n"
                  "A leg bills one quantity as one service: its share of a drive's miles, "
-                 "as one charged by the mile -- Mileage unless the trip names another -- "
+                 "as one charged by the mile -- its vehicle's, unless the trip names "
+                 "another -- "
                  "or of its time, in seconds, as Drive time.\n\n"
                  "trip_rider is who rode in a trip beside whoever drove it, as "
                  "time_entry_crew is a team's: its time bills at that head count and "
@@ -786,7 +788,10 @@ c += [note("n5", "started_at and ended_at are when the work was done and zone is
                  "trip.vehicle_id is what it was driven in. The vehicle's owner is who "
                  "its miles pay, by the service's vehicle rule, whoever drove; the "
                  "business's own pays nobody. Whose a vehicle is never changes: one that "
-                 "changes hands is retired and added again.\n\n"
+                 "changes hands is retired and added again. mile_service_id is the "
+                 "service its miles bill as: one of the business's own charged by the "
+                 "mile and offered, which stays so while a vehicle names it; none is "
+                 "Mileage.\n\n"
                  "A trip starts and ends at the base -- start_address and end_address "
                  "say otherwise -- and its stops are places in order, a site or an "
                  "address. trip_stop_client says who each was for: two clients' sites "

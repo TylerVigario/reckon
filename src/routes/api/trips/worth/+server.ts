@@ -23,7 +23,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!read.ok) return refuse(read.errors);
 	const trip = read.trip;
 	const legs = legsOf(trip.stops, trip.drives);
-	const service = legs.some((l) => l.entityId) ? await mileServiceFor(trip.serviceId) : null;
+	const service = legs.some((l) => l.entityId)
+		? await mileServiceFor(trip.serviceId, trip.vehicleId)
+		: null;
 	const worth = await tripWorth({
 		travelledOn: trip.travelledOn,
 		vehicleId: trip.vehicleId,

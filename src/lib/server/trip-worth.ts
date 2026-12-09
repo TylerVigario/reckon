@@ -23,11 +23,13 @@ export const mileServices = () =>
 		.execute();
 
 /**
- * The service a trip's billed legs bill as: the one asked for, or Mileage. A
- * refusal, in words, when the one asked for is not charged by the mile.
+ * The service a trip's billed legs bill as: the one asked for, else the one
+ * its vehicle names, else Mileage. A refusal, in words, when the one asked for
+ * is not charged by the mile.
  */
 export async function mileServiceFor(
-	asked: string | null
+	asked: string | null,
+	vehicleId: string | null
 ): Promise<{ id: string } | { why: string }> {
 	// By its id, or by the uuid a phone made for one added there (#lib/server/named).
 	if (asked) {
@@ -37,6 +39,15 @@ export async function mileServiceFor(
 			? { id: asked }
 			: { why: 'That service is not charged by the mile.' };
 	}
+	// One charged by the mile and offered, the database says (a_vehicle_bills_by_the_mile).
+	const own = vehicleId
+		? await db
+				.selectFrom('vehicle')
+				.select('mile_service_id')
+				.where('id', '=', vehicleId)
+				.executeTakeFirst()
+		: undefined;
+	if (own?.mile_service_id) return { id: own.mile_service_id };
 	const mileage = await db
 		.selectFrom('service')
 		.select('id')

@@ -95,7 +95,7 @@ export async function legsFor(trip: TripInput): Promise<Worked | { refused: Resp
 	const driveTime = timeLegs.length ? await driveTimeId() : null;
 	if (!legs.some((l) => l.entityId))
 		return { legs, timeLegs, serviceId: null, driveTimeId: driveTime };
-	const s = await mileServiceFor(trip.serviceId);
+	const s = await mileServiceFor(trip.serviceId, trip.vehicleId);
 	if ('why' in s) return { refused: refuse({ service_id: s.why }) };
 	return { legs, timeLegs, serviceId: s.id, driveTimeId: driveTime };
 }

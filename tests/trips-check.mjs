@@ -12,7 +12,9 @@
  * Three trips on the demo. Harbor Light's Woodland office and then Valley
  * Oak's clinic, each drive starting as Sam drove it today, the way back the
  * clinic's -- and the clinic inside the demo's free radius, so what was driven
- * for it bills nothing, its miles or its time. Then the building on Maple Street, where Harbor Light and
+ * for it bills nothing, its miles or its time -- its miles billing as Van
+ * mileage while it is put in the business's van, and as Mileage again in the
+ * Tacoma. Then the building on Maple Street, where Harbor Light and
  * Pinecrest both have a site: one stop, each way half the site's round trip
  * and split between them, until Pinecrest asked once the driver was there.
  * The second is taken back again. Then the third, to Valley Oak's clinic,
@@ -216,6 +218,30 @@ check(
 		first.includes('Avery Lind, for the Tacoma') &&
 		first.includes('$12.47'),
 	"it comes to $13.86, the clinic's 36 miles free, of which the Tacoma is paid $12.47"
+);
+// In the Transit van, the business's own, its miles bill as the van's own
+// service, Van mileage, at $0.95: Harbor Light's 21 bill $19.95, and pay
+// nobody. Back in the Tacoma they bill as Mileage again.
+const billsAs = async () =>
+	/** @type {string} */ (
+		await evaluate(
+			`document.querySelector('#t-service')?.selectedOptions[0]?.textContent?.trim() ?? ''`
+		)
+	);
+await choose('#t-vehicle', 'Transit van · the business’s');
+await settle(1500);
+const inVan = await page();
+const vanBills = await billsAs();
+check(
+	vanBills === 'Van mileage' && inVan.includes('Transit van’s own.') && inVan.includes('$19.95'),
+	`in the Transit van its miles bill as the van’s own, Van mileage: $19.95 (${vanBills})`
+);
+await choose('#t-vehicle', 'Tacoma · Avery Lind’s');
+await settle(1500);
+const tacomaBills = await billsAs();
+check(
+	tacomaBills === 'Mileage' && (await page()).includes('$13.86'),
+	`and back in the Tacoma, as Mileage: $13.86 (${tacomaBills})`
 );
 // When it was driven: yesterday, so no time it says is still to come. Each
 // drive takes from leaving one place to reaching the next: 30, 25 and 30

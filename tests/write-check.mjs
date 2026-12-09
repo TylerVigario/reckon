@@ -85,6 +85,10 @@ const refused =
 	/** @param {{ status: number; body: any }} r */ (r) =>
 		r.status === status && r.body?.type === type;
 
+/** The demo's Tacoma, Avery's, on Mileage; and the business's van, on Van mileage. */
+const TACOMA = '019a0001-0000-7000-8000-000000000002';
+const TRANSIT_VAN = '019a0001-0000-7000-8000-000000000004';
+
 // ---------------------------------------------------------------------------
 // What the app already has to work with.
 
@@ -1702,9 +1706,11 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 	};
 	const travel = await (await fetch(`${base}/settings/travel`, { headers: { cookie } })).text();
 	// "A client's own rate" goes to Mileage's own screen, and then to Drive time's.
-	const [mileage, driveTime] = [...travel.matchAll(/catalogue\/services\/([0-9a-f-]{36})"/g)].map(
-		(m) => m[1]
-	);
+	const [mileage, driveTime] = [
+		...travel.matchAll(/catalogue\/services\/([0-9a-f-]{36})"[^]*?<span class="n[^"]*">([^<]*)</g)
+	]
+		.filter((m) => m[2].startsWith('A client’s own rate'))
+		.map((m) => m[1]);
 	const services = optionsOf(manual, 'm-service');
 	const helpdesk = services.find((x) => x.label === 'Help desk')?.id;
 	const form = await (
@@ -1839,12 +1845,98 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 			{ fields: { time_tracked: 'true' } },
 			(r) => r.status === 400 && /isn[’']t timed/.test(r.body?.errors?.time_tracked ?? '')
 		);
+		// A vehicle's miles can bill as it, and it then stays charged by the mile,
+		// and offered, while the vehicle names it.
+		const truck = await check(
+			'a vehicle is added whose miles bill as it',
+			'POST',
+			'/api/vehicles',
+			{ fields: { name: 'write-check truck', owner_id: '', mile_service_id: courier.body?.id } },
+			201
+		);
+		const truckAt = `/api/vehicles/${truck.body?.id}`;
+		await check(
+			'a vehicle’s miles do not bill as a service charged by the hour',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: helpdesk } },
+			(r) => r.status === 400 && /charged by the mile/.test(r.body?.errors?.mile_service_id ?? '')
+		);
+		await check(
+			'nor does a vehicle name Mileage, which naming none is',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: mileage } },
+			(r) =>
+				r.status === 400 &&
+				/Naming none bills as Mileage/.test(r.body?.errors?.mile_service_id ?? '')
+		);
+		await check(
+			'the service a vehicle bills as is not moved off the mile, saying which',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { unit: 'hour' } },
+			(r) =>
+				r.status === 400 &&
+				/write-check truck bills its miles as it, so it stays charged by the mile/.test(
+					r.body?.errors?.unit ?? ''
+				)
+		);
+		await check(
+			'nor taken off sale',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { active: 'false' } },
+			(r) => r.status === 400 && /Give it another first/.test(r.body?.errors?.active ?? '')
+		);
+		await check(
+			'nor removed',
+			'DELETE',
+			`/api/services/${courier.body?.id}`,
+			undefined,
+			(r) => refused(AS_IT_STANDS)(r) && /bills its miles as it/.test(r.body?.detail ?? '')
+		);
+		await check(
+			'the vehicle is put back on Mileage',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: '' } },
+			200
+		);
+		await check('and, never driven, removed', 'DELETE', truckAt, undefined, 200);
 		await check(
 			'and, unused, is deleted',
 			'DELETE',
 			`/api/services/${courier.body?.id}`,
 			undefined,
 			200
+		);
+		// A trip that names nothing bills its miles as its vehicle's own, else
+		// Mileage: the demo's van bills Van mileage at $0.95 a mile, the Tacoma
+		// Mileage at $0.66. A stop at an address is inside no free radius.
+		const tripIn = (/** @type {string} */ vehicle) => ({
+			client_uuid: crypto.randomUUID(),
+			travelled_on: today,
+			driven_by: myId,
+			vehicle_id: vehicle,
+			stops: [
+				{ address: 'write-check yard', clients: [{ entity_id: marisol, asked_there: false }] }
+			],
+			drives: [{ miles: '10.0' }, { miles: '10.0' }]
+		});
+		await check(
+			'a trip in the van bills its miles as the van’s own, at $0.95',
+			'POST',
+			'/api/trips/worth',
+			tripIn(TRANSIT_VAN),
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.95 && r.body?.billed === '19.00'
+		);
+		await check(
+			'and one in the Tacoma as Mileage, at $0.66',
+			'POST',
+			'/api/trips/worth',
+			tripIn(TACOMA),
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.66 && r.body?.billed === '13.20'
 		);
 		said(
 			!!driveTime && /\$45\.00/.test(travel) && travel.includes('an hour'),

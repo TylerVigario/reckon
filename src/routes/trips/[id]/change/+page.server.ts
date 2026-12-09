@@ -144,7 +144,13 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 					...(await db
 						.selectFrom('vehicle')
 						.leftJoin('user', 'user.id', 'vehicle.owner_id')
-						.select(['vehicle.id', 'vehicle.name', 'vehicle.owner_id', 'user.name as owner'])
+						.select([
+							'vehicle.id',
+							'vehicle.name',
+							'vehicle.owner_id',
+							'user.name as owner',
+							'vehicle.mile_service_id'
+						])
 						.where('vehicle.id', '=', trip.vehicle_id)
 						.execute())
 				]

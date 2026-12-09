@@ -10,6 +10,7 @@ import {
 import { UUID } from '#lib/field-rules.ts';
 import { parseServiceField } from '#lib/service-fields.ts';
 import { refusedKind } from '#lib/server/sale-kinds.ts';
+import { namedBy } from '#lib/server/vehicles.ts';
 import type { RequestHandler } from './$types';
 import { problem } from '#lib/server/problem.ts';
 import { readFields } from '#lib/json.ts';
@@ -35,7 +36,8 @@ import { readFields } from '#lib/json.ts';
  * have time entered against it or be covered by an agreement, and one a trip's
  * legs bill as keeps the unit they count in (#lib/server/db/migrations, a
  * drive takes time). Mileage and Drive time are reckon's own: renamed and
- * priced here, but always charged as they are, and always offered.
+ * priced here, but always charged as they are, and always offered. And one a
+ * vehicle names stays charged by the mile and offered while it does.
  *
  * Its prices and pay rules are not here: each is a dated decision of more than
  * one field, and each has its own endpoint beneath this one.
@@ -132,6 +134,11 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 			a_leg_bills_what_it_counts: `Trips bill legs as it, so it stays charged by the ${service.unit}.`
 		}[pgError(e).constraint ?? ''];
 		if (why) return refuse({ unit: why });
+		if (pgError(e).constraint === 'a_vehicles_service_stays') {
+			const field = 'unit' in row && row.unit !== service.unit ? 'unit' : 'active';
+			const named = await namedBy(params.id, field === 'unit' ? 'unit' : 'off');
+			if (named) return refuse({ [field]: named });
+		}
 		if (pgError(e).constraint === 'reckons_services_stay')
 			return refuse({ [names[0]]: `${service.name} is reckon’s own and stays as it is.` });
 		const refused = refuseIfTheDatabaseSaidSo(e, names, 'service');
@@ -147,8 +154,9 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
  *
  * A service with time entered against it, a trip leg billed as it, or an
  * agreement that covers it is refused by the schema itself, and the answer says
- * to retire it instead: what it billed is still billed under its name. Its own
- * prices and pay rules go with it.
+ * to retire it instead: what it billed is still billed under its name. One a
+ * vehicle names is refused too, saying which. Its own prices and pay rules go
+ * with it.
  */
 export const DELETE: RequestHandler = async ({ params, locals }) => {
 	if (!UUID.test(params.id)) return problem('notFound', 'No service with that id.');
@@ -160,6 +168,10 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 	} catch (e) {
 		if (pgError(e).constraint === 'reckons_services_stay')
 			return problem('notAsThingsStand', 'It is reckon’s own and stays. It can be renamed.');
+		if (pgError(e).constraint === 'vehicle_mile_service_id_fkey') {
+			const named = await namedBy(params.id, 'off');
+			if (named) return problem('notAsThingsStand', named);
+		}
 		if (stillReferenced(e))
 			return problem(
 				'notAsThingsStand',
