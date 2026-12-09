@@ -2,6 +2,7 @@ import { serviceNamed } from '#lib/server/named.ts';
 import { Decimal, sum } from '#lib/decimal.ts';
 import type { Leg, TimeLeg } from '#lib/trip-legs.ts';
 import { db } from './db/index.ts';
+import { fieldOnly } from './mine.ts';
 import { moneyPlaces } from './business.ts';
 import { loadCatalogue } from './valuation/load.ts';
 import { freeing, loadRadii, roundTrips } from './valuation/radius.ts';
@@ -15,7 +16,7 @@ import { ruleOn } from './valuation/pay.ts';
 export const mileServices = () =>
 	db
 		.selectFrom('service')
-		.select(['id', 'name', 'reckons_own'])
+		.select(['id', 'name', 'reckons_own', 'active'])
 		.where('unit', '=', 'mile')
 		.where('active', '=', true)
 		.orderBy((eb) => eb('reckons_own', 'is', null))
@@ -25,19 +26,28 @@ export const mileServices = () =>
 /**
  * The service a trip's billed legs bill as: the one asked for, else the one
  * its vehicle names, else Mileage. A refusal, in words, when the one asked for
- * is not charged by the mile.
+ * is not charged by the mile, or is retired -- unless it is the one a saved
+ * trip being changed bills already (`kept`): what it billed keeps its service,
+ * as a vehicle retired since is still the one it was driven in.
  */
 export async function mileServiceFor(
 	asked: string | null,
-	vehicleId: string | null
+	vehicleId: string | null,
+	kept: string | null = null
 ): Promise<{ id: string } | { why: string }> {
 	// By its id, or by the uuid a phone made for one added there (#lib/server/named).
 	if (asked) {
 		asked = await serviceNamed(asked);
-		const services = await mileServices();
-		return services.some((s) => s.id === asked)
-			? { id: asked }
-			: { why: 'That service is not charged by the mile.' };
+		if (asked === kept) return { id: asked };
+		const s = await db
+			.selectFrom('service')
+			.select(['name', 'unit', 'active'])
+			.where('id', '=', asked)
+			.executeTakeFirst();
+		if (!s) return { why: 'That service no longer exists.' };
+		if (s.unit !== 'mile') return { why: `${s.name} is not charged by the mile.` };
+		if (!s.active) return { why: `${s.name} is retired, and no longer chosen for new work.` };
+		return { id: asked };
 	}
 	// One charged by the mile and offered, the database says (a_vehicle_bills_by_the_mile).
 	const own = vehicleId
@@ -54,6 +64,28 @@ export async function mileServiceFor(
 		.where('reckons_own', '=', 'mileage')
 		.executeTakeFirstOrThrow();
 	return { id: mileage.id };
+}
+
+/**
+ * The service a saved trip's miles bill as now, which a change of it keeps
+ * though it is retired since -- for whoever may change the trip: someone with
+ * Field only one they drove and recorded (#lib/access). Every leg of its miles
+ * bills as the one service.
+ */
+export async function keptService(tripId: string, locals: App.Locals): Promise<string | null> {
+	const me = locals.user!.id;
+	const leg = await db
+		.selectFrom('trip_leg')
+		.innerJoin('trip', 'trip.id', 'trip_leg.trip_id')
+		.select('trip_leg.service_id')
+		.where('trip_leg.trip_id', '=', tripId)
+		.where('trip_leg.miles', 'is not', null)
+		.where('trip_leg.service_id', 'is not', null)
+		.$if(fieldOnly(locals), (q) =>
+			q.where('trip.driven_by', '=', me).where('trip.created_by', '=', me)
+		)
+		.executeTakeFirst();
+	return leg?.service_id ?? null;
 }
 
 /** Drive time, reckon's own, which a trip's time bills as and pays by. */

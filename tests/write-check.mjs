@@ -88,6 +88,7 @@ const refused =
 /** The demo's Tacoma, Avery's, on Mileage; and the business's van, on Van mileage. */
 const TACOMA = '019a0001-0000-7000-8000-000000000002';
 const TRANSIT_VAN = '019a0001-0000-7000-8000-000000000004';
+const VAN_MILEAGE = '019a0011-0000-7000-8000-000000000001';
 
 // ---------------------------------------------------------------------------
 // What the app already has to work with.
@@ -1937,6 +1938,62 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 			'/api/trips/worth',
 			tripIn(TACOMA),
 			(r) => r.status === 200 && Number(r.body?.rate) === 0.66 && r.body?.billed === '13.20'
+		);
+		// A trip keeps the service its miles billed as, once it is retired: a
+		// change of it bills them so still, while a new trip can't name it. The
+		// van, and Van mileage, are put back as the demo has them after.
+		const vanTrip = tripIn(TRANSIT_VAN);
+		const driven = await check('a trip is driven in the van', 'POST', '/api/trips', vanTrip, 201);
+		const vanAt = `/api/vehicles/${TRANSIT_VAN}`;
+		const vanMileageAt = `/api/services/${VAN_MILEAGE}`;
+		await check(
+			'the van is put on Mileage',
+			'PATCH',
+			vanAt,
+			{ fields: { mile_service_id: '' } },
+			200
+		);
+		await check(
+			'and Van mileage retired',
+			'PATCH',
+			vanMileageAt,
+			{ fields: { active: 'false' } },
+			200
+		);
+		const asBilled = { ...vanTrip, service_id: VAN_MILEAGE };
+		await check(
+			'a change of the trip still comes to $0.95 a mile, as Van mileage',
+			'POST',
+			'/api/trips/worth',
+			{ ...asBilled, trip_id: driven.body?.id },
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.95 && r.body?.billed === '19.00'
+		);
+		await check('and is saved so', 'PUT', `/api/trips/${driven.body?.id}`, asBilled, 200);
+		const page = await (
+			await fetch(`${base}/trips/${driven.body?.id}`, { headers: { cookie } })
+		).text();
+		said(page.includes('$19.00'), 'its page says $19.00, at Van mileage’s rate', 'no $19.00');
+		await check(
+			'a new trip can’t bill its miles as Van mileage, retired',
+			'POST',
+			'/api/trips',
+			{ ...asBilled, client_uuid: crypto.randomUUID() },
+			(r) => r.status === 400 && /Van mileage is retired/.test(r.body?.errors?.service_id ?? '')
+		);
+		await check('the trip is removed', 'DELETE', `/api/trips/${driven.body?.id}`, undefined, 200);
+		await check(
+			'Van mileage is offered again',
+			'PATCH',
+			vanMileageAt,
+			{ fields: { active: 'true' } },
+			200
+		);
+		await check(
+			'and the van’s miles bill as it again',
+			'PATCH',
+			vanAt,
+			{ fields: { mile_service_id: VAN_MILEAGE } },
+			200
 		);
 		said(
 			!!driveTime && /\$45\.00/.test(travel) && travel.includes('an hour'),

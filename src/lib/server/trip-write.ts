@@ -82,9 +82,14 @@ export type Worked = {
  * drive whose miles were an estimate -- the phone had no signal, or Google no
  * answer -- takes Google's route now, if Google answers. A drive takes the
  * time between leaving one place and reaching the next, where both were
- * recorded, read in the zone the trip says.
+ * recorded, read in the zone the trip says. A saved trip being changed keeps
+ * the service its miles bill as (`kept`), though retired since
+ * (#lib/server/trip-worth).
  */
-export async function legsFor(trip: TripInput): Promise<Worked | { refused: Response }> {
+export async function legsFor(
+	trip: TripInput,
+	kept: string | null = null
+): Promise<Worked | { refused: Response }> {
 	if (trip.zone !== null && (await knownZone(trip.zone)) === null)
 		return { refused: refuse({ zone: 'Not a time zone.' }) };
 	const drives = trip.drives.some((d) => d.estimated)
@@ -95,7 +100,7 @@ export async function legsFor(trip: TripInput): Promise<Worked | { refused: Resp
 	const driveTime = timeLegs.length ? await driveTimeId() : null;
 	if (!legs.some((l) => l.entityId))
 		return { legs, timeLegs, serviceId: null, driveTimeId: driveTime };
-	const s = await mileServiceFor(trip.serviceId, trip.vehicleId);
+	const s = await mileServiceFor(trip.serviceId, trip.vehicleId, kept);
 	if ('why' in s) return { refused: refuse({ service_id: s.why }) };
 	return { legs, timeLegs, serviceId: s.id, driveTimeId: driveTime };
 }

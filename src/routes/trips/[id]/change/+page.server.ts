@@ -16,7 +16,9 @@ import type { PageServerLoad } from './$types';
 
 /**
  * A saved trip, back in the form as it was saved: its stops and who each was
- * for, each drive's miles as recorded and who it was given to by hand. A trip
+ * for, each drive's miles as recorded and who it was given to by hand, and the
+ * vehicle it was driven in and the service its miles bill as, though retired
+ * since. A trip
  * whose miles are billed or paid is not changed here, and its own screen says so.
  * Someone with Field changes only a trip they drove and recorded (#lib/access).
  */
@@ -155,5 +157,19 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 						.execute())
 				]
 			: choices.vehicles;
-	return { ...choices, vehicles, draft, id: params.id };
+	// And a service retired since is still the one its miles bill as
+	// (#lib/server/trip-worth).
+	const kept = draft.serviceId;
+	const services =
+		kept && !choices.services.some((s) => s.id === kept)
+			? [
+					...choices.services,
+					...(await db
+						.selectFrom('service')
+						.select(['id', 'name', 'reckons_own', 'active'])
+						.where('id', '=', kept)
+						.execute())
+				]
+			: choices.services;
+	return { ...choices, vehicles, services, draft, id: params.id };
 };

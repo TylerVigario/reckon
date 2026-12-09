@@ -14,7 +14,8 @@
  * clinic's -- and the clinic inside the demo's free radius, so what was driven
  * for it bills nothing, its miles or its time -- its miles billing as Van
  * mileage while it is put in the business's van, and as Mileage again in the
- * Tacoma. Then the building on Maple Street, where Harbor Light and
+ * Tacoma. A trip in the van keeps Van mileage when changed after it is
+ * retired. Then the building on Maple Street, where Harbor Light and
  * Pinecrest both have a site: one stop, each way half the site's round trip
  * and split between them, until Pinecrest asked once the driver was there.
  * The second is taken back again. Then the third, to Valley Oak's clinic,
@@ -370,6 +371,81 @@ check(
 		changed.includes('60.0 mi') &&
 		changed.includes('the long way'),
 	'the change is saved, and its legs worked out again'
+);
+
+// ------------------------------------- its service retired since it was billed
+// A trip in the van bills its 20 miles as Van mileage, $19.00. The van is put
+// back on Mileage and Van mileage retired: changing the trip keeps Van mileage,
+// says so, and saves it so, not as Mileage's $13.20. The demo is put back after.
+/** A call to the API from the page, as its own forms make one. */
+const api = (
+	/** @type {string} */ method,
+	/** @type {string} */ path,
+	/** @type {unknown} */ payload = null
+) =>
+	/** @type {Promise<{ status: number; body: any }>} */ (
+		run(
+			async (/** @type {string} */ m, /** @type {string} */ p, /** @type {unknown} */ b) => {
+				const r = await fetch(p, {
+					method: m,
+					headers: { 'content-type': 'application/json' },
+					body: b === null ? undefined : JSON.stringify(b)
+				});
+				return { status: r.status, body: await r.json().catch(() => null) };
+			},
+			method,
+			path,
+			payload
+		)
+	);
+const VAN = '019a0001-0000-7000-8000-000000000004';
+const VAN_MILEAGE = '019a0011-0000-7000-8000-000000000001';
+const inVanTrip = await api('POST', '/api/trips', {
+	client_uuid: crypto.randomUUID(),
+	travelled_on: new Date().toISOString().slice(0, 10),
+	driven_by: 'c41b2fab-5b71-4954-bb86-1bc803daf7ee',
+	vehicle_id: VAN,
+	stops: [
+		{
+			address: 'trips-check yard',
+			clients: [{ entity_id: 'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e', asked_there: false }]
+		}
+	],
+	drives: [{ miles: '10.0' }, { miles: '10.0' }]
+});
+const putBack = [
+	await api('PATCH', `/api/vehicles/${VAN}`, { fields: { mile_service_id: '' } }),
+	await api('PATCH', `/api/services/${VAN_MILEAGE}`, { fields: { active: 'false' } })
+];
+check(
+	inVanTrip.status === 201 && putBack.every((r) => r.status === 200),
+	`a trip is driven in the van, then the van put on Mileage and Van mileage retired (${inVanTrip.status}, ${putBack.map((r) => r.status).join(', ')})`
+);
+await go(`/trips/${inVanTrip.body?.id}/change`);
+await settle(1500);
+const retiredBills = await billsAs();
+const keeping = await page();
+check(
+	retiredBills === 'Van mileage (retired)' &&
+		keeping.includes('Retired since: this trip keeps it.') &&
+		keeping.includes('$19.00'),
+	`changing it, its miles still bill as Van mileage, retired, at $0.95: $19.00 (${retiredBills})`
+);
+await tap('Save the trip');
+await settle(2500);
+check(
+	(await evaluate('location.pathname')) === `/trips/${inVanTrip.body?.id}` &&
+		(await page()).includes('$19.00'),
+	'and the change is saved so'
+);
+const restored = [
+	await api('DELETE', `/api/trips/${inVanTrip.body?.id}`),
+	await api('PATCH', `/api/services/${VAN_MILEAGE}`, { fields: { active: 'true' } }),
+	await api('PATCH', `/api/vehicles/${VAN}`, { fields: { mile_service_id: VAN_MILEAGE } })
+];
+check(
+	restored.every((r) => r.status === 200),
+	`the trip is taken back, and the van and Van mileage put back as they were (${restored.map((r) => r.status).join(', ')})`
 );
 
 // -------------------------------------------- one building, two clients
