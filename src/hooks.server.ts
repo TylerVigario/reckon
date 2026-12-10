@@ -63,6 +63,15 @@ export const init: ServerInit = async () => {
 	startPruning();
 	// And every tax rate is kept as its authority says it (#lib/server/tax-sync).
 	startSyncingTax(db, async () => todayIn((await businessDefaults()).zone));
+	// And the database's connections closed once it has stopped answering,
+	// as adapter-node's "Graceful shutdown" has it. The pool keeps an idle
+	// connection open for ten seconds, and the process would wait them out
+	// before it could end. Last, so the jobs above have stopped using them.
+	process.once('sveltekit:shutdown', () => {
+		void db
+			.destroy()
+			.catch((e: unknown) => log.error({ err: e }, 'Closing the database connections failed'));
+	});
 };
 
 async function startUp() {
