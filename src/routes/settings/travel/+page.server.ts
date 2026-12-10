@@ -11,9 +11,10 @@ import type { PageServerLoad } from './$types';
  * What a mile is charged at is Mileage's price, and an hour of driving Drive
  * time's -- reckon's own services, each set here: dated, like every other
  * price. What each used to be is its history, and a client's own rate is on
- * its Prices with the rest of its prices. A service the business added that is
- * charged by the mile is priced on its own screen, and its rate is shown here
- * beside Mileage's.
+ * its Prices with the rest of its prices. Mileage is what every vehicle bills
+ * that names no service of its own. A vehicle that does, and a service the
+ * business added that is charged by the mile, is priced on the service's own
+ * screen, and its rate is shown here beneath Mileage's.
  *
  * The free radius is how near the base travel bills nothing
  * (#lib/server/valuation/radius): dated as a price is, the one in force, any
@@ -21,7 +22,7 @@ import type { PageServerLoad } from './$types';
  */
 export const load: PageServerLoad = async () => {
 	const today = businessToday();
-	const [operator, mileage, driveTime, priced, clients, radii] = await Promise.all([
+	const [operator, mileage, driveTime, priced, clients, radii, vehicles] = await Promise.all([
 		operatorRow(),
 		db
 			.selectFrom('service')
@@ -47,6 +48,14 @@ export const load: PageServerLoad = async () => {
 			.selectFrom('free_radius')
 			.select(['id', 'effective_from', 'miles'])
 			.orderBy('effective_from', 'desc')
+			.execute(),
+		// Those that name a service of their own: retired ones too, which keep it named.
+		db
+			.selectFrom('vehicle')
+			.select(['id', 'name', 'mile_service_id', 'retired_on'])
+			.where('mile_service_id', 'is not', null)
+			.orderBy((eb) => eb('retired_on', 'is not', null))
+			.orderBy('name')
 			.execute()
 	]);
 	// The radius in force is the latest started by today; one later is scheduled.
@@ -55,28 +64,34 @@ export const load: PageServerLoad = async () => {
 	const everyClient = priced.filter(
 		(p) => p.client === null && mileage.some((m) => m.id === p.service_id)
 	);
-	const rates = everyClient
-		.filter((p) => p.state !== 'superseded')
-		.map((p) => ({
-			...p,
-			service: mileage.find((m) => m.id === p.service_id)!.name,
-			own: p.service_id === own.id
-		}));
-	const history = mileage
-		.map((m) => ({
-			...m,
-			earlier: everyClient.filter((p) => p.service_id === m.id && p.state === 'superseded').length
-		}))
-		.filter((m) => m.earlier > 0);
+	const rates = everyClient.filter((p) => p.service_id === own.id && p.state !== 'superseded');
+	const earlier = everyClient.filter(
+		(p) => p.service_id === own.id && p.state === 'superseded'
+	).length;
+	// Each other service charged by the mile, at its rate in force and the one
+	// about to take over, and the vehicles that name it.
+	const others = mileage
+		.filter((m) => m.id !== own.id)
+		.map((m) => {
+			const its = everyClient.filter((p) => p.service_id === m.id);
+			return {
+				id: m.id,
+				name: m.name,
+				current: its.find((p) => p.state === 'current') ?? null,
+				scheduled: its.find((p) => p.state === 'scheduled') ?? null,
+				vehicles: vehicles.filter((v) => v.mile_service_id === m.id)
+			};
+		});
 	// Drive time's every-client price, in force or about to be, and how many earlier.
 	const driving = priced.filter((p) => p.client === null && p.service_id === driveTime.id);
 	return {
 		operator,
 		mileage: { id: own.id, name: own.name },
 		// What the rate is changed from: Mileage's every-client price in force.
-		current: rates.find((r) => r.own && r.state === 'current') ?? null,
+		current: rates.find((r) => r.state === 'current') ?? null,
 		rates,
-		history,
+		earlier,
+		others,
 		drive: {
 			id: driveTime.id,
 			name: driveTime.name,

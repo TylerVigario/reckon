@@ -4748,4 +4748,61 @@ SELECT must_fail($q$
   INSERT INTO free_radius (effective_from, miles) VALUES (NULL, 15.0)
 $q$, 'a radius from no day');
 
+\echo ''
+\echo '=== 65. a vehicle''s own mileage ==='
+-- A vehicle can name the service its miles bill as: one of the business's own
+-- charged by the mile, and offered. Naming none is Mileage, so Mileage itself
+-- is never named. A service a vehicle names stays charged by the mile, and
+-- offered, while it does.
+INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id) VALUES
+  ('b6500000-0000-4000-8000-000000000001','van-mileage','Van mileage','mile', false, sold_as('travel')),
+  ('b6500000-0000-4000-8000-000000000002','consult-65','Consulting by the hour','hour', true, sold_as('repair')),
+  ('b6500000-0000-4000-8000-000000000003','old-mileage','Old mileage','mile', false, sold_as('travel'));
+UPDATE service SET active = false WHERE id = 'b6500000-0000-4000-8000-000000000003';
+SELECT must_pass($q$
+  INSERT INTO vehicle (id, name) VALUES ('b6500000-0000-4000-8000-0000000000a1', 'Box truck')
+$q$, 'a vehicle that names none, so bills as Mileage');
+SELECT must_pass($q$
+  UPDATE vehicle SET mile_service_id = 'b6500000-0000-4000-8000-000000000001'
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a vehicle naming one charged by the mile');
+SELECT refused_by($q$
+  UPDATE vehicle SET mile_service_id = 'b6500000-0000-4000-8000-000000000002'
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle naming one charged by the hour');
+SELECT refused_by($q$
+  UPDATE vehicle SET mile_service_id = 'b6500000-0000-4000-8000-000000000003'
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle naming one no longer offered');
+SELECT refused_by($q$
+  UPDATE vehicle SET mile_service_id = (SELECT id FROM service WHERE reckons_own = 'mileage')
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle naming Mileage, which naming none already is');
+SELECT refused_by($q$
+  INSERT INTO vehicle (name, mile_service_id)
+  VALUES ('Flatbed', 'b6500000-0000-4000-8000-000000000002')
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle added naming one charged by the hour');
+SELECT must_pass($q$
+  UPDATE service SET name = 'Box truck mileage' WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'the service a vehicle names renamed');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'hour', bill_to_nearest_seconds = 60
+   WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'a_vehicles_service_stays', 'the service a vehicle names moved to the hour');
+SELECT refused_by($q$
+  UPDATE service SET active = false WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'a_vehicles_service_stays', 'the service a vehicle names taken off sale');
+SELECT refused_by($q$
+  DELETE FROM service WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'vehicle_mile_service_id_fkey', 'the service a vehicle names removed');
+SELECT must_pass($q$
+  UPDATE vehicle SET mile_service_id = NULL WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'the vehicle put back on Mileage');
+SELECT must_pass($q$
+  UPDATE service SET active = false WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'and the service it named then taken off sale');
+DELETE FROM vehicle WHERE id = 'b6500000-0000-4000-8000-0000000000a1';
+DELETE FROM service WHERE id IN ('b6500000-0000-4000-8000-000000000001',
+  'b6500000-0000-4000-8000-000000000002', 'b6500000-0000-4000-8000-000000000003');
+
 \echo 'All guards hold.'

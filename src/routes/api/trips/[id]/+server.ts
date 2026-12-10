@@ -10,6 +10,7 @@ import {
 	writeRiders,
 	writeStops
 } from '#lib/server/trip-write.ts';
+import { keptService } from '#lib/server/trip-worth.ts';
 import { UUID } from '#lib/field-rules.ts';
 import { readBody } from '#lib/json.ts';
 import { problem } from '#lib/server/problem.ts';
@@ -19,7 +20,8 @@ import type { RequestHandler } from './$types';
 /**
  * Changes a saved trip: everything about it, sent whole as the form sends a new
  * one, its legs worked out again by #lib/trip-legs and its stops, legs and
- * riders replaced. Not once any of its legs are on an invoice: then it is as
+ * riders replaced. Its miles keep the service they bill as, though retired
+ * since. Not once any of its legs are on an invoice: then it is as
  * billed, and a correction goes through the invoice. Someone with Field changes only a
  * trip they drove and recorded, and it stays theirs (#lib/access).
  */
@@ -32,7 +34,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 	const me = locals.user!.id;
 	if (field && trip.drivenBy !== me)
 		return refuse({ driven_by: "A trip you drove. Someone with Full records anyone else's." });
-	const worked = await legsFor(trip);
+	const worked = await legsFor(trip, await keptService(params.id, locals));
 	if ('refused' in worked) return worked.refused;
 
 	try {

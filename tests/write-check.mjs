@@ -85,6 +85,11 @@ const refused =
 	/** @param {{ status: number; body: any }} r */ (r) =>
 		r.status === status && r.body?.type === type;
 
+/** The demo's Tacoma, Avery's, on Mileage; and the business's van, on Van mileage. */
+const TACOMA = '019a0001-0000-7000-8000-000000000002';
+const TRANSIT_VAN = '019a0001-0000-7000-8000-000000000004';
+const VAN_MILEAGE = '019a0011-0000-7000-8000-000000000001';
+
 // ---------------------------------------------------------------------------
 // What the app already has to work with.
 
@@ -1702,9 +1707,11 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 	};
 	const travel = await (await fetch(`${base}/settings/travel`, { headers: { cookie } })).text();
 	// "A client's own rate" goes to Mileage's own screen, and then to Drive time's.
-	const [mileage, driveTime] = [...travel.matchAll(/catalogue\/services\/([0-9a-f-]{36})"/g)].map(
-		(m) => m[1]
-	);
+	const [mileage, driveTime] = [
+		...travel.matchAll(/catalogue\/services\/([0-9a-f-]{36})"[^]*?<span class="n[^"]*">([^<]*)</g)
+	]
+		.filter((m) => m[2].startsWith('A client’s own rate'))
+		.map((m) => m[1]);
 	const services = optionsOf(manual, 'm-service');
 	const helpdesk = services.find((x) => x.label === 'Help desk')?.id;
 	const form = await (
@@ -1839,11 +1846,153 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 			{ fields: { time_tracked: 'true' } },
 			(r) => r.status === 400 && /isn[’']t timed/.test(r.body?.errors?.time_tracked ?? '')
 		);
+		// A vehicle's miles can bill as it, and it then stays charged by the mile,
+		// and offered, while the vehicle names it.
+		const truck = await check(
+			'a vehicle is added whose miles bill as it',
+			'POST',
+			'/api/vehicles',
+			{ fields: { name: 'write-check truck', owner_id: '', mile_service_id: courier.body?.id } },
+			201
+		);
+		const truckAt = `/api/vehicles/${truck.body?.id}`;
+		await check(
+			'a vehicle’s miles do not bill as a service charged by the hour',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: helpdesk } },
+			(r) => r.status === 400 && /charged by the mile/.test(r.body?.errors?.mile_service_id ?? '')
+		);
+		await check(
+			'nor does a vehicle name Mileage, which naming none is',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: mileage } },
+			(r) =>
+				r.status === 400 &&
+				/Naming none bills as Mileage/.test(r.body?.errors?.mile_service_id ?? '')
+		);
+		await check(
+			'the service a vehicle bills as is not moved off the mile, saying which',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { unit: 'hour' } },
+			(r) =>
+				r.status === 400 &&
+				/write-check truck bills its miles as it, so it stays charged by the mile/.test(
+					r.body?.errors?.unit ?? ''
+				)
+		);
+		await check(
+			'nor taken off sale',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { active: 'false' } },
+			(r) => r.status === 400 && /Give it another first/.test(r.body?.errors?.active ?? '')
+		);
+		await check(
+			'nor removed',
+			'DELETE',
+			`/api/services/${courier.body?.id}`,
+			undefined,
+			(r) => refused(AS_IT_STANDS)(r) && /bills its miles as it/.test(r.body?.detail ?? '')
+		);
+		await check(
+			'the vehicle is put back on Mileage',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: '' } },
+			200
+		);
+		await check('and, never driven, removed', 'DELETE', truckAt, undefined, 200);
 		await check(
 			'and, unused, is deleted',
 			'DELETE',
 			`/api/services/${courier.body?.id}`,
 			undefined,
+			200
+		);
+		// A trip that names nothing bills its miles as its vehicle's own, else
+		// Mileage: the demo's van bills Van mileage at $0.95 a mile, the Tacoma
+		// Mileage at $0.66. A stop at an address is inside no free radius.
+		const tripIn = (/** @type {string} */ vehicle) => ({
+			client_uuid: crypto.randomUUID(),
+			travelled_on: today,
+			driven_by: myId,
+			vehicle_id: vehicle,
+			stops: [
+				{ address: 'write-check yard', clients: [{ entity_id: marisol, asked_there: false }] }
+			],
+			drives: [{ miles: '10.0' }, { miles: '10.0' }]
+		});
+		await check(
+			'a trip in the van bills its miles as the van’s own, at $0.95',
+			'POST',
+			'/api/trips/worth',
+			tripIn(TRANSIT_VAN),
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.95 && r.body?.billed === '19.00'
+		);
+		await check(
+			'and one in the Tacoma as Mileage, at $0.66',
+			'POST',
+			'/api/trips/worth',
+			tripIn(TACOMA),
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.66 && r.body?.billed === '13.20'
+		);
+		// A trip keeps the service its miles billed as, once it is retired: a
+		// change of it bills them so still, while a new trip can't name it. The
+		// van, and Van mileage, are put back as the demo has them after.
+		const vanTrip = tripIn(TRANSIT_VAN);
+		const driven = await check('a trip is driven in the van', 'POST', '/api/trips', vanTrip, 201);
+		const vanAt = `/api/vehicles/${TRANSIT_VAN}`;
+		const vanMileageAt = `/api/services/${VAN_MILEAGE}`;
+		await check(
+			'the van is put on Mileage',
+			'PATCH',
+			vanAt,
+			{ fields: { mile_service_id: '' } },
+			200
+		);
+		await check(
+			'and Van mileage retired',
+			'PATCH',
+			vanMileageAt,
+			{ fields: { active: 'false' } },
+			200
+		);
+		const asBilled = { ...vanTrip, service_id: VAN_MILEAGE };
+		await check(
+			'a change of the trip still comes to $0.95 a mile, as Van mileage',
+			'POST',
+			'/api/trips/worth',
+			{ ...asBilled, trip_id: driven.body?.id },
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.95 && r.body?.billed === '19.00'
+		);
+		await check('and is saved so', 'PUT', `/api/trips/${driven.body?.id}`, asBilled, 200);
+		const page = await (
+			await fetch(`${base}/trips/${driven.body?.id}`, { headers: { cookie } })
+		).text();
+		said(page.includes('$19.00'), 'its page says $19.00, at Van mileage’s rate', 'no $19.00');
+		await check(
+			'a new trip can’t bill its miles as Van mileage, retired',
+			'POST',
+			'/api/trips',
+			{ ...asBilled, client_uuid: crypto.randomUUID() },
+			(r) => r.status === 400 && /Van mileage is retired/.test(r.body?.errors?.service_id ?? '')
+		);
+		await check('the trip is removed', 'DELETE', `/api/trips/${driven.body?.id}`, undefined, 200);
+		await check(
+			'Van mileage is offered again',
+			'PATCH',
+			vanMileageAt,
+			{ fields: { active: 'true' } },
+			200
+		);
+		await check(
+			'and the van’s miles bill as it again',
+			'PATCH',
+			vanAt,
+			{ fields: { mile_service_id: VAN_MILEAGE } },
 			200
 		);
 		said(
@@ -2481,6 +2630,29 @@ else failures.push('could not find the Corolla on /settings/vehicles');
 		body: new FormData(),
 		headers: { cookie, origin: base, 'x-sveltekit-action': 'true', ...PROXY }
 	});
+}
+
+// What a page tells another site about itself: its origin, and no more. The
+// browser's Google key is restricted to this deployment's website, matched
+// against that Referer, so a page that sent none would have every address
+// lookup refused (#5). The page an emailed link opens tells nobody anything.
+{
+	const page = await fetch(`${base}/clients/harbor-light-dental/sites/new`, {
+		headers: { cookie, ...PROXY }
+	});
+	const link = await fetch(`${base}/link`, { headers: PROXY });
+	const ok =
+		page.status === 200 &&
+		page.headers.get('referrer-policy') === 'strict-origin-when-cross-origin' &&
+		link.headers.get('referrer-policy') === 'no-referrer';
+	if (ok) passed++;
+	else
+		failures.push(
+			`a page with an address field sends Google its origin, and the link page nothing: ${page.status} ${page.headers.get('referrer-policy')}, ${link.status} ${link.headers.get('referrer-policy')}`
+		);
+	console.log(
+		`  ${ok ? '✓' : '✗'} a page with an address field sends Google its origin, and the link page nothing`
+	);
 }
 
 /** What a detail of this name holds, as the server drew it (#lib/Detail). */

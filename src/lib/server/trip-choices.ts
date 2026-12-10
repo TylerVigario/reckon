@@ -6,8 +6,9 @@ import { mileServices } from './trip-worth.ts';
 import { theTeam } from './choices.ts';
 
 /**
- * What a trip being driven needs (#routes/trips/driving): who drove, in what,
- * who else was in it, from the base, and every client's sites, to name each
+ * What a trip being driven needs (#routes/trips/driving): who drove, in what
+ * -- and the service its miles bill as, where it names one -- who else was in
+ * it, from the base, and every client's sites, to name each
  * stop as it comes. `me` is whoever is driving it; with Field, the only one
  * who can (#lib/access) -- and anyone on the team can ride with them, as anyone
  * can be on a team entry's crew. Nothing of what a trip bills or pays: that
@@ -26,7 +27,13 @@ export async function drivingChoices(me: string, field: boolean) {
 		db
 			.selectFrom('vehicle')
 			.leftJoin('user', 'user.id', 'vehicle.owner_id')
-			.select(['vehicle.id', 'vehicle.name', 'vehicle.owner_id', 'user.name as owner'])
+			.select([
+				'vehicle.id',
+				'vehicle.name',
+				'vehicle.owner_id',
+				'user.name as owner',
+				'vehicle.mile_service_id'
+			])
 			.where('vehicle.retired_on', 'is', null)
 			.orderBy('vehicle.name')
 			.execute(),

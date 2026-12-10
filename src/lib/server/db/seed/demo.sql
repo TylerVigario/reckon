@@ -86,6 +86,14 @@ INSERT INTO service_price (service_id, rate, additional_rate, effective_from) VA
   ('08cc4be7-1955-4be8-a90c-0b95e4f31a9c',  180.00,  0.00,'2026-05-01'),
   ((SELECT id FROM service WHERE reckons_own = 'mileage'),    0.66,  0.00,'2026-02-15');
 
+-- The van costs more to run than a car, so its miles bill as a service of its
+-- own, charged by the mile and of the kind Travel, as Mileage is.
+INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id) VALUES
+  ('019a0011-0000-7000-8000-000000000001','van-mileage','Van mileage','mile', false,
+   (SELECT id FROM sale_kind WHERE code = 'travel'));
+INSERT INTO service_price (service_id, rate, additional_rate, effective_from) VALUES
+  ('019a0011-0000-7000-8000-000000000001', 0.95, 0.00,'2026-02-15');
+
 -- What each role is paid. The owner draws by the hour for field, help-desk and
 -- internal work -- the help-desk rate went up in late August -- and a flat $60
 -- an assessment. The employee is paid by the hour; the contractor gets 40% of
@@ -369,13 +377,13 @@ VALUES ('7c9a60be-d9be-4472-b06c-415c6a235f35', gen_random_uuid(), current_date 
         'b652b696-5037-4fe8-822c-9caed8f21c68','0ab3a11c-d59e-4526-a132-402a4bc9d9ca','08cc4be7-1955-4be8-a90c-0b95e4f31a9c', true, 'Wi-Fi coverage survey');
 
 -- What the trips are driven in. Avery sold the Ranger a month ago and drives
--- the Tacoma now; Sam drives their own Corolla; the van is the business's, and
--- its miles pay nobody.
-INSERT INTO vehicle (id, name, owner_id, retired_on) VALUES
-  ('019a0001-0000-7000-8000-000000000001','Ranger','c41b2fab-5b71-4954-bb86-1bc803daf7ee', current_date - 30),
-  ('019a0001-0000-7000-8000-000000000002','Tacoma','c41b2fab-5b71-4954-bb86-1bc803daf7ee', NULL),
-  ('019a0001-0000-7000-8000-000000000003','Corolla','c54bf38d-b83d-422f-af31-14a2a01aee5e', NULL),
-  ('019a0001-0000-7000-8000-000000000004','Transit van', NULL, NULL);
+-- the Tacoma now; Sam drives their own Corolla; the van is the business's, its
+-- miles bill as Van mileage, and they pay nobody.
+INSERT INTO vehicle (id, name, owner_id, retired_on, mile_service_id) VALUES
+  ('019a0001-0000-7000-8000-000000000001','Ranger','c41b2fab-5b71-4954-bb86-1bc803daf7ee', current_date - 30, NULL),
+  ('019a0001-0000-7000-8000-000000000002','Tacoma','c41b2fab-5b71-4954-bb86-1bc803daf7ee', NULL, NULL),
+  ('019a0001-0000-7000-8000-000000000003','Corolla','c54bf38d-b83d-422f-af31-14a2a01aee5e', NULL, NULL),
+  ('019a0001-0000-7000-8000-000000000004','Transit van', NULL, NULL, '019a0011-0000-7000-8000-000000000001');
 
 -- Sam's drive today, in the Corolla -- so every month's trips screen has one:
 -- Harbor Light's Woodland office, then the clinic in Elverta, then home -- 57

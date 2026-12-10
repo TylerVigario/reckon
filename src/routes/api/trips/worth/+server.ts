@@ -1,17 +1,20 @@
 import { refuse } from '#lib/server/field-errors.ts';
 import { readTrip } from '#lib/server/trip-input.ts';
-import { mileServiceFor, tripWorth } from '#lib/server/trip-worth.ts';
+import { keptService, mileServiceFor, tripWorth } from '#lib/server/trip-worth.ts';
 import { driveSeconds, legsOf, timeLegsOf } from '#lib/trip-legs.ts';
 import { readBody } from '#lib/json.ts';
 import { db } from '#lib/server/db/index.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
+import { UUID } from '#lib/field-rules.ts';
 import type { RequestHandler } from './$types';
 
 /**
  * What a trip not yet saved comes to: what each leg bills, what its miles pay
  * the vehicle it was driven in and its time each person in it, and what is
- * kept -- for the New trip form, from the same rule and the same valuation the
- * saved trip will have.
+ * kept -- for the trip form, from the same rule and the same valuation the
+ * saved trip will have. A change of a saved trip names it (`trip_id`), and its
+ * miles keep the service they bill as, though retired since, as they will
+ * when it is saved.
  *
  * Someone with Field is not told what another person is paid -- for their
  * vehicle, or for riding in this one -- which is that person's to see, nor what
@@ -19,11 +22,20 @@ import type { RequestHandler } from './$types';
  * driving is theirs.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
-	const read = readTrip(await readBody(request));
+	const body = await readBody(request);
+	const read = readTrip(body);
 	if (!read.ok) return refuse(read.errors);
 	const trip = read.trip;
 	const legs = legsOf(trip.stops, trip.drives);
-	const service = legs.some((l) => l.entityId) ? await mileServiceFor(trip.serviceId) : null;
+	const changing =
+		typeof body?.trip_id === 'string' && UUID.test(body.trip_id) ? body.trip_id : null;
+	const service = legs.some((l) => l.entityId)
+		? await mileServiceFor(
+				trip.serviceId,
+				trip.vehicleId,
+				changing && (await keptService(changing, locals))
+			)
+		: null;
 	const worth = await tripWorth({
 		travelledOn: trip.travelledOn,
 		vehicleId: trip.vehicleId,

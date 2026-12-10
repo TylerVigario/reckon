@@ -190,8 +190,8 @@
 	</p>
 	{#if s.unit === 'mile'}
 		<p>
-			While it is retired, a trip that bills its miles as {s.name} is refused, including one still waiting
-			to send from someone’s phone.
+			While it is retired, a new trip can’t bill its miles as {s.name}, even one still waiting to
+			send from someone’s phone. A trip whose miles bill as it already keeps it, if changed.
 		</p>
 	{/if}
 	<p>Offer it again to put it back as it was.</p>
