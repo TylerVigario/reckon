@@ -305,13 +305,18 @@ export const handle = sequence(betterAuthRoutes, app);
  */
 function secured(url: URL, response: Response): Response {
 	response.headers.set('X-Content-Type-Options', 'nosniff');
-	// same-origin, not no-referrer: an internal link keeps its referrer, and
-	// nothing leaves this origin anyway. Where an emailed link opens, none at
-	// all, as OWASP's Forgot Password Cheat Sheet has it: its code is never in
-	// the address, but nothing there needs a referrer either.
+	// Another site gets this origin alone, never a path, and nothing at all over
+	// plain http: OWASP's HTTP Headers Cheat Sheet's value. The address field's
+	// requests to Google need it. The browser key is restricted to this
+	// deployment's websites, and that restriction is matched against the
+	// Referer, so with none sent every lookup is refused. A link out to another
+	// site sends nothing anyway (#lib/Outside: noreferrer). Where an emailed
+	// link opens, none at all, as OWASP's Forgot Password Cheat Sheet has it:
+	// its code is never in the address, but nothing there needs a referrer
+	// either.
 	response.headers.set(
 		'Referrer-Policy',
-		LINK_PAGE.test(url.pathname) ? 'no-referrer' : 'same-origin'
+		LINK_PAGE.test(url.pathname) ? 'no-referrer' : 'strict-origin-when-cross-origin'
 	);
 	// Nothing here asks for a camera, a microphone or a location. Saying so
 	// stops an injected script asking on the app's behalf.
