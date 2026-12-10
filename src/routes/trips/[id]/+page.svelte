@@ -2,7 +2,16 @@
 	import Top from '#lib/Top.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
-	import { dated, miles, quantity } from '#lib/format.ts';
+	import {
+		clock,
+		dated,
+		miles,
+		names,
+		quantity,
+		radius,
+		secondsAsHours,
+		took
+	} from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { goto } from '$app/navigation';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -78,6 +87,8 @@
 	// trip would bill the client and what it owes the vehicle's owner.
 	let removing = $state(false);
 	let working = $state(false);
+	// Everyone in it, whoever drove first.
+	const aboard = $derived(names([data.trip.driver ?? 'whoever drove', ...data.trip.riders]));
 	const goesWith = $derived(
 		[
 			data.trip.billed === null || Decimal.from(data.trip.billed).isZero()
@@ -85,6 +96,12 @@
 				: `${money(data.trip.billed)} not yet billed to the client`,
 			data.trip.owner && data.trip.paid && !Decimal.from(data.trip.paid).isZero()
 				? `${money(data.trip.paid)} owed to ${data.trip.owner} for the vehicle`
+				: null,
+			data.trip.drive?.billed && !Decimal.from(data.trip.drive.billed).isZero()
+				? `${money(data.trip.drive.billed)} of drive time not yet billed`
+				: null,
+			data.trip.drive?.paid && !Decimal.from(data.trip.drive.paid).isZero()
+				? `${money(data.trip.drive.paid)} owed to ${aboard} for the drive`
 				: null
 		].filter(Boolean)
 	);
@@ -104,6 +121,25 @@
 		await goto(resolve('/trips'));
 	}
 
+	// Each time as the clock read it where the trip was driven.
+	const at = (t: Date | string | null) => (t ? clock(t, data.trip.zone ?? 'UTC') : null);
+	const stay = (s: StopRow) =>
+		[
+			at(s.arrived_at) && `Got there ${at(s.arrived_at)}`,
+			at(s.departed_at) && `left ${at(s.departed_at)}`
+		]
+			.filter(Boolean)
+			.join(', ');
+	// How each of them was paid for the drive.
+	type Aboard = NonNullable<typeof data.trip.drive>['people'][number];
+	const drove = (p: Aboard) => {
+		if (p.withheld) return 'What it pays them is theirs to see';
+		if (p.paid === null) return 'No time rule on Drive time reaches them';
+		if (!p.rule) return "By each leg's own rule";
+		const w = paysWhat(p.rule, { money, unitPrice });
+		return `${w.v} ${w.x}`;
+	};
+
 	// Whose the vehicle is, and how its miles were paid.
 	const whose = $derived(data.trip.owner ? `${data.trip.owner}'s` : "The business's");
 	const how = $derived.by(() => {
@@ -116,7 +152,12 @@
 		return `${w.v} ${w.x}, each leg`;
 	});
 	const sub = $derived(
-		[dated(data.trip.travelled_on), data.trip.driver, `${miles(data.trip.miles)} driven`]
+		[
+			dated(data.trip.travelled_on),
+			aboard,
+			`${miles(data.trip.miles)} driven`,
+			data.trip.drive ? took(data.trip.drive.seconds) : null
+		]
 			.filter(Boolean)
 			.join(' · ')
 	);
@@ -172,7 +213,13 @@
 				>{data.trip.invoiced ? 'Invoiced' : 'Not yet billed'}</span
 			>
 			<span class="muted">
-				{money(data.trip.billed)} for {miles(data.trip.miles)}{saved !== null && saved.gt(0)
+				{money(data.trip.billed)} for {miles(data.trip.miles)}{data.trip.drive?.billed
+					? `, and ${money(data.trip.drive.billed)} for ${secondsAsHours(data.trip.drive.seconds, 'allotted')} of driving${data.trip.drive.heads > 1 ? `, for ${data.trip.drive.heads}` : ''}`
+					: ''}{data.trip.free
+					? data.trip.free.all
+						? ` · Free: within ${radius(data.trip.free.radius)}`
+						: ` · ${miles(data.trip.free.miles)} of it free, within ${radius(data.trip.free.radius)}`
+					: ''}{saved !== null && saved.gt(0)
 					? ` · ${money(saved.toString())} less than a round trip to each`
 					: ''}
 			</span>
@@ -195,6 +242,14 @@
 			{#if data.trip.vehicle_retired_on}<span class="lab">Retired</span>{/if}
 			{#if !data.trip.vehicle}<span class="lab warn">No vehicle</span>{/if}
 		</div>
+		<div class="box-row line">
+			<span class="what">
+				<span class="n">{data.trip.driver ?? 'Whoever drove'}, driving</span>
+				<span class="sub"
+					>{data.trip.riders.length ? `With ${names(data.trip.riders)}` : 'Nobody else in it'}</span
+				>
+			</span>
+		</div>
 	</section>
 
 	<section class="box" aria-labelledby="stops-h">
@@ -203,7 +258,11 @@
 			<ol class="tl" aria-labelledby="stops-h">
 				<li class="tl-i">
 					<span class="tl-b" aria-hidden="true"></span>
-					<span class="tl-m"><span class="n">{data.trip.start_address ?? 'Base'}</span></span>
+					<span class="tl-m">
+						<span class="n">{data.trip.start_address ?? 'Base'}</span>
+						{#if at(data.trip.departed_at)}<span class="sub">Left {at(data.trip.departed_at)}</span
+							>{/if}
+					</span>
 				</li>
 				{#each data.stops as s (s.seq)}
 					{@const who = forWhom(s)}
@@ -212,12 +271,18 @@
 						<span class="tl-m">
 							<span class="n">{placeOf(s)}</span>
 							{#if who}<span class="sub det">{who}</span>{/if}
+							{#if stay(s)}<span class="sub">{stay(s)}</span>{/if}
 						</span>
 					</li>
 				{/each}
 				<li class="tl-i">
 					<span class="tl-b" aria-hidden="true"></span>
-					<span class="tl-m"><span class="n">{data.trip.end_address ?? 'Base'}</span></span>
+					<span class="tl-m">
+						<span class="n">{data.trip.end_address ?? 'Base'}</span>
+						{#if at(data.trip.arrived_at)}<span class="sub"
+								>Got back {at(data.trip.arrived_at)}</span
+							>{/if}
+					</span>
 				</li>
 			</ol>
 		</div>
@@ -230,15 +295,35 @@
 				<span class="what">
 					<span class="n">{l.who ?? 'Nobody'}</span>
 					<span class="sub">{l.rule ? RULE[l.rule] : 'no rule recorded'}</span>
+					{#if l.free}<span class="sub">Free: within {radius(l.free)}</span>{/if}
+					{#if l.seconds !== null && l.who && !data.offline}
+						<span class="sub"
+							>{money(l.value)} for {miles(l.miles)} · {money(l.timeValue)} for {took(
+								l.seconds
+							)}</span
+						>
+					{/if}
 				</span>
 				{#if !l.who}<span class="lab warn">Unassigned</span>{/if}
 				<span class="fig">
 					{#if data.offline}
 						<span class="v">{miles(l.miles)}</span>
 					{:else}
-						<span class="v" class:mut={!l.who}>{l.who ? money(l.value) : '—'}</span>
-						<span class="sub">{miles(l.miles)}</span>
+						<span class="v" class:mut={!l.who}
+							>{l.who
+								? money(
+										l.value === null || (l.seconds !== null && l.timeValue === null)
+											? null
+											: Decimal.from(l.value)
+													.add(l.timeValue ?? '0')
+													.toString()
+									)
+								: '—'}</span
+						>
 					{/if}
+					<span class="sub"
+						>{miles(l.miles)}{l.seconds !== null ? ` · ${took(l.seconds)}` : ''}</span
+					>
 				</span>
 			</div>
 		{/each}
@@ -250,30 +335,61 @@
 				{#if data.offline}
 					<span class="v">{miles(data.trip.miles)}</span>
 				{:else}
-					<span class="v">{money(data.trip.billed)}</span>
-					<span class="sub">{miles(data.trip.miles)}</span>
+					<span class="v"
+						>{money(
+							Decimal.from(data.trip.billed ?? '0')
+								.add(data.trip.drive?.billed ?? '0')
+								.toString()
+						)}</span
+					>
 				{/if}
+				<span class="sub"
+					>{miles(data.trip.miles)}{data.trip.drive
+						? ` · ${took(data.trip.drive.seconds)}`
+						: ''}</span
+				>
 			</span>
 		</div>
+		{#if !data.trip.drive}
+			<p class="box-row sub none">
+				Drive time not recorded: no drive has both its times, so its time bills and pays nothing.
+			</p>
+		{/if}
 	</section>
 
-	{#if data.trip.vehicle && !data.offline}
+	{#if (data.trip.vehicle || data.trip.drive) && !data.offline}
 		<section class="box" aria-labelledby="paid-h">
-			<div class="box-h"><h2 class="box-t" id="paid-h">Paid for the vehicle</h2></div>
-			<div class="box-row line">
-				<span class="what">
-					<span class="n">{data.trip.owner ?? 'Nobody'}</span>
-					<span class="sub">{how}</span>
-				</span>
-				{#if data.trip.paid === null && !data.trip.withheld && data.trip.owner}<span
-						class="lab warn">No rule</span
-					>{/if}
-				<span class="fig">
-					<span class="v" class:mut={!data.trip.owner || data.trip.withheld}
-						>{data.trip.owner && !data.trip.withheld ? money(data.trip.paid) : '—'}</span
+			<div class="box-h"><h2 class="box-t" id="paid-h">What it pays</h2></div>
+			{#each data.trip.drive?.people ?? [] as p (p.id)}
+				<div class="box-row line">
+					<span class="what">
+						<span class="n"
+							>{p.name || 'Whoever drove'}, for {p.drove ? 'driving' : 'riding along'}</span
+						>
+						<span class="sub">{drove(p)}</span>
+					</span>
+					{#if p.paid === null && !p.withheld}<span class="lab warn">No rule</span>{/if}
+					<span class="fig"
+						><span class="v" class:mut={p.withheld}>{p.withheld ? '—' : money(p.paid)}</span></span
 					>
-				</span>
-			</div>
+				</div>
+			{/each}
+			{#if data.trip.vehicle}
+				<div class="box-row line">
+					<span class="what">
+						<span class="n">{data.trip.owner ?? 'Nobody'}, for the {data.trip.vehicle}</span>
+						<span class="sub">{how}</span>
+					</span>
+					{#if data.trip.paid === null && !data.trip.withheld && data.trip.owner}<span
+							class="lab warn">No rule</span
+						>{/if}
+					<span class="fig">
+						<span class="v" class:mut={!data.trip.owner || data.trip.withheld}
+							>{data.trip.owner && !data.trip.withheld ? money(data.trip.paid) : '—'}</span
+						>
+					</span>
+				</div>
+			{/if}
 			<!-- What the business kept is Full's to see (#lib/access). -->
 			{#if data.user?.access === 'full'}
 				<div class="box-row line tot">
@@ -292,12 +408,12 @@
 	{/if}
 
 	{#if data.offline}
-		<p class="note">What it bills, and what it pays for the vehicle, needs a connection.</p>
+		<p class="note">What it bills, and what it pays, needs a connection.</p>
 	{/if}
 	{#if data.trip.invoiced}
-		<p class="note">Its miles are on an invoice, so it stays as it was billed.</p>
+		<p class="note">It is on an invoice, so it stays as it was billed.</p>
 	{:else if data.trip.paid_for}
-		<p class="note">Its miles are in a payment for the vehicle, so it stays as it was paid.</p>
+		<p class="note">It is in a payment, so it stays as it was paid.</p>
 	{:else if !data.trip.changeable}
 		<p class="note">Someone else recorded it, so it is theirs to change.</p>
 	{:else if !data.offline}

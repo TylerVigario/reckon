@@ -268,7 +268,7 @@ export const variables = defineEnvVars({
 		// that this value reaches every browser.
 		public: true,
 		description:
-			"The browser's Google key: address lookup as you type. It reaches every browser, so restrict it to this deployment's HTTP referrers. Unset, addresses are typed.",
+			"The browser's Google key: address lookup as you type. It reaches every browser, so restrict it to this deployment's website, https://reckon.example.com/*. Unset, no address can be chosen.",
 		schema: optional
 	}
 });

@@ -1,17 +1,26 @@
 #!/usr/bin/env node
 /**
- * Proves a trip is recorded in the app: the stops in order, each drive's miles
- * before anyone types them, each leg given to whoever caused it, what the trip
- * bills and pays the vehicle it was driven in, and the trip as it is kept.
+ * Proves a trip is recorded in the app, or driven with its times tapped as they
+ * happen: the stops in order, each drive's miles before anyone types them,
+ * each leg given to whoever caused it, when it was driven and how long each
+ * drive took, what the trip bills -- its miles, and its time as Drive time --
+ * and pays the vehicle it was driven in and whoever drove it, and the trip as
+ * it is kept.
  *
  *   node tests/trips-check.mjs <base-url> <email>
  *
- * Two trips on the demo. Harbor Light's Woodland office and then Valley Oak's
- * clinic, each drive starting as Sam drove it today, the way back the
- * clinic's. Then the
- * building on Maple Street, where Harbor Light and Pinecrest both have a site:
- * one stop, each way half the site's round trip and split between them, until
- * Pinecrest asked once the driver was there. The second is taken back again.
+ * Three trips on the demo. Harbor Light's Woodland office and then Valley
+ * Oak's clinic, each drive starting as Sam drove it today, the way back the
+ * clinic's -- and the clinic inside the demo's free radius, so what was driven
+ * for it bills nothing, its miles or its time -- its miles billing as Van
+ * mileage while it is put in the business's van, and as Mileage again in the
+ * Tacoma. A trip in the van keeps Van mileage when changed after it is
+ * retired. Then the building on Maple Street, where Harbor Light and
+ * Pinecrest both have a site: one stop, each way half the site's round trip
+ * and split between them, until Pinecrest asked once the driver was there.
+ * The second is taken back again. Then the third, to Valley Oak's clinic,
+ * driven with each time tapped as it happens, saved once back, and taken back
+ * too.
  *
  * Uses the browser on 9222, as console-check does.
  */
@@ -200,11 +209,96 @@ check(
 	vehicle.startsWith('Tacoma'),
 	`it starts in the driver's own vehicle, the Ranger being retired (${vehicle})`
 );
+// The clinic, 14 miles one way, is inside the 15-mile free radius: the drives
+// that are its, 22 and 14 miles, bill nothing, and Harbor Light's 21 bill
+// $13.86, of which the Tacoma is paid 90%.
 check(
-	first.includes('$37.62') &&
+	first.includes('$13.86') &&
+		first.includes('36.0 mi of it free within 15 miles') &&
+		(first.match(/Free: within 15 miles/g) ?? []).length === 2 &&
 		first.includes('Avery Lind, for the Tacoma') &&
-		first.includes('$33.86'),
-	'it comes to $37.62, of which the Tacoma is paid $33.86'
+		first.includes('$12.47'),
+	"it comes to $13.86, the clinic's 36 miles free, of which the Tacoma is paid $12.47"
+);
+// In the Transit van, the business's own, its miles bill as the van's own
+// service, Van mileage, at $0.95: Harbor Light's 21 bill $19.95, and pay
+// nobody. Back in the Tacoma they bill as Mileage again.
+const billsAs = async () =>
+	/** @type {string} */ (
+		await evaluate(
+			`document.querySelector('#t-service')?.selectedOptions[0]?.textContent?.trim() ?? ''`
+		)
+	);
+await choose('#t-vehicle', 'Transit van · the business’s');
+await settle(1500);
+const inVan = await page();
+const vanBills = await billsAs();
+check(
+	vanBills === 'Van mileage' && inVan.includes('Transit van’s own.') && inVan.includes('$19.95'),
+	`in the Transit van its miles bill as the van’s own, Van mileage: $19.95 (${vanBills})`
+);
+await choose('#t-vehicle', 'Tacoma · Avery Lind’s');
+await settle(1500);
+const tacomaBills = await billsAs();
+check(
+	tacomaBills === 'Mileage' && (await page()).includes('$13.86'),
+	`and back in the Tacoma, as Mileage: $13.86 (${tacomaBills})`
+);
+// When it was driven: yesterday, so no time it says is still to come. Each
+// drive takes from leaving one place to reaching the next: 30, 25 and 30
+// minutes. Harbor Light's 30 bill $22.50 as Drive time at $45.00 an hour, and
+// the clinic's 55 nothing; all 85 pay Avery $21.00 an hour for driving, so the
+// trip keeps less than it pays.
+const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+const TIMES = ['08:00', '08:30', '09:40', '10:05', '11:00', '11:30'];
+await set('#t-day', yesterday);
+await run((/** @type {string[]} */ times) => {
+	document.querySelectorAll('input[type="time"]').forEach((f, k) => {
+		/** @type {HTMLInputElement} */ (f).value = times[k];
+		f.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+}, TIMES);
+await settle(1500);
+const timed = await page();
+check(
+	(timed.match(/30 min/g) ?? []).length >= 2 &&
+		timed.includes('25 min') &&
+		timed.includes('Drive time') &&
+		timed.includes('$22.50') &&
+		timed.includes('Avery Lind, for driving') &&
+		timed.includes('$29.75') &&
+		timed.includes('-$5.86'),
+	"each drive takes its time, Harbor Light's billed $22.50 as Drive time, paying Avery $29.75 for all of it and keeping -$5.86"
+);
+// Sam beside Avery: Harbor Light's 30 minutes bill for two, $45.00 and $30.00
+// more an hour, $37.50, and all 85 pay Sam $24.00 an hour for riding along,
+// $34.00.
+const rides = (/** @type {string} */ name) =>
+	run((/** @type {string} */ who) => {
+		const box = /** @type {HTMLInputElement | undefined} */ (
+			[...document.querySelectorAll('input[name="t-riders"]')].find(
+				(i) => i.closest('label')?.textContent?.trim() === who
+			)
+		);
+		box?.click();
+		return !!box;
+	}, name);
+check(await rides('Sam Ortega'), 'anyone else on the team can be ticked as riding');
+await settle(1500);
+const two = await page();
+check(
+	two.includes('$37.50') &&
+		two.includes('for 2') &&
+		two.includes('Sam Ortega, for riding along') &&
+		two.includes('$34.00') &&
+		two.includes('-$24.86'),
+	'with Sam riding, its drive time bills for two, $37.50, pays Sam $34.00 and keeps -$24.86'
+);
+await rides('Sam Ortega');
+await settle(1500);
+check(
+	(await page()).includes('$22.50') && !(await page()).includes('for riding along'),
+	'and alone again, for one'
 );
 await set('#t-left', '1000');
 await set('#t-back', '1057');
@@ -219,8 +313,14 @@ const kept = await page();
 check(
 	/^\/trips\/[0-9a-f-]{36}$/.test(saved) &&
 		kept.includes('Woodland office') &&
-		/paid for the vehicle/i.test(kept) &&
-		kept.includes('$33.86') &&
+		/what it pays/i.test(kept) &&
+		kept.includes('$12.47') &&
+		kept.includes('36.0 mi of it free, within 15 miles') &&
+		(kept.match(/Free: within 15 miles/g) ?? []).length === 2 &&
+		/Left 8:00\W*AM/i.test(kept) &&
+		/Got back 11:30\W*AM/i.test(kept) &&
+		kept.includes('Avery Lind, for driving') &&
+		kept.includes('$29.75') &&
 		kept.includes('odometer 1,000 → 1,057') &&
 		kept.includes('Cable, then the clinic'),
 	`it is kept as it was recorded (${saved})`
@@ -236,24 +336,27 @@ await run(() =>
 );
 await settle(2500);
 const before = await milesTyped();
-const filledIn = /** @type {{ note: string; left: string; title: string }} */ (
+const filledIn = /** @type {{ note: string; left: string; title: string; times: string }} */ (
 	await evaluate(`({
 		note: document.querySelector('#t-note')?.value ?? '',
 		left: document.querySelector('#t-left')?.value ?? '',
-		title: document.querySelector('main')?.innerText.includes('Change the trip') ? 'Change the trip' : ''
+		title: document.querySelector('main')?.innerText.includes('Change the trip') ? 'Change the trip' : '',
+		times: [...document.querySelectorAll('input[type="time"]')].map((f) => f.value).join(' ')
 	})`)
 );
 check(
 	before.join(' ') === '21 22 14' &&
 		filledIn.note === 'Cable, then the clinic' &&
 		filledIn.left === '1000' &&
+		filledIn.times === TIMES.join(' ') &&
 		filledIn.title === 'Change the trip',
-	`Change opens the trip as it was saved (${before.join(', ')}; ${filledIn.left}; ${filledIn.note})`
+	`Change opens the trip as it was saved (${before.join(', ')}; ${filledIn.left}; ${filledIn.times}; ${filledIn.note})`
 );
+// Harbor Light's drive was 24 miles, not 21, which bill $15.84.
 await run(() => {
-	const second = /** @type {HTMLInputElement} */ (document.querySelectorAll('.mi input')[1]);
-	second.value = '25';
-	second.dispatchEvent(new Event('input', { bubbles: true }));
+	const out = /** @type {HTMLInputElement} */ (document.querySelectorAll('.mi input')[0]);
+	out.value = '24';
+	out.dispatchEvent(new Event('input', { bubbles: true }));
 });
 await set('#t-back', '1060');
 await set('#t-note', 'Cable, then the clinic, the long way');
@@ -263,10 +366,86 @@ await settle(2500);
 const changed = await page();
 check(
 	(await evaluate('location.pathname')) === saved &&
-		changed.includes('$16.50') &&
-		changed.includes('$39.60') &&
+		changed.includes('$15.84') &&
+		changed.includes('$14.26') &&
+		changed.includes('60.0 mi') &&
 		changed.includes('the long way'),
 	'the change is saved, and its legs worked out again'
+);
+
+// ------------------------------------- its service retired since it was billed
+// A trip in the van bills its 20 miles as Van mileage, $19.00. The van is put
+// back on Mileage and Van mileage retired: changing the trip keeps Van mileage,
+// says so, and saves it so, not as Mileage's $13.20. The demo is put back after.
+/** A call to the API from the page, as its own forms make one. */
+const api = (
+	/** @type {string} */ method,
+	/** @type {string} */ path,
+	/** @type {unknown} */ payload = null
+) =>
+	/** @type {Promise<{ status: number; body: any }>} */ (
+		run(
+			async (/** @type {string} */ m, /** @type {string} */ p, /** @type {unknown} */ b) => {
+				const r = await fetch(p, {
+					method: m,
+					headers: { 'content-type': 'application/json' },
+					body: b === null ? undefined : JSON.stringify(b)
+				});
+				return { status: r.status, body: await r.json().catch(() => null) };
+			},
+			method,
+			path,
+			payload
+		)
+	);
+const VAN = '019a0001-0000-7000-8000-000000000004';
+const VAN_MILEAGE = '019a0011-0000-7000-8000-000000000001';
+const inVanTrip = await api('POST', '/api/trips', {
+	client_uuid: crypto.randomUUID(),
+	travelled_on: new Date().toISOString().slice(0, 10),
+	driven_by: 'c41b2fab-5b71-4954-bb86-1bc803daf7ee',
+	vehicle_id: VAN,
+	stops: [
+		{
+			address: 'trips-check yard',
+			clients: [{ entity_id: 'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e', asked_there: false }]
+		}
+	],
+	drives: [{ miles: '10.0' }, { miles: '10.0' }]
+});
+const putBack = [
+	await api('PATCH', `/api/vehicles/${VAN}`, { fields: { mile_service_id: '' } }),
+	await api('PATCH', `/api/services/${VAN_MILEAGE}`, { fields: { active: 'false' } })
+];
+check(
+	inVanTrip.status === 201 && putBack.every((r) => r.status === 200),
+	`a trip is driven in the van, then the van put on Mileage and Van mileage retired (${inVanTrip.status}, ${putBack.map((r) => r.status).join(', ')})`
+);
+await go(`/trips/${inVanTrip.body?.id}/change`);
+await settle(1500);
+const retiredBills = await billsAs();
+const keeping = await page();
+check(
+	retiredBills === 'Van mileage (retired)' &&
+		keeping.includes('Retired since: this trip keeps it.') &&
+		keeping.includes('$19.00'),
+	`changing it, its miles still bill as Van mileage, retired, at $0.95: $19.00 (${retiredBills})`
+);
+await tap('Save the trip');
+await settle(2500);
+check(
+	(await evaluate('location.pathname')) === `/trips/${inVanTrip.body?.id}` &&
+		(await page()).includes('$19.00'),
+	'and the change is saved so'
+);
+const restored = [
+	await api('DELETE', `/api/trips/${inVanTrip.body?.id}`),
+	await api('PATCH', `/api/services/${VAN_MILEAGE}`, { fields: { active: 'true' } }),
+	await api('PATCH', `/api/vehicles/${VAN}`, { fields: { mile_service_id: VAN_MILEAGE } })
+];
+check(
+	restored.every((r) => r.status === 200),
+	`the trip is taken back, and the van and Van mileage put back as they were (${restored.map((r) => r.status).join(', ')})`
 );
 
 // -------------------------------------------- one building, two clients
@@ -308,6 +487,87 @@ check(
 await tap('Remove it for good');
 await settle(2000);
 check((await evaluate('location.pathname')) === '/trips', 'a trip recorded wrongly is taken back');
+
+// ------------------------------- driven, each time tapped as it happens
+// Kept on the phone as it goes (#lib/trip/driving): Today says so, a reload
+// keeps it, and getting back opens it as a trip to check over and save.
+await go('/trips');
+check(/Not driving/.test(await page()), 'Trips says nothing is being driven');
+await go('/trips/driving');
+await run(() =>
+	/** @type {HTMLInputElement | undefined} */ (
+		[...document.querySelectorAll('input[name="d-riders"]')].find(
+			(i) => i.closest('label')?.textContent?.trim() === 'Sam Ortega'
+		)
+	)?.click()
+);
+await tap('Add a stop');
+await settle(300);
+await choose('#s-client', 'Valley Oak Veterinary');
+await settle(200);
+await choose('#s-site', 'Clinic');
+await settle(200);
+await tap('Add the stop');
+await settle(400);
+check(
+	(await page()).includes('Valley Oak Veterinary · Clinic'),
+	'a stop is named before it leaves'
+);
+await tap('Leave now');
+await settle(1500);
+const leaving = await page();
+check(
+	leaving.includes('On the way to Valley Oak Veterinary · Clinic') &&
+		/Left \d/.test(leaving) &&
+		(await tap('Got there')) === true,
+	'it leaves now, on the way to its first stop, and the next tap is getting there'
+);
+await settle(1500);
+await go('/');
+check(
+	/Driving\s+At Valley Oak Veterinary · Clinic/.test(await page()),
+	'Today says it is being driven, and where it is'
+);
+await go('/trips/driving');
+check(
+	(await page()).includes('At Valley Oak Veterinary · Clinic') && (await tap('Leaving')) === true,
+	'a reload keeps it, and the next tap is leaving'
+);
+await settle(1500);
+await tap('Got back');
+await settle(2500);
+const tapped = /** @type {string[]} */ (
+	await evaluate(`[...document.querySelectorAll('input[type="time"]')].map((f) => f.value)`)
+);
+check(
+	(await evaluate('location.pathname')) === '/trips/new' &&
+		(await page()).includes('Check the trip') &&
+		tapped.length === 4 &&
+		tapped.every((t) => /^\d\d:\d\d(:\d\d)?$/.test(t)),
+	`getting back opens it as a trip, each time as it was tapped (${tapped.join(' ')})`
+);
+await tap('Save the trip');
+await settle(2500);
+const drivenAt = /** @type {string} */ (await evaluate('location.pathname'));
+const drove = await page();
+check(
+	/^\/trips\/[0-9a-f-]{36}$/.test(drivenAt) &&
+		drove.includes('Clinic') &&
+		/Got there \d/.test(drove) &&
+		/Got back \d/.test(drove) &&
+		drove.includes('With Sam Ortega') &&
+		drove.includes('Sam Ortega, for riding along'),
+	`saved, it is a trip with its times, and Sam rode along (${drivenAt})`
+);
+await go('/trips');
+check(/Not driving/.test(await page()), 'and the phone lets the trip being driven go');
+// One set going by mistake is finished, saved, and removed, as a timer's entry is.
+await go(drivenAt);
+await tap('Remove this trip');
+await settle(500);
+await tap('Remove it for good');
+await settle(2000);
+check((await evaluate('location.pathname')) === '/trips', 'the trip driven is taken back');
 
 check(
 	uncaught.length === 0,

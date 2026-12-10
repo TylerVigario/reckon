@@ -23,6 +23,7 @@ export const load: LayoutServerLoad = async ({ params }) => {
 			'id',
 			'name',
 			'unit',
+			'reckons_own',
 			'time_tracked',
 			'sale_kind_id',
 			'active',

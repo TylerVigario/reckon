@@ -7,10 +7,10 @@ import type { Access } from './server/db/database.ts';
  *
  * Full is everything, and the only level that bills or pays. Field is the work
  * someone does and what they are paid for it: their own time and trips, team
- * work they were on, lines added to a draft, the clients and sites they work
- * at, and their own pay, to read. A level is set on each person, by someone
- * with Full; someone new starts with Field, and the database keeps one active
- * person on Full.
+ * work and trips they were on, lines added to a draft, the clients and sites
+ * they work at, and their own pay, to read. A level is set on each person, by
+ * someone with Full; someone new starts with Field, and the database keeps one
+ * active person on Full.
  */
 export const ACCESS = everyWord<Access>()(['full', 'field']);
 export type { Access };
@@ -27,7 +27,7 @@ export const ACCESS_WORDS: Record<Access, { label: string; reach: string; detail
 		label: 'Field',
 		reach: 'Their own work, and what they are paid for it',
 		detail:
-			'Their own time and trips, and team work they were on; clients and sites, to work at; lines added to a draft, and changing the ones they added; their own pay, to read.'
+			'Their own time and trips, and team work and trips they were on; clients and sites, to work at; lines added to a draft, and changing the ones they added; their own pay, to read.'
 	}
 };
 
@@ -85,6 +85,7 @@ export const REACH = {
 	'/trips/[id]': 'field',
 	'/trips/[id]/change': 'field',
 	'/trips/new': 'field',
+	'/trips/driving': 'field',
 	'/api/trips': 'field',
 	'/api/trips/[id]': 'field',
 	'/api/trips/route': 'field',
@@ -97,6 +98,10 @@ export const REACH = {
 	'/invoices/[id]/lines/[line]': 'field',
 	'/invoices/[id]/lines/[line]/change': 'field',
 	'/invoices/[id]/lines/[line]/receipt': 'field',
+	// And a line of theirs refused for a draft that has since gone out, fixed
+	// on the phone's own screen for it: the line is theirs, and the draft's
+	// number and client what they typed it for.
+	'/invoices/on-phone/add': 'field',
 	'/api/lines': 'field',
 	'/api/lines/[id]': 'field',
 	'/api/lines/[id]/restore': 'field',
@@ -120,7 +125,6 @@ export const REACH = {
 	// Everything else: billing, pay, prices, the catalogue, people and settings.
 	'/invoices/new': 'full',
 	'/invoices/on-phone': 'full',
-	'/invoices/on-phone/add': 'full',
 	'/invoices/ready': 'full',
 	'/invoices/[id]/send': 'full',
 	'/invoices/[id]/lines/[line]/history': 'full',
@@ -136,6 +140,10 @@ export const REACH = {
 	'/api/clients/[id]/sites/[site]/area': 'full',
 	'/clients/[id]/contacts/new': 'full',
 	'/api/clients/[id]/contacts': 'full',
+	'/clients/[id]/exemptions/new': 'full',
+	'/api/clients/[id]/exemptions': 'full',
+	'/api/clients/[id]/exemptions/[exemption]': 'full',
+	'/api/clients/[id]/exemptions/[exemption]/end': 'full',
 	'/api/contacts/[id]': 'full',
 	'/api/sites/drive': 'full',
 	'/api/address': 'full',
@@ -185,6 +193,13 @@ export const REACH = {
 	'/reports/pay': 'full',
 	'/reports/retainers': 'full',
 	'/reports/non-billable': 'full',
+	'/reports/sales-tax': 'full',
+	'/reports/sales-tax/[state]/returns/new': 'full',
+	'/reports/sales-tax/[state]/payments/new': 'full',
+	'/api/sales-tax/[state]/returns': 'full',
+	'/api/sales-tax/[state]/returns/[id]': 'full',
+	'/api/sales-tax/[state]/payments': 'full',
+	'/api/sales-tax/[state]/payments/[id]': 'full',
 	'/reports/schedule-a': 'full',
 	'/api/pay': 'full',
 	'/team': 'full',
@@ -213,6 +228,8 @@ export const REACH = {
 	'/settings/vehicles/new': 'full',
 	'/settings/units': 'full',
 	'/api/settings': 'full',
+	'/api/settings/radius': 'full',
+	'/api/settings/radius/[id]': 'full',
 	'/api/settings/tax/[state]': 'full',
 	'/api/settings/tax/[state]/areas': 'full',
 	'/api/settings/tax/[state]/areas/[area]': 'full',

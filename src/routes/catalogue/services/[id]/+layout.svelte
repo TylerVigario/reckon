@@ -78,12 +78,15 @@
 			: 'Not deleted — no connection.';
 	}
 
+	// Mileage is reckon's own: it stays, and stays offered.
 	const menu = $derived(
-		unused
-			? [{ label: 'Delete', danger: true, onselect: (): void => void (deleting = 'asking') }]
-			: s.active
-				? [{ label: 'Retire', onselect: (): void => void (retiring = true) }]
-				: [{ label: 'Offer again', onselect: (): void => void setOffered(true) }]
+		s.reckons_own !== null
+			? []
+			: unused
+				? [{ label: 'Delete', danger: true, onselect: (): void => void (deleting = 'asking') }]
+				: s.active
+					? [{ label: 'Retire', onselect: (): void => void (retiring = true) }]
+					: [{ label: 'Offer again', onselect: (): void => void setOffered(true) }]
 	);
 
 	const tabs = $derived([
@@ -112,7 +115,7 @@
 
 <Top title={s.name} back={resolve('/catalogue/services')} backLabel="Services">
 	{#snippet actions()}
-		<ActionMenu label="Actions for {s.name}" items={menu} />
+		{#if menu.length}<ActionMenu label="Actions for {s.name}" items={menu} />{/if}
 	{/snippet}
 </Top>
 
@@ -126,7 +129,9 @@
 					? ` · billed ${increment(s.bill_to_nearest_seconds)}`
 					: s.unit === 'each'
 						? ' · a flat charge each time'
-						: ''}{s.minimum_charge ? ` · at least ${money(s.minimum_charge)}` : ''}
+						: ''}{s.reckons_own !== null ? ' · reckon’s own' : ''}{s.minimum_charge
+					? ` · at least ${money(s.minimum_charge)}`
+					: ''}
 			</span>
 		{/snippet}
 	</RecordHead>
@@ -185,8 +190,8 @@
 	</p>
 	{#if s.unit === 'mile'}
 		<p>
-			While it is retired, a trip that bills its miles as {s.name} is refused, including one still waiting
-			to send from someone’s phone.
+			While it is retired, a new trip can’t bill its miles as {s.name}, even one still waiting to
+			send from someone’s phone. A trip whose miles bill as it already keeps it, if changed.
 		</p>
 	{/if}
 	<p>Offer it again to put it back as it was.</p>

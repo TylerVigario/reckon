@@ -33,7 +33,9 @@
  *            the permit's description: both wait on the phone. Then records a
  *            trip to Harbor Light's office and Valley Oak's clinic, each drive
  *            as last driven, and changes Sam's trip today: both wait on the
- *            phone, on the trips list.
+ *            phone, on the trips list. Then drives one to Valley Oak's clinic,
+ *            each time tapped as it happens, and saves it once back: it waits
+ *            beside them.
  *   (between, scripts/offline-meanwhile.sql: INV-0212 goes out, and Sam
  *            changes the jacks' cost and supplier and takes the permit off)
  *   back     opens a page, which posts the queue. The good entry goes; the other
@@ -41,12 +43,15 @@
  *            open to be fixed, and gone only when discarded by hand. INV-0212
  *            went out meanwhile, so the permit starts a new draft for the
  *            client, with its receipt, and both say so; the raceway is refused
- *            and kept the same way, on INV-0212. The draft started on the phone
+ *            and kept the same way, on INV-0212 and on Invoices, for INV-0212
+ *            and its client, where Fix opens it to go on the client's next
+ *            draft. The draft started on the phone
  *            arrives numbered, with its hire. The jacks' description and
  *            supplier merge, and their cost -- changed in two places -- is
  *            picked from every value it has held; the permit, taken off
  *            meanwhile, is put back with its change. The trip arrives as it was
- *            recorded, its legs worked out on arrival, and Sam's has the change.
+ *            recorded, its legs worked out on arrival, Sam's has the change,
+ *            and the one driven arrives with each time as it was tapped.
  *            Then signs out, which must empty the cache the worker kept.
  *
  *   back, with `other` -- someone else's email -- first has them sign in on the
@@ -246,6 +251,8 @@ const pick = (/** @type {string} */ text) =>
 const OFFLINE = ['/', '/timesheet', '/timesheet/start', '/timesheet/manual'];
 /** The demo's draft, INV-0212 for a homeowner, and an invoice that has gone out. */
 const DRAFT = '/invoices/6f444d02-b482-4506-98fe-ee23f45d26c5';
+/** Its client, Marisol Vega. */
+const VEGA = '426f8d3b-fc9a-4cf9-a82f-6caf96c90a8f';
 const SENT = '/invoices/2858d54a-2fa4-4a88-b35e-b9f0a1fbe27a';
 /** The demo's raceway, of which 60 ft is on the shelf. */
 const RACEWAY = 'b144a78b-750a-4bd2-a84e-7d1551328565';
@@ -509,17 +516,22 @@ if (phase === 'online') {
 	);
 	const trips = await keptAt('/trips');
 	const tripsData = await keptAt('/trips/__data.json');
+	// A trip someone rode in names them, so it is told by who drove it: each
+	// the list links is one kept as Avery's, and Sam's own drive is not there.
+	const linked = [...trips.matchAll(/trips\/([0-9a-f-]{36})/g)].map((m) => `/trips/${m[1]}`);
+	const samsId = SAMS_TRIP.slice('/trips/'.length);
 	check(
 		trips.includes('need a connection') &&
-			!trips.includes('Sam Ortega') &&
-			!tripsData.includes('Sam Ortega') &&
+			linked.length > 0 &&
+			linked.every((p) => screens.includes(p)) &&
+			!trips.includes(samsId) &&
+			!tripsData.includes(samsId) &&
 			!/\$\d/.test(trips),
-		'Trips is kept as Avery’s own, with nothing they bill'
+		'Trips is kept as Avery’s own, the trips she drove, with nothing they bill'
 	);
 	const trip = await keptAt(`/trips/${ownTrip}`);
 	check(
-		trip.includes('needs a connection') &&
-			!/Billed|Paid for the vehicle|Not over-billed|\$\d/.test(trip),
+		trip.includes('needs a connection') && !/Billed|What it pays|Not over-billed|\$\d/.test(trip),
 		'her trip is kept as the drive, with nothing it bills or pays'
 	);
 
@@ -716,6 +728,7 @@ if (phase === 'offline') {
 			line: {
 				client_uuid: crypto.randomUUID(),
 				invoice_id: ${JSON.stringify(DRAFT.split('/').pop())},
+				draft: { number: 'INV-0212', who: 'Marisol Vega', entity_id: ${JSON.stringify(VEGA)} },
 				fields: {
 					kind: 'material',
 					material_id: ${JSON.stringify(RACEWAY)},
@@ -911,8 +924,16 @@ if (phase === 'offline') {
 		'/trips opens with no server, saying how old it is'
 	);
 	const tripsShown = /** @type {string} */ (await text());
+	// Told by who drove it, not by name: Sam rode in one of Avery's.
+	const tripLinks = /** @type {string[]} */ (
+		await evaluate(
+			`[...document.querySelectorAll('a[href*="trips/"]')].map((a) => new URL(a.href).pathname)`
+		)
+	);
 	check(
-		!tripsShown.includes('Sam Ortega') && tripsShown.includes('everyone else’s'),
+		tripLinks.length > 0 &&
+			!tripLinks.includes(SAMS_TRIP) &&
+			tripsShown.includes('everyone else’s'),
 		'it lists Avery’s own trips, and says everyone else’s need a connection'
 	);
 	await go(SAMS_TRIP);
@@ -926,7 +947,7 @@ if (phase === 'offline') {
 		check(
 			drive.includes('Offline check yard') &&
 				drive.includes('needs a connection') &&
-				!drive.includes('Paid for the vehicle'),
+				!drive.includes('What it pays'),
 			'her own trip opens with no server: the drive, and nothing it bills'
 		);
 	}
@@ -964,7 +985,7 @@ if (phase === 'offline') {
 	const listed = /** @type {string} */ (await text());
 	const newKey = /** @type {string | null} */ (
 		await inQueue(`const all = db.transaction('trips').objectStore('trips').getAll();
-			all.onsuccess = () => done(all.result.find((q) => !q.trip.trip_id)?.trip.key ?? null);
+			all.onsuccess = () => done(all.result.find((q) => !q.trip.trip_id && q.trip.shown.label === 'Woodland office, Clinic')?.trip.key ?? null);
 			all.onerror = () => done(null);`)
 	);
 	check(
@@ -988,8 +1009,57 @@ if (phase === 'offline') {
 			'the change waits on the phone beside it'
 		);
 	} else failures.push('could not find Avery’s own trip');
+
+	// A trip driven with no signal, each time tapped as it happens
+	// (#lib/trip/driving): kept on the phone as it goes, and a trip waiting
+	// with the others once it is back and saved.
+	await go('/trips/driving');
+	check(
+		(await heading()).startsWith('Start a trip') && /Offline/.test(await banner()),
+		'/trips/driving opens with no server, saying how old it is'
+	);
+	await click('Add a stop');
+	await settle(300);
+	await choose('#s-client', 'Valley Oak Veterinary');
+	await settle(200);
+	await choose('#s-site', 'Clinic');
+	await settle(200);
+	await click('Add the stop');
+	await settle(400);
+	await click('Leave now');
+	await settle(1500);
+	const onTheWay = /** @type {string} */ (await text());
+	for (const step of ['Got there', 'Leaving']) {
+		await click(step);
+		await settle(1500);
+	}
+	const there = /** @type {string} */ (await text());
+	await click('Got back');
+	await settle(2500);
+	check(
+		onTheWay.includes('On the way to Valley Oak Veterinary · Clinic') &&
+			there.includes('Left Valley Oak Veterinary · Clinic') &&
+			(await evaluate('location.pathname')) === '/trips/new' &&
+			(await heading()).startsWith('Check the trip'),
+		'it is driven with no signal, each time tapped, and getting back opens it as a trip'
+	);
+	await typeIn('#t-note', 'Driven offline by offline-check');
+	await click('Save the trip');
+	await settle(6500);
+	const drivenKey = /** @type {string | null} */ (
+		await inQueue(`const all = db.transaction('trips').objectStore('trips').getAll();
+			all.onsuccess = () => done(all.result.find((q) => !q.trip.trip_id && q.trip.shown.label === 'Clinic')?.trip.key ?? null);
+			all.onerror = () => done(null);`)
+	);
+	const afterDrive = /** @type {string} */ (await text());
+	check(
+		(await evaluate('location.pathname')) === '/trips' &&
+			drivenKey !== null &&
+			afterDrive.includes('Not driving'),
+		'once saved, it waits on the phone with the others, and nothing is being driven'
+	);
 	await evaluate(
-		`localStorage.setItem(${JSON.stringify(TRIPS)}, ${JSON.stringify(JSON.stringify({ newKey, own, driven }))})`
+		`localStorage.setItem(${JSON.stringify(TRIPS)}, ${JSON.stringify(JSON.stringify({ newKey, own, driven, drivenKey }))})`
 	);
 
 	// STOCK WITH NO SIGNAL (#lib/queue): Materials with quantities alone; a
@@ -1432,24 +1502,44 @@ if (phase === 'back') {
 		'the permit is on it, moved from INV-0212, with its receipt'
 	);
 
+	// Invoices shows it too, for the draft and client it was added for: for
+	// someone with Field, whom INV-0212 no longer opens for, the one place it is.
+	await go('/invoices');
+	await settle(1500);
+	check(
+		/Not added.*Raceway · Surface · 3\/4 in.*INV-0212 · Marisol Vega.*Refused: Only \d+ ft.*Fixed, it goes on Marisol Vega’s next draft\./.test(
+			/** @type {string} */ (await text())
+		),
+		'Invoices shows it as not added, for INV-0212 and Marisol Vega, with the reason and where it goes once fixed'
+	);
+	/** What Fix opens, from the screen open now. */
+	const fixOpens = async () => {
+		await evaluate(
+			`[...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Fix')?.click()`
+		);
+		await settle(2000);
+		return evaluate(`({
+			path: location.pathname,
+			heading: document.querySelector('h1')?.textContent?.trim() ?? '',
+			qty: document.querySelector('#l-qty')?.value ?? '',
+			why: [...document.querySelectorAll('.why')].map((w) => w.textContent.replace(/\\s+/g, ' ').trim())
+		})`);
+	};
+	const fixes = [await fixOpens()];
 	await go(DRAFT);
 	await settle(1000);
-	await evaluate(
-		`[...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Fix')?.click()`
-	);
-	await settle(2000);
-	const fix = await evaluate(`({
-		heading: document.querySelector('h1')?.textContent?.trim() ?? '',
-		qty: document.querySelector('#l-qty')?.value ?? '',
-		why: [...document.querySelectorAll('.why')].map((w) => w.textContent.replace(/\\s+/g, ' ').trim())
-	})`);
+	fixes.push(await fixOpens());
 	check(
-		fix.heading.startsWith('Add a line') &&
-			fix.qty === '1000' &&
-			fix.why[0]?.startsWith('Refused: Only ') &&
-			fix.why[1] ===
-				'INV-0212 has gone out, so this line will start a new draft for Marisol Vega when it reaches the server.',
-		`Fix opens it filled in, with the reason and where it will go${fix.qty === '1000' ? '' : ` (${JSON.stringify(fix)})`}`
+		fixes.every(
+			(fix) =>
+				fix.path === '/invoices/on-phone/add' &&
+				fix.heading.startsWith('Add a line') &&
+				fix.qty === '1000' &&
+				fix.why[0]?.startsWith('Refused: Only ') &&
+				fix.why[1] ===
+					'INV-0212 has gone out, so this goes on Marisol Vega’s next draft when it reaches the server.'
+		),
+		`Fix opens it filled in on the phone's own screen for it, from Invoices and from INV-0212, with the reason and where it will go${fixes.every((f) => f.qty === '1000') ? '' : ` (${JSON.stringify(fixes)})`}`
 	);
 	await go(DRAFT);
 	await settle(1000);
@@ -1633,13 +1723,14 @@ if (phase === 'back') {
 
 	// The trip and the change arrive; the drive's estimates were the last drive's,
 	// and Google, with no key here, has nothing to put in their place.
-	const trips = /** @type {{ newKey: string | null; own: string | null; driven: number }} */ (
-		JSON.parse(
-			/** @type {string} */ (
-				await evaluate(`localStorage.getItem(${JSON.stringify(TRIPS)}) ?? '{}'`)
+	const trips =
+		/** @type {{ newKey: string | null; own: string | null; driven: number; drivenKey: string | null }} */ (
+			JSON.parse(
+				/** @type {string} */ (
+					await evaluate(`localStorage.getItem(${JSON.stringify(TRIPS)}) ?? '{}'`)
+				)
 			)
-		)
-	);
+		);
 	await go('/trips');
 	await settle(2500);
 	const tripsLeft =
@@ -1677,6 +1768,25 @@ if (phase === 'back') {
 			'her own trip has the change'
 		);
 	}
+	const drove = trips.drivenKey
+		? /** @type {{ id?: string } | null} */ (
+				await evaluate(
+					`fetch('/api/trips?client_uuid=${trips.drivenKey}').then((r) => (r.ok ? r.json() : null))`
+				)
+			)
+		: null;
+	if (drove?.id) {
+		await go(`/trips/${drove.id}`);
+		const arrivedDrive = /** @type {string} */ (await text());
+		check(
+			arrivedDrive.includes('Driven offline by offline-check') &&
+				arrivedDrive.includes('Clinic') &&
+				/Left \d/.test(arrivedDrive) &&
+				/Got there \d/.test(arrivedDrive) &&
+				/Got back \d/.test(arrivedDrive),
+			'the trip driven with no signal arrives with each time as it was tapped'
+		);
+	} else failures.push('the trip driven with no signal did not arrive');
 
 	// THE STOCK ARRIVES, before the lines that draw it: the receipt with
 	// something new on it, then the 10 drawn from it, the patch lead used, and

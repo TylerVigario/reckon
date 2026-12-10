@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { at, clockOf, endAfter, endingAt, lastAt, lengthText, parseLength } from './work-times.ts';
+import {
+	at,
+	clockOf,
+	endAfter,
+	endingAt,
+	inOrder,
+	lastAt,
+	lengthText,
+	parseLength,
+	readingOf
+} from './work-times.ts';
 
 const LA = 'America/Los_Angeles';
 
@@ -85,5 +95,33 @@ describe('when a running timer started, told as a time of day', () => {
 
 	it('is now, at the minute it is now', () => {
 		expect(Temporal.Instant.compare(lastAt('10:00', LA, now).toInstant(), now)).toBe(0);
+	});
+});
+
+describe('times read in the order they happened', () => {
+	it('keeps each on the day of the one before, and moves one read earlier to the next day', () => {
+		const t = inOrder('2026-11-03', ['21:10', null, '23:40', '00:25'], 'America/Los_Angeles');
+		expect(t.map((x) => x?.toString().slice(0, 16) ?? null)).toEqual([
+			'2026-11-03T21:10',
+			null,
+			'2026-11-03T23:40',
+			'2026-11-04T00:25'
+		]);
+	});
+
+	it('reads a time tapped to the second as it was tapped', () => {
+		const [left, back] = inOrder('2026-11-03', ['08:10:23', '08:10:23'], LA);
+		expect(left?.toString().slice(0, 19)).toBe('2026-11-03T08:10:23');
+		expect(back?.toString().slice(0, 19)).toBe('2026-11-03T08:10:23');
+	});
+});
+
+describe('a clock read back into a field', () => {
+	it('keeps the seconds of a time tapped as it happened', () => {
+		expect(readingOf(at('2026-11-03', '08:10:23', LA))).toBe('08:10:23');
+	});
+
+	it('is to the minute for a time typed to the minute', () => {
+		expect(readingOf(at('2026-11-03', '08:10', LA))).toBe('08:10');
 	});
 });

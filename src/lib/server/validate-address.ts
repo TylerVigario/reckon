@@ -6,8 +6,8 @@ import { log } from './log.ts';
  * Address validation, server-side.
  *
  * The second key, and it has to be a second key: a Google API key carries
- * exactly one application restriction, so one restricted to HTTP referrers for
- * the browser cannot also be restricted to this host's address. Sharing one
+ * exactly one application restriction, so one restricted to websites for the
+ * browser cannot also be restricted to this host's address. Sharing one
  * would mean leaving it unrestricted.
  *
  * Called once, when an address is chosen, not per keystroke -- so the extra

@@ -5,6 +5,7 @@
 	import Top from '#lib/Top.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import { running, type Running } from '#lib/timers.ts';
+	import { doingOf, driving, lastTap, type Driving } from '#lib/trip/driving.ts';
 	import {
 		count,
 		dated,
@@ -46,13 +47,17 @@
 	// The timer is the browser's own: it survives a refresh because it is
 	// written down here, not because the server was told about it. So it is
 	// read on mount rather than loaded, and nothing renders it server-side.
+	// And so is a trip being driven (#lib/trip/driving), for the same reason.
 	let timers = $state<Running[]>([]);
+	let trip = $state<Driving | null>(null);
 	let now = $state(Date.now());
 	onMount(() => {
 		timers = running();
+		trip = driving();
 		const t = setInterval(() => {
 			now = Date.now();
 			timers = running();
+			trip = driving();
 		}, 1000);
 		return () => clearInterval(t);
 	});
@@ -78,6 +83,25 @@
 
 <OfflineBanner asOf={data.as_of} />
 
+<!-- A trip being driven, under what is running, which opens it. -->
+{#snippet drivingRow()}
+	{#if trip}
+		<a class="box-row line" href={resolve('/trips/driving')}>
+			<span class="what">
+				<span class="n">Driving</span>
+				<span class="sub">{doingOf(trip)}</span>
+			</span>
+			<span class="fig"
+				><span class="v"
+					>{trip.back === undefined
+						? elapsed(Math.max(0, Math.floor((now - lastTap(trip)) / 1000)))
+						: '—'}</span
+				></span
+			>
+		</a>
+	{/if}
+{/snippet}
+
 <!-- What is running, which opens Time. -->
 {#snippet runningRow()}
 	<a class="box-row line" href={resolve('/timesheet')}>
@@ -100,6 +124,7 @@
 		     nothing of the business's figures. -->
 		<section class="box" aria-label="At a glance">
 			{@render runningRow()}
+			{@render drivingRow()}
 			<a class="box-row line" href={resolve('/timesheet/all')}>
 				<span class="what">
 					<span class="n">Your time</span>
@@ -188,7 +213,8 @@
 				<span class="fig"><span class="v">{money(data.totals?.owed)}</span></span>
 			</a>
 			{@render runningRow()}
-			<a class="box-row line" href={resolve('/reports/schedule-a')}>
+			{@render drivingRow()}
+			<a class="box-row line" href={resolve('/reports/sales-tax')}>
 				<span class="what">
 					<span class="n">Sales tax held</span>
 					<span class="sub">Collected, not yet handed over</span>

@@ -4,7 +4,7 @@
 	import Segmented from '#lib/Segmented.svelte';
 	import { page } from '$app/state';
 	import { reportTabs } from '#lib/section-tabs.ts';
-	import { dated, day, hours, miles } from '#lib/format.ts';
+	import { dated, day, hours, miles, names, took } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { PAID_AS_WORDS, type PaidAs } from '#lib/pay-words.ts';
 	import type { PageProps } from './$types';
@@ -13,8 +13,9 @@
 	/**
 	 * Pay, the first of the reports, seen one of three ways (#lib/Segmented):
 	 * by person, what each is owed, grouped by what their pay is; by job, last
-	 * month's jobs and trips, what each paid out and what the business kept;
-	 * and by hour, what an hour of each service bills and pays each person now.
+	 * month's jobs and trips -- billed or not, and the business's own -- what
+	 * each paid out and what the business kept; and by hour, what an hour of
+	 * each service bills and pays each person now.
 	 */
 	let { data }: PageProps = $props();
 	const by = $derived(
@@ -71,16 +72,29 @@
 		]
 			.filter(Boolean)
 			.join(' · ');
-	// A trip's miles pay whoever owns the vehicle, so that is who it names.
-	const drove = (t: { vehicle: string | null; owner: string | null; miles: string }) =>
+	// A trip's miles pay whoever owns the vehicle, so that is who it names; its
+	// time, where it was recorded, pays whoever drove, and anyone riding beside.
+	const drove = (t: {
+		vehicle: string | null;
+		owner: string | null;
+		miles: string;
+		driver: string | null;
+		riders: string[];
+		seconds: number;
+	}) =>
 		[
 			t.vehicle === null
 				? 'No vehicle recorded'
 				: t.owner
 					? `${t.owner} · for the ${t.vehicle}`
 					: `The business's ${t.vehicle}`,
-			miles(t.miles)
-		].join(' · ');
+			miles(t.miles),
+			t.seconds
+				? `${t.driver ?? 'whoever drove'}${t.riders.length ? `, with ${names(t.riders)},` : ''} for ${took(t.seconds)} driving`
+				: null
+		]
+			.filter(Boolean)
+			.join(' · ');
 	// Built here rather than in the markup: a template that interleaves text
 	// with {#if} blocks loses the space between them.
 	const terms = (r: { billed: string; paid: string | null; since: string | null }) =>
@@ -102,7 +116,7 @@
 <Top title="Reports" back={resolve('/more')} backLabel="More" />
 
 <div class="pad">
-	<UnderlineNav label="Reports" items={reportTabs('pay', data.scheduleA)} />
+	<UnderlineNav label="Reports" items={reportTabs('pay', data)} />
 	<Segmented
 		label="Pay, seen"
 		items={[
@@ -167,10 +181,14 @@
 						{:else}
 							<span class="sub">{drove(r)}</span>
 						{/if}
-						{#if r.paid_by.length}<span class="labs">{@render paidBy(r.paid_by)}</span>{/if}
+						{#if (r.kind === 'job' && !r.billable) || r.paid_by.length}
+							<span class="labs">
+								{#if r.kind === 'job' && !r.billable}<span class="lab">Not billable</span>{/if}
+								{@render paidBy(r.paid_by)}
+							</span>
+						{/if}
 					</span>
-					{#if r.kind === 'trip' && r.paid === null}<span class="lab warn">No rule pays it</span
-						>{/if}
+					{#if r.paid === null}<span class="lab warn">No rule pays it</span>{/if}
 					<span class="fig">
 						<span class="v">{money(r.paid)}</span>
 						<span class="sub">kept {money(r.kept)}</span>
@@ -178,13 +196,16 @@
 				</div>
 			{:else}
 				<p class="box-row muted">
-					Nothing worked: no billable hours or trips were recorded in {data.month.label}.
+					Nothing worked: no hours or trips were recorded in {data.month.label}.
 				</p>
 			{/each}
 			{#if days.length}
 				<div class="box-row line tot">
 					<span class="what">
 						<span class="n">Pay due</span>
+						{#if data.due === null}
+							<span class="sub warn">No rule pays {data.unknown} of these, so it is not known</span>
+						{/if}
 						{#if dueSaid}<span class="sub">{dueSaid}</span>{/if}
 					</span>
 					<span class="fig">

@@ -1,5 +1,5 @@
 import type { Updateable } from 'kysely';
-import { asUser, db } from '#lib/server/db/index.ts';
+import { asUser } from '#lib/server/db/index.ts';
 import type { Entity } from '#lib/server/db/database.ts';
 import { refuse, refuseIfTheDatabaseSaidSo } from '#lib/server/field-errors.ts';
 import { lookUpClient } from '#lib/server/find.ts';
@@ -16,13 +16,8 @@ import {
 import { readFields } from '#lib/json.ts';
 
 /**
- * Saves one client's standing terms, a field at a time.
- *
- * EXEMPTION AND ITS CERTIFICATE ARE ONE DECISION, and a PATCH may carry only
- * one of them -- so the pair is judged as it will END UP rather than as it
- * arrived. The certificate is what supports an untaxed sale; claiming
- * exemption without one is a claim that cannot be defended at audit, which is
- * a worse outcome than being told no here.
+ * Saves one client's standing terms, a field at a time. Their exemptions are
+ * each a state's, recorded and ended on their own (/api/clients/[id]/exemptions).
  */
 const MOST_AT_ONCE = 8;
 
@@ -36,16 +31,16 @@ export const PATCH: RequestHandler = async (event) => {
 	// slug, and an endpoint that only answers to the primary key makes the
 	// caller hold two names for one thing.
 	const found = await lookUpClient(params.id);
-	if (!found) return problem('notFound', 404, 'No client by that name or id.');
+	if (!found) return problem('notFound', 'No client by that name or id.');
 	const id = found.id;
 
 	const fields = await readFields(request);
-	if (!fields) return problem('malformed', 400, 'Expected { fields: { name: value } }.');
+	if (!fields) return problem('malformed', 'Expected { fields: { name: value } }.');
 
 	const names = Object.keys(fields);
-	if (names.length === 0) return problem('malformed', 400, 'No fields given.');
+	if (names.length === 0) return problem('malformed', 'No fields given.');
 	if (names.length > MOST_AT_ONCE)
-		return problem('malformed', 400, `At most ${MOST_AT_ONCE} fields at once.`);
+		return problem('malformed', `At most ${MOST_AT_ONCE} fields at once.`);
 
 	const row: Record<string, string | number | boolean | null> = {};
 	const errors: Record<string, string> = {};
@@ -60,23 +55,6 @@ export const PATCH: RequestHandler = async (event) => {
 		else errors[name] = parsed.why;
 	}
 	if (Object.keys(errors).length > 0) return refuse(errors);
-
-	const client = await db
-		.selectFrom('entity')
-		.select(['id', 'tax_exempt', 'exemption_certificate'])
-		.where('id', '=', id)
-		.executeTakeFirstOrThrow();
-
-	const exempt = 'tax_exempt' in row ? row.tax_exempt : client.tax_exempt;
-	const certificate =
-		'exemption_certificate' in row ? row.exemption_certificate : client.exemption_certificate;
-
-	if (exempt && !certificate) {
-		return refuse({
-			[('exemption_certificate' in row ? 'exemption_certificate' : 'tax_exempt') as string]:
-				'The certificate is what supports an untaxed sale. Record it, or leave them taxed.'
-		});
-	}
 
 	let after: { version: string } | undefined;
 	try {

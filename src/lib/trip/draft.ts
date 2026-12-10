@@ -5,17 +5,26 @@
  */
 export type Visit = { entityId: string; siteId: string | null; askedThere: boolean };
 
-export type StopDraft = {
+/** A place on a trip, and who it was for there, before any time is put to it. */
+export type StopPlace = {
 	key: string;
 	siteId: string | null;
 	address: string | null;
 	visits: Visit[];
 };
 
+export type StopDraft = StopPlace & {
+	/** When it was reached and left, as a clock reads ("09:05"); empty where not recorded. */
+	arrived?: string;
+	departed?: string;
+};
+
 export type TripDraft = {
 	clientUuid: string | null;
 	day: string;
 	driver: string;
+	/** Everyone else in the vehicle. */
+	riders: string[];
 	vehicleId: string | null;
 	serviceId: string | null;
 	startAddress: string | null;
@@ -27,4 +36,8 @@ export type TripDraft = {
 	odometerStart: string;
 	odometerEnd: string;
 	note: string;
+	/** When it left and got back, as a clock reads, in `zone`; empty where not recorded. */
+	left?: string;
+	back?: string;
+	zone?: string;
 };

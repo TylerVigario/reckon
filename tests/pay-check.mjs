@@ -6,12 +6,17 @@
  * and a correction to the payment going on the next one. And that pay is
  * separated by what it is (0027): each role says what it is paid as, the pay
  * report groups people by it, and a payment keeps wages apart from what it paid
- * back for the vehicle.
+ * back for the vehicle. And that last month by job counts every piece of work a
+ * rule pays, the business's own among it, and says the month's pay is not known
+ * once a piece of it is, rather than counting it as nothing.
  *
  *   node tests/pay-check.mjs <base-url> <email>
  *
  * Pays Sam on the demo: everything Sam is owed, the trip in the Corolla among
- * it. Runs after offline-check, which changes that trip with no signal.
+ * it, and the ride beside Avery to Woodland. Runs after offline-check, which
+ * changes that trip with no signal. Enters internal work for Jordan last month,
+ * which no rule pays a contractor for. On a first, last month also holds what
+ * the checks before it entered the day before, some of which no rule pays.
  *
  * Uses the browser on 9222, as console-check does.
  */
@@ -158,6 +163,127 @@ check(
 	`each role says what it is paid as (${paysAs.join(', ')})`
 );
 
+// Last month by job: every piece of work a rule pays, the business's own among
+// it, and pay nobody can say read as not known, never as nothing.
+/** The month's rows and its total, each as it reads: its name, its text, paid and kept. */
+const byJob = async () => {
+	await go('/reports/pay?by=job');
+	return /** @type {{ month: string, rows: { n: string, text: string, v: string, kept: string }[] }} */ (
+		await run(() => {
+			const box = document.querySelector('section[aria-labelledby="month-h"]');
+			const read = (/** @type {Element} */ r) => ({
+				n: r.querySelector('.n')?.textContent?.trim() ?? '',
+				text: r.textContent?.replace(/\s+/g, ' ') ?? '',
+				v: r.querySelector('.fig .v')?.textContent?.trim() ?? '',
+				kept: r.querySelector('.fig .sub')?.textContent?.trim() ?? ''
+			});
+			return {
+				month: box?.querySelector('#month-h')?.textContent?.trim() ?? '',
+				rows: [...(box?.querySelectorAll('.box-row.line') ?? [])].map(read)
+			};
+		})
+	);
+};
+/** A figure as it reads, "-$20.00", in cents. */
+const cents = (/** @type {string} */ s) => Math.round(Number(s.replace(/[^0-9.-]/g, '')) * 100);
+/**
+ * The month's work that no rule pays.
+ * @template {{ text: string }} Row
+ * @param {Row[]} work
+ */
+const unpaid = (work) => work.filter((r) => r.text.includes('No rule pays it'));
+/**
+ * Whether the month's pay due reads as its work does: what it paid, added up;
+ * or, where no rule pays some of it, not known, saying how many.
+ */
+const dueReads = (
+	/** @type {{ text: string, v: string, kept: string }} */ due,
+	/** @type {{ text: string, v: string }[]} */ work
+) => {
+	const n = unpaid(work).length;
+	return n === 0
+		? cents(due.v) === work.reduce((sum, r) => sum + cents(r.v), 0)
+		: due.v === '—' &&
+				due.kept === 'kept —' &&
+				due.text.includes(`No rule pays ${n} of these, so it is not known`);
+};
+{
+	const { month, rows } = await byJob();
+	const total = rows.find((r) => r.n === 'Pay due');
+	const work = rows.filter((r) => r !== total);
+	const own = work.filter((r) => r.n.startsWith('Internal ·'));
+	check(
+		own.length > 0 &&
+			own.every((r) => r.text.includes('Not billable') && cents(r.kept) === -cents(r.v)),
+		`${month} by job counts the business's own work, not billable, kept at minus what it paid (${own.map((r) => `${r.n} ${r.v} ${r.kept}`).join('; ')})`
+	);
+	// On a first, the day before is the month's last, and what the checks before
+	// this one enter on it is here too: offline-check's hour under the service it
+	// adds with no signal, which no rule pays, among it. Nothing else in the
+	// month may go unpaid.
+	const [name, year] = month.split(' ');
+	const lastDay = new Date(
+		Date.UTC(Number(year), new Date(`${name} 1, ${year} 12:00 UTC`).getUTCMonth() + 1, 0)
+	).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+	const before = unpaid(work);
+	check(
+		before.every((r) => r.n.endsWith(` · ${lastDay}`)),
+		`a rule pays all of it but what the checks before this one entered on ${lastDay} (${before.map((r) => r.n).join('; ') || 'nothing unpaid'})`
+	);
+	check(
+		!!total && dueReads(total, work),
+		`its pay due is what its jobs and trips paid, added up, or not known where no rule pays some (${total?.text})`
+	);
+
+	// Jordan, a contractor, paid for field work alone, on the business's own.
+	const jordan = (await go('/reports/pay'), await linkTo('Jordan Pike'))?.split('/').pop();
+	await go('/timesheet/manual');
+	const internal = await run(
+		() =>
+			[...document.querySelectorAll('#m-service option')]
+				.find((o) => o.textContent?.trim() === 'Internal projects')
+				?.getAttribute('value') ?? null
+	);
+	const status = await run(
+		async (/** @type {Record<string, unknown>} */ body) =>
+			(
+				await fetch('/api/time', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(body)
+				})
+			).status,
+		{
+			client_uuid: crypto.randomUUID(),
+			worked_on: new Date(`${name} 15, ${year} 12:00 UTC`).toISOString().slice(0, 10),
+			minutes: 30,
+			crew: 'one',
+			worked_by: jordan,
+			billable: false,
+			entity_id: null,
+			service_id: internal,
+			note: 'Entered by pay-check: no rule pays Jordan for it'
+		}
+	);
+	const after = await byJob();
+	const jordans = after.rows.find(
+		(r) => r.n.startsWith('Internal ·') && r.text.includes('Jordan Pike')
+	);
+	const due = after.rows.find((r) => r.n === 'Pay due');
+	const afterWork = after.rows.filter((r) => r !== due);
+	check(
+		status === 200 && !!jordans && jordans.text.includes('No rule pays it') && jordans.v === '—',
+		`work no rule pays is listed as that, at no figure (${status}: ${jordans?.text})`
+	);
+	check(
+		!!due &&
+			due.v === '—' &&
+			unpaid(afterWork).length === before.length + 1 &&
+			dueReads(due, afterWork),
+		`and the month's pay due is not known, saying why, rather than counted as nothing (${due?.text})`
+	);
+}
+
 await go('/reports/pay');
 const sams = await linkTo('Sam Ortega');
 check(!!sams, 'the pay report lists Sam among who is owed');
@@ -190,6 +316,12 @@ const { v: thisPayment, s: madeOf } = await totalRow();
 check(
 	owedPage.includes('Trip in the Corolla') && thisPayment !== '' && thisPayment !== '$0.00',
 	`what Sam is owed is ticked, the Corolla's trip among it (${thisPayment})`
+);
+// Sam rode beside Avery to Woodland a week ago: its 67 minutes pay Sam too, by
+// Sam's own rule, as wages.
+check(
+	/Drive time · 1\.12 hr · riding, 2 in the vehicle · \$24\.00 an hour/.test(owedPage),
+	"and Sam's ride in Avery's Tacoma, by Sam's own rule for the drive"
 );
 check(
 	/(^|\n)wages(\n|$)/i.test(owedPage) &&
@@ -249,7 +381,7 @@ if (corolla) {
 	await go(corolla);
 	const trip = await page();
 	check(
-		trip.includes('in a payment for the vehicle, so it stays as it was paid') &&
+		trip.includes('It is in a payment, so it stays as it was paid') &&
 			!trip.includes('Change this trip'),
 		'the trip the payment covered stays as it was paid'
 	);

@@ -5,7 +5,15 @@
 	import { focusFirstInvalid } from '#lib/work-fields.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { day as dayOf, miles as milesOf } from '#lib/format.ts';
+	import {
+		day as dayOf,
+		miles as milesOf,
+		radius as radiusOf,
+		secondsAsHours,
+		took
+	} from '#lib/format.ts';
+	import { inOrder } from '#lib/work-times.ts';
+	import { personalZone } from '#lib/zone.svelte.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
 	import { paysWhat } from '#lib/pay-words.ts';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -15,15 +23,21 @@
 	import { sum } from '#lib/decimal.ts';
 	import {
 		driveKey,
+		driveSeconds,
 		estimate,
 		legsOf,
+		timeLegsOf,
 		type Estimate,
 		type Leg,
 		type LegRule,
-		type Place
+		type Place,
+		type TimeLeg,
+		type Times
 	} from '#lib/trip-legs.ts';
 	import type { TripChoices } from '#lib/server/trip-choices.ts';
-	import type { StopDraft, TripDraft } from './draft.ts';
+	import type { StopDraft, StopPlace, TripDraft } from './draft.ts';
+	import StopPicker from './StopPicker.svelte';
+	import { finish } from './driving.ts';
 	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
@@ -31,12 +45,21 @@
 	 * changed (#routes/trips/new, #routes/trips/[id]/change). Saving works its
 	 * legs out by #lib/trip-legs either way; a change replaces the trip's stops
 	 * and legs.
+	 *
+	 * `tapped`: the trip just driven, `start` with its times as they were tapped
+	 * (#lib/trip/driving). Once it is saved here, the phone lets it go.
 	 */
 	let {
 		data,
 		start = null,
-		tripId = null
-	}: { data: TripChoices; start?: TripDraft | null; tripId?: string | null } = $props();
+		tripId = null,
+		tapped = false
+	}: {
+		data: TripChoices;
+		start?: TripDraft | null;
+		tripId?: string | null;
+		tapped?: boolean;
+	} = $props();
 	const was = untrack(() => start);
 
 	// Made once, so a save sent twice is one trip.
@@ -44,9 +67,6 @@
 
 	const nameOf = (entityId: string) => data.entities.find((e) => e.id === entityId)?.name ?? '';
 	const siteOf = (siteId: string | null) => data.sites.find((s) => s.id === siteId) ?? null;
-	// One address, written one way, so two clients' sites in one building are one place.
-	const addressOf = (s: { street: string; city: string; postcode: string }) =>
-		`${s.street.trim()}, ${s.city.trim()} ${s.postcode.trim()}`.toLowerCase().replace(/\s+/g, ' ');
 	const street = (s: { street: string; city: string }) => `${s.street}, ${s.city}`;
 
 	let day = $state(untrack(() => was?.day ?? data.today));
@@ -65,10 +85,23 @@
 		return theirs.length === 1 ? theirs[0].id : null;
 	};
 	let vehicleId = $state<string | null>(untrack(() => (was ? was.vehicleId : usual(driver))));
+	/** What a vehicle's miles bill as: the service it names, or Mileage. */
+	const milesAs = (vid: string | null) =>
+		data.vehicles.find((v) => v.id === vid)?.mile_service_id ??
+		(data.services.find((s) => s.reckons_own === 'mileage') ?? data.services[0])?.id ??
+		null;
+	/** Everyone else in the vehicle: its time bills for each of them, and pays each. */
+	let riders = $state<string[]>(untrack(() => was?.riders ?? []));
+	const others = $derived(data.team.filter((p) => p.id !== driver));
+	const nameIn = (id: string) => data.team.find((p) => p.id === id)?.name ?? '';
 	const lastOf = $derived(data.last[driver] === vehicleId && vehicleId !== null);
-	let serviceId = $state<string | null>(
-		untrack(() => was?.serviceId ?? data.services[0]?.id ?? null)
-	);
+	// Its vehicle's unless the trip names another: a trip bills its miles as it.
+	let serviceId = $state<string | null>(untrack(() => was?.serviceId ?? milesAs(vehicleId)));
+	/** Another vehicle bills its miles as its own. */
+	const driveIn = (vid: string | null) => {
+		vehicleId = vid;
+		serviceId = milesAs(vid);
+	};
 
 	let startAddress = $state<string | null>(was?.startAddress ?? null);
 	let endAddress = $state<string | null>(was?.endAddress ?? null);
@@ -79,6 +112,32 @@
 	let odometerStart = $state(was?.odometerStart ?? '');
 	let odometerEnd = $state(was?.odometerEnd ?? '');
 	let note = $state(was?.note ?? '');
+	// When it left, reached and left each stop, and got back, as the clock read
+	// where it was driven: typed afterwards, each read after the one before, so
+	// one earlier than the last is the next day.
+	let left = $state(was?.left ?? '');
+	let back = $state(was?.back ?? '');
+	const zone = untrack(() => was?.zone ?? personalZone());
+	const timeAt = (key: string, which: 'arrived' | 'departed', value: string) =>
+		(stops = stops.map((s) => (s.key === key ? { ...s, [which]: value } : s)));
+	const moments = $derived(
+		inOrder(
+			day || data.today,
+			[left, ...stops.flatMap((s) => [s.arrived ?? '', s.departed ?? '']), back],
+			zone
+		)
+	);
+	const iso = (t: Temporal.ZonedDateTime | null) => (t ? t.toInstant().toString() : null);
+	const times = $derived<Times>({
+		departed: iso(moments[0]),
+		stops: stops.map((_, i) => ({
+			arrived: iso(moments[1 + 2 * i]),
+			departed: iso(moments[2 + 2 * i])
+		})),
+		arrived: iso(moments[moments.length - 1])
+	});
+	const timed = $derived(moments.some((m) => m !== null));
+	const driveSecs = $derived(driveSeconds(times));
 
 	const placeOf = (s: StopDraft): Place =>
 		s.siteId ? { site: s.siteId } : { address: s.address ?? '' };
@@ -109,7 +168,11 @@
 			stops: stops.map((s) => ({ site_id: s.siteId, address: s.address }))
 		})
 	);
-	let route = $state<{ for: string; miles: string[] | null } | null>(null);
+	let route = $state<{
+		for: string;
+		miles: string[] | null;
+		minutes: (number | null)[] | null;
+	} | null>(null);
 	let noSignal = $state(false);
 	let waiting = $state(0);
 	onMount(() => {
@@ -127,8 +190,10 @@
 				headers: { 'content-type': 'application/json' },
 				body: sent
 			}).catch(() => null);
-			const answer = r?.ok ? ((await r.json()) as { miles: string[] | null }) : null;
-			route = { for: sent, miles: answer?.miles ?? null };
+			const answer = r?.ok
+				? ((await r.json()) as { miles: string[] | null; minutes?: (number | null)[] | null })
+				: null;
+			route = { for: sent, miles: answer?.miles ?? null, minutes: answer?.minutes ?? null };
 			// No answer at all is no signal: Google's figure comes when the trip arrives.
 			noSignal = r === null;
 		};
@@ -142,6 +207,10 @@
 		to: string;
 		miles: string;
 		guess: Estimate | null;
+		/** How long it took, from the times recorded; null where an end was not. */
+		seconds: number | null;
+		/** How long Google's road takes, in minutes: a check, never the time. */
+		google: number | null;
 	};
 	const drives = $derived<DriveRow[]>(
 		places.slice(1).map((to, i) => {
@@ -156,7 +225,9 @@
 				from: short(from, stops[i - 1]),
 				to: short(to, stops[i]),
 				miles: typed[key] ?? guess?.miles ?? '',
-				guess: typed[key] === undefined ? guess : null
+				guess: typed[key] === undefined ? guess : null,
+				seconds: driveSecs[i] ?? null,
+				google: route?.for === placesSent ? (route.minutes?.[i] ?? null) : null
 			};
 		})
 	);
@@ -188,6 +259,11 @@
 			: []
 	);
 	const driven = $derived(complete ? sum(drives.map((d) => d.miles.trim())) : null);
+	const timeLegs = $derived<TimeLeg[]>(complete ? timeLegsOf(legs, driveSecs) : []);
+	const drove = $derived(timeLegs.reduce((n, l) => n + l.seconds, 0));
+	/** A drive that took more than twice as long as Google's road: worth a second look. */
+	const slow = (d: DriveRow) =>
+		d.seconds !== null && d.google !== null && d.seconds > d.google * 120;
 
 	/** Who a drive went to, and why, in words. */
 	const RULE: Record<LegRule, (i: number) => string> = {
@@ -218,79 +294,20 @@
 
 	// ------------------------------------------------------------ adding a stop
 	let adding = $state(false);
-	let mode = $state<'site' | 'address'>('site');
-	let pickClient = $state<string | null>(null);
-	let pickSite = $state<string | null>(null);
-	let pickAddress = $state('');
-	let pickFor = $state<string>('');
-	let alsoAdded = $state<string[]>([]);
-	/** Why the stop, or the trip, cannot be added or saved, by the field to say it under. */
+	/** Why the trip cannot be saved, by the field to say it under. */
 	let errors = $state<Record<string, string>>({});
-	let stopForm = $state<HTMLFormElement | null>(null);
 	let tripForm = $state<HTMLFormElement | null>(null);
 	const refuse = async (form: HTMLFormElement | null, found: Record<string, string>) => {
 		errors = found;
 		await tick();
 		focusFirstInvalid(form);
 	};
-	const withSites = $derived(
-		data.entities.filter((e) => data.sites.some((s) => s.entity_id === e.id))
-	);
-	const sitesOf = $derived(data.sites.filter((s) => s.entity_id === pickClient));
-	/** Other clients' sites at the address of the one picked: one stop, one drive. */
-	const alsoHere = $derived.by(() => {
-		const picked = siteOf(pickSite);
-		if (!picked) return [];
-		const at = addressOf(picked);
-		return data.sites.filter((s) => s.entity_id !== picked.entity_id && addressOf(s) === at);
-	});
 	function startAdding() {
-		mode = 'site';
-		pickClient = withSites[0]?.id ?? null;
-		pickSite = data.sites.find((s) => s.entity_id === pickClient)?.id ?? null;
-		pickAddress = '';
-		pickFor = '';
-		alsoAdded = [];
 		errors = {};
 		adding = true;
 	}
-	function pickedClient() {
-		pickSite = data.sites.find((s) => s.entity_id === pickClient)?.id ?? null;
-		alsoAdded = [];
-	}
-	function addStop(e: SubmitEvent) {
-		e.preventDefault();
-		const key = crypto.randomUUID();
-		if (mode === 'site') {
-			const site = siteOf(pickSite);
-			if (!site) return void refuse(stopForm, { site: 'Which of their sites.' });
-			const others = alsoHere.filter((s) => alsoAdded.includes(s.id));
-			stops = [
-				...stops,
-				{
-					key,
-					siteId: site.id,
-					address: null,
-					visits: [site, ...others].map((s) => ({
-						entityId: s.entity_id,
-						siteId: s.id,
-						askedThere: false
-					}))
-				}
-			];
-		} else {
-			if (!pickAddress.trim()) return void refuse(stopForm, { address: 'Where it was.' });
-			stops = [
-				...stops,
-				{
-					key,
-					siteId: null,
-					address: pickAddress.trim(),
-					visits: pickFor ? [{ entityId: pickFor, siteId: null, askedThere: false }] : []
-				}
-			];
-		}
-		errors = {};
+	function added(stop: StopPlace) {
+		stops = [...stops, stop];
 		adding = false;
 	}
 	const removeStop = (key: string) => (stops = stops.filter((s) => s.key !== key));
@@ -309,16 +326,22 @@
 		client_uuid: clientUuid,
 		travelled_on: day,
 		driven_by: driver,
+		riders: [...riders],
 		vehicle_id: vehicleId,
 		service_id: data.services.length > 1 ? serviceId : null,
 		start_address: startAddress,
 		end_address: endAddress,
+		departed_at: times.departed,
+		arrived_at: times.arrived,
+		zone: timed ? zone : null,
 		odometer_start: odometerStart.trim() || null,
 		odometer_end: odometerEnd.trim() || null,
 		note: note.trim() || null,
-		stops: stops.map((s) => ({
+		stops: stops.map((s, i) => ({
 			site_id: s.siteId,
 			address: s.address,
+			arrived_at: times.stops[i]?.arrived ?? null,
+			departed_at: times.stops[i]?.departed ?? null,
 			clients: s.visits.map((v) => ({
 				entity_id: v.entityId,
 				site_id: v.siteId,
@@ -334,8 +357,13 @@
 		}))
 	});
 
+	/**
+	 * A leg's worth: what it bills and pays, and the free radius its client's
+	 * site is inside, which makes it bill nothing.
+	 */
+	type LegWorth = { billed: string | null; paid: string | null; free: string | null };
 	type Worth = {
-		legs: { billed: string | null; paid: string | null }[];
+		legs: LegWorth[];
 		rate: string | null;
 		rule: { pays_for: string; method: string; amount: string | null } | null;
 		billed: string | null;
@@ -343,11 +371,29 @@
 		kept: string | null;
 		/** Another person's vehicle pay, not told to someone with Field (#lib/access). */
 		withheld: boolean;
+		/**
+		 * Its time, billed as Drive time at the head count and paid to each person
+		 * in the vehicle, whoever drove first; null when none was recorded.
+		 */
+		time: {
+			legs: LegWorth[];
+			seconds: number;
+			heads: number;
+			rate: string | null;
+			people: {
+				id: string;
+				paid: string | null;
+				rule: { pays_for: string; method: string; amount: string | null } | null;
+			}[];
+			billed: string | null;
+			paid: string | null;
+		} | null;
 	};
 	let worth = $state<Worth | null>(null);
 	let asked = 0;
 	$effect(() => {
-		const draft = JSON.stringify(body);
+		// A change names its trip, whose miles keep their service though retired since.
+		const draft = JSON.stringify(tripId ? { ...body, trip_id: tripId } : body);
 		if (!complete) {
 			worth = null;
 			return;
@@ -365,13 +411,50 @@
 		const timer = setTimeout(() => void ask(), 250);
 		return () => clearTimeout(timer);
 	});
+	/** What a drive bills: its miles, and its time where it was recorded. */
 	const billedFor = (i: number) => {
 		if (!worth) return null;
-		const mine = legs.flatMap((l, k) => (l.drive === i ? [worth!.legs[k]?.billed ?? null] : []));
+		const mine = [
+			...legs.flatMap((l, k) => (l.drive === i ? [worth!.legs[k]?.billed ?? null] : [])),
+			...timeLegs.flatMap((l, k) => (l.drive === i ? [worth!.time?.legs[k]?.billed ?? null] : []))
+		];
 		return mine.some((x) => x === null) ? null : sum(mine).toFixed(2);
 	};
+	/**
+	 * Whose share of a drive is free, inside the free radius: its radius, and
+	 * who, where only some of those it was for are.
+	 */
+	const freeFor = (i: number) => {
+		if (!worth) return null;
+		const mine = legs.flatMap((l, k) =>
+			l.drive === i && l.entityId ? [{ who: l.entityId, free: worth!.legs[k]?.free ?? null }] : []
+		);
+		const free = mine.filter((m) => m.free);
+		if (!free.length) return null;
+		return {
+			miles: free[0].free!,
+			only: free.length < mine.length ? free.map((m) => nameOf(m.who)).join(' and ') : null
+		};
+	};
+	/** How much of what the trip drove, and of its time, is free: inside the free radius. */
+	const freed = $derived.by(() => {
+		if (!worth) return null;
+		const miles = legs.filter((l, k) => worth!.legs[k]?.free);
+		const time = timeLegs.filter((l, k) => worth!.time?.legs[k]?.free);
+		const radius = [...worth.legs, ...(worth.time?.legs ?? [])].find((l) => l.free)?.free;
+		if (!radius) return null;
+		return {
+			radius,
+			miles: miles.length ? sum(miles.map((l) => l.miles)) : null,
+			seconds: time.reduce((n, l) => n + l.seconds, 0)
+		};
+	});
 
 	const vehicle = $derived(data.vehicles.find((v) => v.id === vehicleId) ?? null);
+	/** Whether its miles bill as the service its vehicle names. */
+	const ownService = $derived(!!vehicle?.mile_service_id && serviceId === vehicle.mile_service_id);
+	/** The service a saved trip's miles bill as, retired since, which a change keeps. */
+	const retired = $derived(data.services.some((s) => s.id === serviceId && !s.active));
 	const serviceName = $derived(
 		data.services.find(
 			(s) => s.id === (data.services.length > 1 ? serviceId : data.services[0]?.id)
@@ -409,6 +492,10 @@
 		else if (!complete) found.miles = 'How many miles each drive was, up to two decimals.';
 		if (!odometerStart.trim() !== !odometerEnd.trim())
 			found.odometer = 'Both readings, or neither.';
+		if (
+			moments.some((m) => m && Temporal.Instant.compare(m.toInstant(), Temporal.Now.instant()) > 0)
+		)
+			found.times = 'A time still to come. A trip is recorded once it is driven.';
 		if (Object.keys(found).length) return refuse(tripForm, found);
 		errors = {};
 		saving = true;
@@ -424,6 +511,7 @@
 					clientUuid,
 					day,
 					driver,
+					riders,
 					vehicleId,
 					serviceId,
 					startAddress,
@@ -433,7 +521,10 @@
 					given,
 					odometerStart,
 					odometerEnd,
-					note
+					note,
+					left,
+					back,
+					zone
 				}),
 				shown: {
 					label: stops.map((s, i) => short(placeOf(s), s) || `Stop ${i + 1}`).join(', '),
@@ -446,6 +537,8 @@
 			saving = false;
 			return (why = notKept(e, 'This phone would not save the trip, so it is not saved.'));
 		}
+		// On the queue now, as a trip: the one being driven is let go, and not before.
+		if (tapped) finish(clientUuid);
 		// A few seconds for the server to take it; no longer, so a phone with a
 		// weak signal is not left waiting on a page that has done its part.
 		await Promise.race([flush().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
@@ -474,105 +567,12 @@
 {/snippet}
 
 {#if adding}
-	<Top title="Add a stop" sub="The next place on this trip" />
-	<div class="pad">
-		<form class="box form" novalidate onsubmit={addStop} bind:this={stopForm}>
-			<div class="box-row fields">
-				<fieldset class="fc">
-					<legend class="fc-l">The stop</legend>
-					<label class="rad">
-						<input type="radio" name="s-mode" value="site" bind:group={mode} />
-						<span class="rad-t">A client’s site</span>
-					</label>
-					<label class="rad">
-						<input type="radio" name="s-mode" value="address" bind:group={mode} />
-						<span class="rad-t">Somewhere else</span>
-					</label>
-				</fieldset>
-				{#if mode === 'site'}
-					<div class="fc">
-						<label class="fc-l" for="s-client">Client</label>
-						<select id="s-client" class="ti" bind:value={pickClient} onchange={pickedClient}>
-							{#each withSites as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-						</select>
-					</div>
-					<div class="fc">
-						<label class="fc-l" for="s-site">Site</label>
-						<select
-							id="s-site"
-							class="ti"
-							bind:value={pickSite}
-							onchange={() => (alsoAdded = [])}
-							aria-invalid={errors.site ? 'true' : undefined}
-							aria-describedby={errors.site ? 't-site-e' : undefined}
-						>
-							{#each sitesOf as st (st.id)}<option value={st.id}>{st.label}</option>{/each}
-						</select>
-						{#if errors.site}
-							{@render wrong('site')}
-						{:else if siteOf(pickSite)?.round_trip_miles}
-							<p class="fc-c">
-								{milesOf(siteOf(pickSite)!.round_trip_miles, 'distance')} there and back from the base.
-							</p>
-						{/if}
-					</div>
-					{#if alsoHere.length}
-						<fieldset class="fc">
-							<legend class="fc-l">Here too</legend>
-							<p class="fc-c">Working for more than one in a visit is one drive.</p>
-							{#each alsoHere as st (st.id)}
-								<label class="chk">
-									<input
-										type="checkbox"
-										checked={alsoAdded.includes(st.id)}
-										onchange={(e) =>
-											(alsoAdded = e.currentTarget.checked
-												? [...alsoAdded, st.id]
-												: alsoAdded.filter((x) => x !== st.id))}
-									/>
-									<span>
-										<span class="chk-t">{nameOf(st.entity_id)}</span>
-										<span class="chk-c">Their {st.label}, at {street(st)}</span>
-									</span>
-								</label>
-							{/each}
-						</fieldset>
-					{/if}
-				{:else}
-					<div class="fc">
-						<label class="fc-l" for="s-address">Address</label>
-						<input
-							id="s-address"
-							class="ti"
-							autocomplete="off"
-							placeholder="Home Depot, 1610 E Main St, Woodland"
-							bind:value={pickAddress}
-							aria-invalid={errors.address ? 'true' : undefined}
-							aria-describedby={errors.address ? 't-address-e' : undefined}
-						/>
-						{@render wrong('address')}
-					</div>
-					<div class="fc">
-						<label class="fc-l" for="s-for">For</label>
-						<select id="s-for" class="ti" bind:value={pickFor} aria-describedby="s-for-c">
-							<option value="">Nobody, the business’s own errand</option>
-							{#each data.entities as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-						</select>
-						<p class="fc-c" id="s-for-c">
-							A stop for a client’s job is theirs, as their site would be. One for the business is
-							nobody’s, and its miles are kept off every invoice.
-						</p>
-					</div>
-				{/if}
-			</div>
-			<div class="box-row keep">
-				<button class="btn pri">Add the stop</button>
-				<button class="btn" type="button" onclick={() => ((adding = false), (errors = {}))}
-					>Back to the trip</button
-				>
-			</div>
-		</form>
-	</div>
+	<StopPicker
+		entities={data.entities}
+		sites={data.sites}
+		onadd={added}
+		oncancel={() => (adding = false)}
+	/>
 {:else}
 	{#if tripId}
 		<Top
@@ -580,6 +580,13 @@
 			sub="Its legs are worked out again when it is saved"
 			back={resolve('/trips/[id]', { id: tripId })}
 			backLabel="The trip"
+		/>
+	{:else if tapped}
+		<Top
+			title="Check the trip"
+			sub="As it was driven, each time as it was tapped"
+			back={resolve('/trips/driving')}
+			backLabel="Driving"
 		/>
 	{:else}
 		<Top
@@ -624,20 +631,42 @@
 								checked={driver === p.id}
 								onchange={() => {
 									driver = p.id;
-									vehicleId = usual(p.id);
+									driveIn(usual(p.id));
+									riders = riders.filter((r) => r !== p.id);
 								}}
 							/>
 							<span class="rad-t">{p.name}</span>
 						</label>
 					{/each}
 				</fieldset>
+				{#if others.length}
+					<fieldset class="fc">
+						<legend class="fc-l">Also in the vehicle</legend>
+						<p class="fc-c">Its drive time bills for everyone in it, and pays each of them.</p>
+						{#each others as p (p.id)}
+							<label class="chk">
+								<input
+									type="checkbox"
+									name="t-riders"
+									value={p.id}
+									checked={riders.includes(p.id)}
+									onchange={(e) =>
+										(riders = e.currentTarget.checked
+											? [...riders, p.id]
+											: riders.filter((r) => r !== p.id))}
+								/>
+								<span class="chk-t">{p.name}</span>
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
 				<div class="fc">
 					<label class="fc-l" for="t-vehicle">In</label>
 					{#if data.vehicles.length}
 						<select
 							id="t-vehicle"
 							class="ti"
-							bind:value={vehicleId}
+							bind:value={() => vehicleId, driveIn}
 							aria-describedby={lastOf ? 't-vehicle-c' : undefined}
 						>
 							<option value={null}>Not recorded</option>
@@ -663,9 +692,21 @@
 				{#if data.services.length > 1}
 					<div class="fc">
 						<label class="fc-l" for="t-service">Its miles bill as</label>
-						<select id="t-service" class="ti" bind:value={serviceId}>
-							{#each data.services as sv (sv.id)}<option value={sv.id}>{sv.name}</option>{/each}
+						<select
+							id="t-service"
+							class="ti"
+							bind:value={serviceId}
+							aria-describedby={ownService || retired ? 't-service-c' : undefined}
+						>
+							{#each data.services as sv (sv.id)}<option value={sv.id}
+									>{sv.active ? sv.name : `${sv.name} (retired)`}</option
+								>{/each}
 						</select>
+						{#if ownService && vehicle}<p class="fc-c" id="t-service-c">
+								{vehicle.name}’s own.
+							</p>{:else if retired}<p class="fc-c" id="t-service-c">
+								Retired since: this trip keeps it.
+							</p>{/if}
 					</div>
 				{/if}
 			</div>
@@ -697,6 +738,17 @@
 									>From the base</button
 								>
 							{/if}
+							<span class="at">
+								<label class="fc-l" for="t-left-at">Left at</label>
+								<input
+									id="t-left-at"
+									class="ti"
+									type="time"
+									bind:value={left}
+									aria-invalid={errors.times ? 'true' : undefined}
+									aria-describedby={errors.times ? 't-times-e' : undefined}
+								/>
+							</span>
 						</span>
 					</li>
 					{#each stops as st, i (st.key)}
@@ -761,6 +813,32 @@
 										{/each}
 									</fieldset>
 								{/if}
+								<span class="two at">
+									<span class="fc">
+										<label class="fc-l" for="t-got-{st.key}">Got there</label>
+										<input
+											id="t-got-{st.key}"
+											class="ti"
+											type="time"
+											value={st.arrived ?? ''}
+											oninput={(e) => timeAt(st.key, 'arrived', e.currentTarget.value)}
+											aria-invalid={errors.times ? 'true' : undefined}
+											aria-describedby={errors.times ? 't-times-e' : undefined}
+										/>
+									</span>
+									<span class="fc">
+										<label class="fc-l" for="t-left-{st.key}">Left</label>
+										<input
+											id="t-left-{st.key}"
+											class="ti"
+											type="time"
+											value={st.departed ?? ''}
+											oninput={(e) => timeAt(st.key, 'departed', e.currentTarget.value)}
+											aria-invalid={errors.times ? 'true' : undefined}
+											aria-describedby={errors.times ? 't-times-e' : undefined}
+										/>
+									</span>
+								</span>
 								<button
 									type="button"
 									class="lk-b"
@@ -791,10 +869,26 @@
 									>Back to base</button
 								>
 							{/if}
+							<span class="at">
+								<label class="fc-l" for="t-back-at">Got back</label>
+								<input
+									id="t-back-at"
+									class="ti"
+									type="time"
+									bind:value={back}
+									aria-invalid={errors.times ? 'true' : undefined}
+									aria-describedby={errors.times ? 't-times-e' : undefined}
+								/>
+							</span>
 						</span>
 					</li>
 				</ol>
+				<p class="sub when">
+					Times as the clock read, each after the one before. A drive with both ends takes its time,
+					which bills as Drive time and pays everyone in the vehicle.
+				</p>
 				{#if errors.stops}<div class="err">{@render wrong('stops')}</div>{/if}
+				{#if errors.times}<div class="err">{@render wrong('times')}</div>{/if}
 			</div>
 			<div class="box-row">
 				<button
@@ -813,12 +907,16 @@
 				{#each drives as d, i (d.key + i)}
 					{@const w = toWhom(i)}
 					{@const billed = billedFor(i)}
+					{@const free = freeFor(i)}
 					{@const bad = !!errors.miles && !milesOk(d.miles)}
 					<div class="box-row leg">
 						<span class="line">
 							<span class="what">
 								<span class="n">{w.who}</span>
 								<span class="sub">{d.from} → {d.to}{w.why ? `, ${w.why}` : ''}</span>
+								{#if free}<span class="sub"
+										>Free{free.only ? ` for ${free.only}` : ''}: within {radiusOf(free.miles)}</span
+									>{/if}
 							</span>
 							<span class="fig"
 								><span class="v" class:mut={billed === null}>{money(billed)}</span></span
@@ -851,6 +949,12 @@
 						<span class="sub" id="t-mi-{i}-c"
 							>{['Miles', guessed(d.guess)].filter(Boolean).join(', ')}</span
 						>
+						<span class="sub took">
+							{d.seconds === null ? 'Time not recorded' : took(d.seconds)}{d.google !== null
+								? ` · Google’s road ${took(d.google * 60)}`
+								: ''}
+							{#if slow(d)}<span class="lab warn">Over twice Google’s</span>{/if}
+						</span>
 					</div>
 				{/each}
 				{#if errors.miles}<div class="box-row err">{@render wrong('miles')}</div>{/if}
@@ -916,11 +1020,68 @@
 						<span class="sub"
 							>{driven ? milesOf(driven.toString()) : '—'} of {serviceName}{worth?.rate
 								? ` at ${unitPrice(worth.rate)}`
+								: ''}{freed?.miles
+								? freed.miles.eq(driven ?? 0)
+									? `, all of it free within ${radiusOf(freed.radius)}`
+									: `, ${milesOf(freed.miles.toString())} of it free within ${radiusOf(freed.radius)}`
 								: ''}</span
 						>
 					</span>
 					<span class="fig"><span class="v">{money(worth?.billed ?? null)}</span></span>
 				</div>
+				{#if timeLegs.length}
+					<div class="box-row line">
+						<span class="what">
+							<span class="n">Drive time</span>
+							<span class="sub"
+								>{secondsAsHours(drove, 'allotted')}{worth?.time?.rate
+									? ` at ${unitPrice(worth.time.rate)} an hour`
+									: ''}{riders.length ? `, for ${riders.length + 1}` : ''}{freed?.seconds
+									? freed.seconds === drove
+										? `, all of it free`
+										: `, ${secondsAsHours(freed.seconds, 'allotted')} of it free`
+									: ''}</span
+							>
+						</span>
+						<span class="fig"><span class="v">{money(worth?.time?.billed ?? null)}</span></span>
+					</div>
+					{#each [driver, ...riders] as id, k (id)}
+						{@const p = worth?.time?.people[k]?.id === id ? worth.time.people[k] : null}
+						{@const theirs = !data.field || id === data.me}
+						<div class="box-row line">
+							<span class="what">
+								<span class="n"
+									>{nameIn(id) || 'Whoever drove'}, for {k === 0 ? 'driving' : 'riding along'}</span
+								>
+								<span class="sub">
+									{#if !theirs}
+										What it pays them is theirs to see
+									{:else if p?.rule}
+										{@const r = paysWhat(p.rule, { money, unitPrice })}
+										{r.v}
+										{r.x}
+									{:else if p && p.paid === null}
+										No time rule on Drive time reaches them
+									{:else if p}
+										By each leg’s own rule
+									{/if}
+								</span>
+							</span>
+							{#if theirs && p && p.paid === null}<span class="lab warn">No rule</span>{/if}
+							<span class="fig"
+								><span class="v" class:mut={!theirs}>{theirs ? money(p?.paid ?? null) : '—'}</span
+								></span
+							>
+						</div>
+					{/each}
+				{:else if stops.length}
+					<div class="box-row line">
+						<span class="what">
+							<span class="n">Drive time</span>
+							<span class="sub">Not recorded: no drive has both its times</span>
+						</span>
+					</div>
+				{/if}
 				{#if vehicle}
 					<div class="box-row line">
 						<span class="what">
@@ -955,11 +1116,7 @@
 				{#if !data.field}
 					<div class="box-row line tot">
 						<span class="what"><span class="n">Kept</span></span>
-						<span class="fig"
-							><span class="v"
-								>{money(vehicle ? (worth?.kept ?? null) : (worth?.billed ?? null))}</span
-							></span
-						>
+						<span class="fig"><span class="v">{money(worth?.kept ?? null)}</span></span>
 					</div>
 				{/if}
 				{#if noSignal && !worth}
@@ -1103,5 +1260,24 @@
 	}
 	.err {
 		margin-top: 8px;
+	}
+	/* When it left, reached and left a place: beside where, in the timeline. */
+	.at {
+		display: flex;
+		flex-direction: column;
+		margin-top: 8px;
+		max-width: 320px;
+	}
+	.two.at {
+		display: grid;
+	}
+	.when {
+		margin: 12px 0 0;
+	}
+	.took {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
 	}
 </style>

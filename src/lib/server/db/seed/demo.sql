@@ -23,6 +23,11 @@ INSERT INTO operator (trading_name, short_name, singleton, timezone,
 VALUES ('Kestrel Field Services','KFS', true, 'America/Los_Angeles',
         28, 213, 'SR-ZZ-000-0000', 12);
 
+-- Its days are its own. Every date below counts from today where the business
+-- is, as reckon reads it, whatever zone this database or the machine seeding
+-- it keeps: current_date, and a date read as a moment, are the session's.
+DO $$ BEGIN PERFORM set_config('TimeZone', (SELECT timezone FROM operator), false); END $$;
+
 -- Avery owns it and works in it. Sam is employed, and Jordan is a contractor
 -- who takes some of the field work. One person in each of the three roles the
 -- schema starts every operator with. Avery has Full access, and Sam and
@@ -65,8 +70,6 @@ COMMIT;
 -- Each is a kind of sale: field service is repair labour, an assessment
 -- consulting, and internal projects, never billed, consulting too.
 INSERT INTO service (id, code, name, unit, bill_to_nearest_seconds, sale_kind_id) VALUES
-  ('6d24f906-197c-48c6-9522-b33f242d1c53','travel','Travel','mile',NULL,
-   (SELECT id FROM sale_kind WHERE code = 'travel')),
   ('f13e8550-7aec-431c-86e5-856cb36910d7','helpdesk','Help desk','hour',60,
    '019a0010-0000-7000-8000-000000000001'),
   ('08cc4be7-1955-4be8-a90c-0b95e4f31a9c','assessment','Network assessment','each',NULL,
@@ -81,7 +84,15 @@ INSERT INTO service_price (service_id, rate, additional_rate, effective_from) VA
   ('f13e8550-7aec-431c-86e5-856cb36910d7', 60.00,  0.00,'2025-11-01'),
   ('2d15bc02-d08e-4242-860c-5d461bf2b1c2',    95.00, 45.00,'2026-06-15'),
   ('08cc4be7-1955-4be8-a90c-0b95e4f31a9c',  180.00,  0.00,'2026-05-01'),
-  ('6d24f906-197c-48c6-9522-b33f242d1c53',    0.66,  0.00,'2026-02-15');
+  ((SELECT id FROM service WHERE reckons_own = 'mileage'),    0.66,  0.00,'2026-02-15');
+
+-- The van costs more to run than a car, so its miles bill as a service of its
+-- own, charged by the mile and of the kind Travel, as Mileage is.
+INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id) VALUES
+  ('019a0011-0000-7000-8000-000000000001','van-mileage','Van mileage','mile', false,
+   (SELECT id FROM sale_kind WHERE code = 'travel'));
+INSERT INTO service_price (service_id, rate, additional_rate, effective_from) VALUES
+  ('019a0011-0000-7000-8000-000000000001', 0.95, 0.00,'2026-02-15');
 
 -- What each role is paid. The owner draws by the hour for field, help-desk and
 -- internal work -- the help-desk rate went up in late August -- and a flat $60
@@ -97,13 +108,30 @@ SELECT r.service, (SELECT id FROM role WHERE name = r.role), r.pays_for::pays_fo
     ('f13e8550-7aec-431c-86e5-856cb36910d7'::uuid, 'Partner',    'time',    'per_hour', 21.00, '2026-08-20'::date),
     ('423bddde-4f8e-4e98-aabc-529a817a57a0'::uuid, 'Partner',    'time',    'per_hour', 30.00, '2026-04-01'::date),
     ('08cc4be7-1955-4be8-a90c-0b95e4f31a9c'::uuid,   'Partner',    'time',    'fixed',    60.00, '2026-05-10'::date),
-    ('6d24f906-197c-48c6-9522-b33f242d1c53'::uuid,   'Partner',    'vehicle', 'percent',  90.00, '2026-02-15'::date),
+    ((SELECT id FROM service WHERE reckons_own = 'mileage'),   'Partner',    'vehicle', 'percent',  90.00, '2026-02-15'::date),
     ('2d15bc02-d08e-4242-860c-5d461bf2b1c2'::uuid,    'Employee',   'time',    'per_hour', 32.00, '2026-03-01'::date),
     ('f13e8550-7aec-431c-86e5-856cb36910d7'::uuid, 'Employee',   'time',    'per_hour', 24.00, '2026-03-01'::date),
     ('423bddde-4f8e-4e98-aabc-529a817a57a0'::uuid, 'Employee',   'time',    'per_hour', 24.00, '2026-03-01'::date),
-    ('6d24f906-197c-48c6-9522-b33f242d1c53'::uuid,   'Employee',   'vehicle', 'percent',  60.00, '2026-03-01'::date),
+    ((SELECT id FROM service WHERE reckons_own = 'mileage'),   'Employee',   'vehicle', 'percent',  60.00, '2026-03-01'::date),
     ('2d15bc02-d08e-4242-860c-5d461bf2b1c2'::uuid,    'Contractor', 'time',    'percent',  40.00, '2026-05-01'::date)
   ) AS r(service, role, pays_for, method, amount, day);
+
+-- Drive time is reckon's own, beside Mileage. Kestrel bills an hour of it at
+-- $45.00, less than field service, and $30.00 more for each other person in
+-- the vehicle, and pays each of them for it as time worked: the owner $21.00
+-- an hour, the employee $24.00.
+INSERT INTO service_price (service_id, rate, additional_rate, effective_from)
+VALUES ((SELECT id FROM service WHERE reckons_own = 'drive_time'), 45.00, 30.00, '2026-02-15');
+INSERT INTO pay_rule (service_id, role_id, pays_for, method, amount, effective_from)
+SELECT (SELECT id FROM service WHERE reckons_own = 'drive_time'), role.id, 'time', 'per_hour',
+       x.amount, '2026-02-15'
+  FROM (VALUES ('Partner', 21.00), ('Employee', 24.00)) AS x(role, amount)
+  JOIN role ON role.name = x.role;
+
+-- Kestrel doesn't bill travel near the base: within 15 miles, one way, since a
+-- month ago, so the clinic in Elverta (28 miles there and back) is driven free.
+-- Its visit forty days ago was before then, and billed.
+INSERT INTO free_radius (effective_from, miles) VALUES (current_date - 30, 15.0);
 
 -- Three stock items from one wholesaler. The raceway has no markup of its own,
 -- so it takes the operator's default.
@@ -237,7 +265,7 @@ INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_interva
    (date_trunc('month', current_date) - interval '1 month')::date, 'monthly', 1),
   ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445','46b1aaa1-0ade-4002-bfb5-9a80b547c2ed', NULL,
    120.00, date_trunc('month', current_date)::date, 'monthly', 1);
-INSERT INTO agreement_service (agreement_id, service_id, allotment, included_hours, overage) VALUES
+INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage) VALUES
   ('60a12ca8-e899-4f29-b217-973609008a19','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 5.00, 'bill'),
   ('82459e79-c994-4907-9436-25d39ffb43d4','f13e8550-7aec-431c-86e5-856cb36910d7','unlimited', NULL, NULL),
   ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 3.00, 'no_charge');
@@ -349,13 +377,13 @@ VALUES ('7c9a60be-d9be-4472-b06c-415c6a235f35', gen_random_uuid(), current_date 
         'b652b696-5037-4fe8-822c-9caed8f21c68','0ab3a11c-d59e-4526-a132-402a4bc9d9ca','08cc4be7-1955-4be8-a90c-0b95e4f31a9c', true, 'Wi-Fi coverage survey');
 
 -- What the trips are driven in. Avery sold the Ranger a month ago and drives
--- the Tacoma now; Sam drives their own Corolla; the van is the business's, and
--- its miles pay nobody.
-INSERT INTO vehicle (id, name, owner_id, retired_on) VALUES
-  ('019a0001-0000-7000-8000-000000000001','Ranger','c41b2fab-5b71-4954-bb86-1bc803daf7ee', current_date - 30),
-  ('019a0001-0000-7000-8000-000000000002','Tacoma','c41b2fab-5b71-4954-bb86-1bc803daf7ee', NULL),
-  ('019a0001-0000-7000-8000-000000000003','Corolla','c54bf38d-b83d-422f-af31-14a2a01aee5e', NULL),
-  ('019a0001-0000-7000-8000-000000000004','Transit van', NULL, NULL);
+-- the Tacoma now; Sam drives their own Corolla; the van is the business's, its
+-- miles bill as Van mileage, and they pay nobody.
+INSERT INTO vehicle (id, name, owner_id, retired_on, mile_service_id) VALUES
+  ('019a0001-0000-7000-8000-000000000001','Ranger','c41b2fab-5b71-4954-bb86-1bc803daf7ee', current_date - 30, NULL),
+  ('019a0001-0000-7000-8000-000000000002','Tacoma','c41b2fab-5b71-4954-bb86-1bc803daf7ee', NULL, NULL),
+  ('019a0001-0000-7000-8000-000000000003','Corolla','c54bf38d-b83d-422f-af31-14a2a01aee5e', NULL, NULL),
+  ('019a0001-0000-7000-8000-000000000004','Transit van', NULL, NULL, '019a0011-0000-7000-8000-000000000001');
 
 -- Sam's drive today, in the Corolla -- so every month's trips screen has one:
 -- Harbor Light's Woodland office, then the clinic in Elverta, then home -- 57
@@ -368,9 +396,9 @@ INSERT INTO trip_stop (trip_id, seq, site_id) VALUES
   ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 1, '52e62dcd-9dd8-4ddb-a985-a1ad40c24109'),
   ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 2, '75aea465-ad04-43e1-b6b4-d7132872a870');
 INSERT INTO trip_leg (trip_id, seq, miles, entity_id, site_id, rule, service_id) VALUES
-  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 1, 21.0,'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','house_to_a','6d24f906-197c-48c6-9522-b33f242d1c53'),
-  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 2, 22.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','a_to_b','6d24f906-197c-48c6-9522-b33f242d1c53'),
-  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 3, 14.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','b_to_house','6d24f906-197c-48c6-9522-b33f242d1c53');
+  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 1, 21.0,'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','house_to_a',(SELECT id FROM service WHERE reckons_own = 'mileage')),
+  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 2, 22.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','a_to_b',(SELECT id FROM service WHERE reckons_own = 'mileage')),
+  ('d1ecd94f-1c64-409e-89fd-d6f6da437a7c', 3, 14.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','b_to_house',(SELECT id FROM service WHERE reckons_own = 'mileage'));
 
 -- Each stop was for its site's client, and each leg of today's drive names the
 -- stop it drove to; the last is the way home.
@@ -393,7 +421,41 @@ SELECT ts.id, s.entity_id, s.id
   FROM trip_stop ts JOIN site s ON s.id = ts.site_id
  WHERE ts.trip_id = '57bd5f26-036a-4487-af85-2e9e2ac26c38';
 INSERT INTO trip_leg (id, trip_id, seq, miles, entity_id, site_id, rule, service_id)
-VALUES ('5ba955e1-ee5a-438b-9d26-40c097f20716','57bd5f26-036a-4487-af85-2e9e2ac26c38', 1, 28.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','round_trip','6d24f906-197c-48c6-9522-b33f242d1c53');
+VALUES ('5ba955e1-ee5a-438b-9d26-40c097f20716','57bd5f26-036a-4487-af85-2e9e2ac26c38', 1, 28.0,'46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','75aea465-ad04-43e1-b6b4-d7132872a870','round_trip',(SELECT id FROM service WHERE reckons_own = 'mileage'));
+
+-- Avery's visit to Harbor Light's Woodland office a week ago, out and back in
+-- the Tacoma with Sam beside them, with when it left, got there, left and got
+-- back: 32 minutes there and 35 back, which bill as Drive time for the two of
+-- them beside the 42 miles, and pay Avery for driving as well as for the
+-- Tacoma, and Sam for riding along.
+INSERT INTO trip (id, travelled_on, driven_by, created_by, vehicle_id, note,
+                  departed_at, arrived_at, zone)
+VALUES ('019a0009-0000-7000-8000-000000000001', current_date - 7,
+        'c41b2fab-5b71-4954-bb86-1bc803daf7ee','c41b2fab-5b71-4954-bb86-1bc803daf7ee',
+        '019a0001-0000-7000-8000-000000000002', 'The front desk printer',
+        (current_date - 7 + time '08:10') AT TIME ZONE 'America/Los_Angeles',
+        (current_date - 7 + time '11:05') AT TIME ZONE 'America/Los_Angeles',
+        'America/Los_Angeles');
+INSERT INTO trip_stop (id, trip_id, seq, site_id, arrived_at, departed_at)
+VALUES ('019a0009-0000-7000-8000-000000000002','019a0009-0000-7000-8000-000000000001', 1,
+        '52e62dcd-9dd8-4ddb-a985-a1ad40c24109',
+        (current_date - 7 + time '08:42') AT TIME ZONE 'America/Los_Angeles',
+        (current_date - 7 + time '10:30') AT TIME ZONE 'America/Los_Angeles');
+INSERT INTO trip_stop_client (trip_stop_id, entity_id, site_id)
+VALUES ('019a0009-0000-7000-8000-000000000002','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e',
+        '52e62dcd-9dd8-4ddb-a985-a1ad40c24109');
+INSERT INTO trip_leg (trip_id, seq, miles, seconds, entity_id, site_id, rule, service_id, to_stop_id)
+SELECT '019a0009-0000-7000-8000-000000000001', l.seq, l.miles, l.seconds,
+       'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','round_trip',
+       (SELECT id FROM service WHERE reckons_own = l.bills::reckon_service), l.to_stop
+  FROM (VALUES
+    (1, 21.0, NULL::integer, 'mileage',    '019a0009-0000-7000-8000-000000000002'::uuid),
+    (2, 21.0, NULL,          'mileage',    NULL),
+    (3, NULL, 32 * 60,       'drive_time', '019a0009-0000-7000-8000-000000000002'::uuid),
+    (4, NULL, 35 * 60,       'drive_time', NULL)
+  ) AS l(seq, miles, seconds, bills, to_stop);
+INSERT INTO trip_rider (trip_id, user_id)
+VALUES ('019a0009-0000-7000-8000-000000000001','c54bf38d-b83d-422f-af31-14a2a01aee5e');
 
 -- -------------------------------------------------------------- invoices --
 
@@ -415,13 +477,13 @@ INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit, unit_pr
                           taxable, tax_rate_pct, trip_leg_id, time_entry_id, sale_kind_id) VALUES
   ('ed02bc4d-1612-4a45-865a-2b5891620943',1,'service','Field service',1.25,'hour',95.00,118.75,false,0,NULL,NULL,
    (SELECT id FROM sale_kind WHERE code = 'repair')),
-  ('ed02bc4d-1612-4a45-865a-2b5891620943',2,'service','Travel',28.0,'mile',0.66,18.48,false,0,'5ba955e1-ee5a-438b-9d26-40c097f20716',NULL,
+  ('ed02bc4d-1612-4a45-865a-2b5891620943',2,'service','Mileage',28.0,'mile',0.66,18.48,false,0,'5ba955e1-ee5a-438b-9d26-40c097f20716',NULL,
    (SELECT id FROM sale_kind WHERE code = 'travel')),
   ('5aee3c6d-15d5-4856-9b44-4357ea9b901a',1,'service','Network assessment',1,'each',180.00,180.00,false,0,NULL,'7c9a60be-d9be-4472-b06c-415c6a235f35',
    '019a0010-0000-7000-8000-000000000002'),
   ('6f444d02-b482-4506-98fe-ee23f45d26c5',1,'service','Field service',1.5,'hour',95.00,142.50,false,0,NULL,NULL,
    (SELECT id FROM sale_kind WHERE code = 'repair')),
-  ('6f444d02-b482-4506-98fe-ee23f45d26c5',2,'service','Travel',18.0,'mile',0.66,11.88,false,0,NULL,NULL,
+  ('6f444d02-b482-4506-98fe-ee23f45d26c5',2,'service','Mileage',18.0,'mile',0.66,11.88,false,0,NULL,NULL,
    (SELECT id FROM sale_kind WHERE code = 'travel'));
 
 -- Goods lines name the site whose rate taxes them, with where that rate is

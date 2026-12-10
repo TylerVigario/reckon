@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { hours, percent } from '#lib/format.ts';
+	import { allotted, hours, percent, periodSaid } from '#lib/format.ts';
+	import { PERIOD_WORD } from '#lib/agreement-periods.ts';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
 	import Segmented from '#lib/Segmented.svelte';
@@ -9,56 +10,50 @@
 	import { resolve } from '$app/paths';
 
 	/**
-	 * Each retainer's month, the one under way or the last one closed
-	 * (#lib/Segmented): what each charged, what of what it covers was used,
-	 * who answered it and what they were paid for it, and what was kept.
+	 * Each retainer over a period of its own, the one under way or the one just
+	 * closed (#lib/Segmented): what it charged, what of what it covers was
+	 * used, who answered it and what they were paid for it, and what was kept.
 	 */
 	let { data }: PageProps = $props();
-	const mo = $derived(data.month);
 
-	/** Usage, read against what the allotment allows. */
-	const usage = (m: {
-		allotment: string;
-		cap_hours: string | null;
-		hours_used: string;
-		hours_left: string | null;
-	}) =>
-		m.allotment === 'unlimited'
-			? `${hours(m.hours_used, 'allotted')} used of unlimited`
+	/** Usage, read against what the allotment allows, as its service is counted. */
+	const usage = (m: (typeof data.rows)[number]['services'][number]) => {
+		const of = (v: string | null) => allotted(v, m.unit);
+		return m.allotment === 'unlimited'
+			? `${of(m.used)} used of unlimited`
 			: m.allotment === 'capped'
-				? `${hours(m.hours_used, 'allotted')} used of ${hours(m.cap_hours, 'allotted')} · ${hours(m.hours_left, 'allotted')} left`
-				: `${hours(m.hours_used, 'allotted')} used, nothing included`;
+				? `${of(m.used)} used of ${of(m.cap)} · ${of(m.left)} left`
+				: `${of(m.used)} used, nothing included`;
+	};
 </script>
 
 <Top title="Reports" back={resolve('/more')} backLabel="More" />
 
 <div class="pad">
-	<UnderlineNav label="Reports" items={reportTabs('retainers', data.scheduleA)} />
+	<UnderlineNav label="Reports" items={reportTabs('retainers', data)} />
 	<Segmented
-		label="Which month"
+		label="Which period"
 		items={[
+			{ href: resolve('/reports/retainers'), label: 'This period', current: !data.last },
 			{
-				href: resolve('/reports/retainers'),
-				label: data.labels.now,
-				current: !data.last
-			},
-			{
-				href: resolve('/reports/retainers?month=last'),
-				label: data.labels.closed,
+				href: resolve('/reports/retainers?period=last'),
+				label: 'Last period',
 				current: data.last
 			}
 		]}
 	/>
 
-	<section class="box" aria-labelledby="mo-h">
+	<section class="box" aria-labelledby="period-h">
 		<div class="box-h">
-			<h2 class="box-t" id="mo-h">{mo.period.label}</h2>
+			<h2 class="box-t" id="period-h">{data.last ? 'Just closed' : 'Under way'}</h2>
 			<span class="sub">charged · paid out</span>
 		</div>
-		{#each mo.rows as r (r.agreement_id)}
+		{#each data.rows as r (r.agreement_id)}
+			{@const word = PERIOD_WORD[r.interval]}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">{r.client} · {r.site ?? 'the whole client'}</span>
+					<span class="sub">{periodSaid(r.period)}{data.last ? '' : ', so far'}</span>
 					{#each r.services as m (m.service)}
 						<span class="sub">{m.service} · {usage(m)}</span>
 					{:else}
@@ -69,18 +64,18 @@
 							{who.person} · {hours(who.hours, 'allotted')}, {percent(who.share)} of the covered time
 							·
 							{who.paid === null
-								? 'pay not known until the month is charged'
+								? `pay not known until the ${word} is charged`
 								: `${money(who.paid)} for it`}
 						</span>
 					{/each}
-					{#if r.retainer?.state === 'given' || r.retainer?.state === 'uncharged' || r.services.some((m) => m.allotment === 'unlimited')}
+					{#if r.retainer.state === 'given' || r.retainer.state === 'uncharged' || r.services.some((m) => m.allotment === 'unlimited')}
 						<span class="labs">
 							{#if r.services.some((m) => m.allotment === 'unlimited')}
 								<span class="lab acc">Unlimited</span>
 							{/if}
-							{#if r.retainer?.state === 'given'}
-								<span class="lab good">Given freely · {money(r.retainer.charge)} a month</span>
-							{:else if r.retainer?.state === 'uncharged'}
+							{#if r.retainer.state === 'given'}
+								<span class="lab good">Given freely · {money(r.retainer.charge)} a {word}</span>
+							{:else if r.retainer.state === 'uncharged'}
 								<span class="lab warn">Not charged yet</span>
 							{/if}
 						</span>
@@ -100,15 +95,19 @@
 				</span>
 			</div>
 		{:else}
-			<p class="box-row muted">Nothing to meter: no retainer ran in {mo.period.label}.</p>
+			<p class="box-row muted">
+				{data.last
+					? 'Nothing to meter: no retainer has a period just closed.'
+					: 'Nothing to meter: no retainer is running.'}
+			</p>
 		{/each}
-		{#if mo.rows.length}
+		{#if data.rows.length}
 			<div class="box-row line tot">
 				<span class="what"><span class="n">Retainers</span></span>
 				<span class="fig">
-					<span class="v">{money(mo.charged)}</span>
+					<span class="v">{money(data.charged)}</span>
 					<span class="sub">
-						{mo.kept === null ? 'what is kept is not known yet' : `${money(mo.kept)} kept`}
+						{data.kept === null ? 'what is kept is not known yet' : `${money(data.kept)} kept`}
 					</span>
 				</span>
 			</div>

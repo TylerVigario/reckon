@@ -27,7 +27,8 @@ async function madeWith(clientUuid: string) {
  * Nothing else is asked for, because nothing else is needed to exist: a price
  * and a pay rule are each added on the service's own screen,
  * dated from the day they start. An hourly service starts billing to the
- * nearest minute, like every hourly service already does.
+ * nearest minute, like every hourly service already does, and is on the
+ * timer; one charged by the mile is not, since a trip gives it its miles.
  *
  * `code` is the service's internal handle and nobody types it. It is made from
  * the name, and numbered when two names read the same.
@@ -43,7 +44,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const body = await readBody(request);
 	const fields = body?.fields;
 	if (!fields || typeof fields !== 'object' || Array.isArray(fields))
-		return problem('malformed', 400, 'Expected { fields: { name: value }, client_uuid }.');
+		return problem('malformed', 'Expected { fields: { name: value }, client_uuid }.');
 	const clientUuid = typeof body.client_uuid === 'string' ? body.client_uuid : '';
 	if (!UUID.test(clientUuid)) return refuse({ client_uuid: 'The uuid it was added with.' });
 	const had = await madeWith(clientUuid);
@@ -75,6 +76,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 								unit: String(values.unit) as ServiceUnit,
 								sale_kind_id: String(values.sale_kind_id),
 								bill_to_nearest_seconds: values.unit === 'hour' ? 60 : null,
+								// One charged by the mile bills a trip's miles: it is not timed.
+								time_tracked: values.unit !== 'mile',
 								client_uuid: clientUuid
 							})
 							.$if(made, (qb) =>

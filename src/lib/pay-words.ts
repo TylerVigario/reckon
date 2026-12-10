@@ -42,8 +42,9 @@ export function paysWhat(
 
 /**
  * What a vehicle's miles pay, said under it: its owner by the vehicle rule on
- * each service charged by the mile -- "Its miles pay Avery Lind 90% of the line
- * on Travel." -- or nobody for the business's own.
+ * each service charged by the mile, Mileage always among them -- "Its miles
+ * pay Avery Lind 90% of the line on Mileage." -- or nobody for the business's
+ * own.
  */
 export function vehicleWords(
 	owner: string | null,
@@ -55,7 +56,6 @@ export function vehicleWords(
 ): string {
 	if (owner === null)
 		return 'Its miles pay nobody, whoever drives it: the business keeps what they bill.';
-	if (!terms.length) return 'Nothing is charged by the mile yet.';
 	const paid = terms.filter((t) => t.rule !== null);
 	if (!paid.length)
 		return `No vehicle rule on ${terms.map((t) => t.service).join(' or ')} reaches ${owner} yet.`;

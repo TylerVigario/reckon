@@ -1,15 +1,18 @@
 import { Decimal } from '#lib/decimal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { businessToday } from '#lib/server/calendar.ts';
-import { loadAgreements, usedThisMonth } from '#lib/server/valuation/load.ts';
-import { hoursOf } from '#lib/server/valuation/misc.ts';
+import { loadAgreements, usedOf, usedThisPeriod } from '#lib/server/valuation/load.ts';
 import type { PageServerLoad } from './$types';
 
 /**
- * An agreement's Covers tab: each service it covers, its allotment, and the
- * hours this month that fell under it -- at its site, or for a client's
- * agreement, anywhere a site's own does not reach -- and the services it
- * could cover besides.
+ * An agreement's Covers tab: each service it covers, its allotment, and what
+ * of its period under way fell under it (#lib/agreement-periods) -- at its
+ * site, or for a client's agreement, anywhere a site's own does not reach --
+ * counted as the service is charged: hours, or how many of one charged each.
+ * And the services it could cover besides -- not a trip's own, one charged
+ * by the mile or Drive time, which trips bill -- with what each is charged
+ * by, which is what a cap of it counts. Without a period under way, ended or not
+ * started, there is no use to say.
  */
 export const load: PageServerLoad = async ({ parent }) => {
 	const { agreement } = await parent();
@@ -17,12 +20,15 @@ export const load: PageServerLoad = async ({ parent }) => {
 		loadAgreements(db, [agreement.entity_id]),
 		db
 			.selectFrom('service')
-			.select(['id', 'name'])
+			.select(['id', 'name', 'unit'])
 			.where('active', '=', true)
+			// A trip bills its own, miles and drive time; an agreement covers time entered.
+			.where('unit', '<>', 'mile')
+			.where((eb) => eb.or([eb('reckons_own', 'is', null), eb('reckons_own', '<>', 'drive_time')]))
 			.orderBy('name')
 			.execute()
 	]);
-	const used = await usedThisMonth(db, theirs, businessToday());
+	const used = (await usedThisPeriod(db, theirs, businessToday())).get(agreement.id);
 	const names = new Map(services.map((s) => [s.id, s.name]));
 	const mine = theirs.find((a) => a.id === agreement.id)!;
 	const missing = mine.services.filter((s) => !names.has(s.serviceId)).map((s) => s.serviceId);
@@ -37,11 +43,15 @@ export const load: PageServerLoad = async ({ parent }) => {
 		.map((s) => ({
 			service_id: s.serviceId,
 			service: names.get(s.serviceId) ?? '',
+			unit: s.unit,
 			allotment: s.allotment,
-			included_hours: s.includedHours,
+			included: s.included,
 			overage: s.overage,
-			pooled: s.allotment === 'capped' ? Decimal.from(s.includedHours ?? '0').toFixed(2) : null,
-			used: hoursOf(used.get(`${agreement.id}:${s.serviceId}`) ?? 0)
+			pooled:
+				s.allotment === 'capped'
+					? Decimal.from(s.included ?? '0').toFixed(s.unit === 'each' ? 0 : 2)
+					: null,
+			used: used ? usedOf(used.get(s.serviceId), s.unit) : null
 		}))
 		.sort((x, y) => (x.service < y.service ? -1 : x.service > y.service ? 1 : 0));
 	return {

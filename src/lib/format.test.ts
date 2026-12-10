@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+	allotted,
 	clock,
 	clockSample,
+	count,
 	dated,
 	datedAt,
 	day,
 	dayRange,
-	count,
 	daysAgo,
 	elapsed,
 	fiscalYear,
@@ -16,21 +17,24 @@ import {
 	fullDay,
 	hours,
 	hoursBadge,
-	workedTimes,
-	secondsAsHours,
 	increment,
+	levied,
 	miles,
+	radius,
 	monthName,
 	monthOf,
 	names,
 	pct,
 	percent,
+	periodSaid,
 	quantity,
-	levied,
 	readLocaleFrom,
+	secondsAsHours,
 	span,
 	todayIn,
+	took,
 	weekdayName,
+	workedTimes,
 	zoneName
 } from './format.ts';
 
@@ -193,10 +197,29 @@ describe('hours', () => {
 	});
 });
 
+describe('allotted', () => {
+	it('is hours to two places for a service charged by time', () => {
+		expect(allotted('2.5', 'hour')).toBe('2.50 hr');
+		expect(allotted('6', 'mile')).toBe('6.00 hr');
+	});
+
+	it('is how many times for one charged each, one being one', () => {
+		expect(allotted('1', 'each')).toBe('1 time');
+		expect(allotted('2.00', 'each')).toBe('2 times');
+		expect(allotted('0', 'each')).toBe('0 times');
+		expect(allotted(null, 'each')).toBe(ABSENT);
+	});
+});
+
 describe('miles', () => {
 	it('driven to the tenth, a distance to the mile', () => {
 		expect(miles('57')).toBe('57.0 mi');
 		expect(miles('63.6', 'distance')).toBe('64 mi');
+	});
+	it('a free radius to the tenth where it has one, said in full', () => {
+		expect(radius('15.0')).toBe('15 miles');
+		expect(radius('12.5')).toBe('12.5 miles');
+		expect(radius('1.0')).toBe('1 mile');
 	});
 });
 
@@ -270,6 +293,16 @@ describe('the dates, in British English', () => {
 		// A range's dash sits between thin spaces, as Intl writes one.
 		expect(span('2026-10-01', '2026-10-04')).toBe('1\u2009–\u20094 Oct 2026');
 		expect(span('2025-07-01', '2026-06-30')).toBe('1 Jul 2025\u2009–\u200930 Jun 2026');
+	});
+
+	it('says a run of days by its month where it is one, and otherwise by its days', () => {
+		expect(periodSaid({ start: '2026-09-01', end: '2026-09-30' })).toBe('September 2026');
+		expect(periodSaid({ start: '2026-07-01', end: '2026-09-30' })).toBe(
+			'1 Jul\u2009–\u200930 Sept 2026'
+		);
+		expect(periodSaid({ start: '2026-09-15', end: '2026-10-14' })).toBe(
+			'15 Sept\u2009–\u200914 Oct 2026'
+		);
 	});
 
 	it('names a day of the week', () => {
@@ -432,5 +465,13 @@ describe('names', () => {
 	it('lists a crew as the locale does', () => {
 		expect(names(['Avery Lind', 'Sam Ortega'])).toBe('Avery Lind and Sam Ortega');
 		expect(names(['Avery', 'Sam', 'Jordan'])).toBe('Avery, Sam, and Jordan');
+	});
+});
+
+describe('how long a drive took', () => {
+	it('is said to the minute, in hours once it runs past one', () => {
+		expect(took(34 * 60 + 20)).toBe('34 min');
+		expect(took(65 * 60)).toBe('1 hr, 5 min');
+		expect(took(20)).toBe('0 min');
 	});
 });

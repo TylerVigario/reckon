@@ -4,27 +4,28 @@ import { db } from './db/index.ts';
 import { businessToday } from './calendar.ts';
 import { moneyPlaces } from './business.ts';
 import type { Period } from './periods.ts';
-import { agreementFor, team } from './valuation/entries.ts';
+import { team, type Agreement } from './valuation/entries.ts';
 import {
 	entryColumns,
+	fellUnder,
 	loadAgreements,
 	loadCatalogue,
-	taxOfInvoices,
 	valueEntries,
 	valueLegs
 } from './valuation/load.ts';
 import { billedAmount, jobRate, priceOn } from './valuation/pricing.ts';
 import { ruleOn, timePay } from './valuation/pay.ts';
 import { lastConfirmed, rateIsStale } from './stale.ts';
-import type { TaxLevel } from './db/database.ts';
 import type { TaxPiece } from './db/tax-pieces.ts';
-import { inLevelOrder } from './valuation/tax.ts';
+import { chargedOn, type Collected } from './sales-tax.ts';
 import { dated, daysAgo, names } from '#lib/format.ts';
 import { crewNames } from './choices.ts';
-import { townsOf } from './trips.ts';
+import { riderNames, ridersOf, townsOf } from './trips.ts';
 import { owed, recordedFor } from './pay.ts';
 import { PAID_AS_ORDER, type PaidAs } from '#lib/pay-words.ts';
 import { Ratio } from '#lib/decimal.ts';
+import { lastClosed, periodOn, type AgreementPeriod } from '#lib/agreement-periods.ts';
+import type { BillingInterval } from './db/database.ts';
 
 /**
  * The three things somebody outside the business asks for, and the one thing
@@ -222,85 +223,27 @@ export async function scheduleA(p: Period): Promise<ScheduleA> {
 	};
 }
 
-export type Obligation = {
-	charged: string;
-	/** Who levied what was charged: federal, then state, then local, each by name. */
-	levied: { level: TaxLevel; jurisdiction: string; amount: string }[];
-	remitted: string;
-	outstanding: string;
-	filings: {
-		id: string;
-		period_start: string;
-		period_end: string;
-		filed_on: string | null;
-		paid_on: string | null;
-		amount: string;
-		reference: string | null;
-	}[];
-};
-
 /**
- * What was collected on somebody else's behalf in one state, what has been
- * handed over to it, and the difference.
- *
- * TAX CHARGED IS NOT INCOME. It is held briefly and then passed on, so the
- * only figure that means anything is what is still held -- and that cannot be
- * derived from invoices alone, because whether a return was paid is a fact
- * about the world. tax_remittance records it; this subtracts.
+ * What was collected on somebody else's behalf in one state over a period, and
+ * who levied it (#lib/server/sales-tax chargedOn). What has been handed over,
+ * and what is still held, are each state's whole, not a period's.
  *
  * ACCRUAL, not cash: the obligation arises when the invoice is raised, not
  * when the client pays. That is the basis a sent invoice already implies, and
  * billing a client for tax while claiming not to owe it yet is the position
  * that goes wrong under audit.
  */
-export async function taxObligation(p: Period, state: string): Promise<Obligation> {
-	const places = await moneyPlaces();
+export async function collectedIn(p: Period, state: string): Promise<Collected> {
 	const raised = await db
 		.selectFrom('invoice')
 		.select('id')
 		.where('status', '=', 'sent')
 		.where((eb) => eb.between('issued_on', p.start, p.end))
 		.execute();
-	const taxes = [
-		...(
-			await taxOfInvoices(
-				db,
-				raised.map((r) => r.id),
-				state
-			)
-		).values()
-	];
-
-	const filings = await db
-		.selectFrom('tax_remittance')
-		.select(['id', 'period_start', 'period_end', 'filed_on', 'paid_on', 'amount', 'reference'])
-		.where('state', '=', state)
-		.where('period_start', '<=', p.end)
-		.where('period_end', '>=', p.start)
-		.orderBy('period_start')
-		.execute();
-
-	const charged = sum(taxes.map((x) => x.tax));
-	const remitted = sum(filings.map((f) => f.amount));
-	return {
-		charged: charged.toFixed(places),
-		levied: [
-			...Map.groupBy(
-				taxes.flatMap((x) => x.levied),
-				(p) => `${p.level} ${p.jurisdiction} ${p.kind ?? ''}`
-			).values()
-		]
-			.map((ps) => ({
-				level: ps[0].level,
-				jurisdiction: ps[0].jurisdiction,
-				kind: ps[0].kind,
-				amount: sum(ps.map((p) => p.tax)).toFixed(places)
-			}))
-			.sort(inLevelOrder),
-		remitted: remitted.toFixed(places),
-		outstanding: charged.sub(remitted).toFixed(places),
-		filings
-	};
+	return chargedOn(
+		raised.map((r) => r.id),
+		state
+	);
 }
 
 /** Who was paid for a job or a trip, and the day (0026). */
@@ -310,6 +253,8 @@ export type PayJob = {
 	job: string;
 	worked_on: string;
 	crew: string;
+	/** Charged to the client; not, for work given or the business's own. */
+	billable: boolean;
 	who: string | null;
 	heads: number;
 	hours: string;
@@ -337,7 +282,10 @@ export type PersonOwed = {
 	last: { paid_on: string; total: string; how: string } | null;
 };
 
-/** A trip's miles, and what they paid the vehicle they were driven in. */
+/**
+ * A trip's miles, and what they paid the vehicle they were driven in; and its
+ * time, where it was recorded, and what it paid everyone in the vehicle.
+ */
 export type PayTrip = {
 	trip_id: string;
 	job: string;
@@ -346,8 +294,21 @@ export type PayTrip = {
 	/** Whose the vehicle is; null for the business's, or for none recorded. */
 	owner: string | null;
 	miles: string;
+	/** Who drove it, who rode beside them, and the seconds of its time recorded: 0 for none. */
+	driver: string | null;
+	riders: string[];
+	seconds: number;
 	earned: string | null;
+	/** All it pays: the vehicle and everyone in it. */
 	paid: string | null;
+	vehicle_paid: string | null;
+	/** What its time paid everyone in it, once each of them is known. */
+	drive_paid: string | null;
+	/**
+	 * What its time paid each of them, whoever drove first, and what as: as a
+	 * payment recorded it, or as their role says. None where no time was recorded.
+	 */
+	drive: { paid: string | null; paid_as: PaidAs | null }[];
 	kept: string | null;
 	recorded: string | null;
 	paid_by: PaidBy[];
@@ -359,10 +320,14 @@ export type PayOwed = {
 	trips: PayTrip[];
 	/** What payments recorded, of what is due. */
 	recorded: string;
-	due: string;
-	/** `due`, by what it pays; null for pay whose role has not said. */
+	/** Null when any job's or trip's pay is not known: see `unknown`. */
+	due: string | null;
+	/** `due`, by what it pays; null for pay whose role has not said. Empty when `due` is not known. */
 	due_as: { paid_as: PaidAs | null; amount: string }[];
-	kept: string;
+	/** Null when any job's or trip's is not known. */
+	kept: string | null;
+	/** How many jobs and trips no rule pays: owed, at a figure nobody can say. */
+	unknown: number;
 	rates: HourNow[];
 };
 
@@ -373,7 +338,18 @@ const sumKnown = (xs: (Decimal | null)[]) => {
 };
 
 /**
+ * Added up, or null when any part is not known: a sum that quietly counts an
+ * unknown as nothing understates what it adds up.
+ */
+const sumAll = (xs: readonly (Decimal | string | null)[]) =>
+	xs.every((x) => x !== null) ? sum(xs) : null;
+
+/**
  * What the business owes its people for a month's work, resolved per job per day.
+ *
+ * Every piece of work a rule pays is in it: billable, not billable, and the
+ * business's own, with no client -- what each person is owed counts them all
+ * (#lib/server/pay owed), so the month does too.
  *
  * Every figure is the valuation's: each entry priced and paid by the price and
  * the rules in force ON THE DAY it was worked, not today's. Re-pricing August
@@ -382,23 +358,26 @@ const sumKnown = (xs: (Decimal | null)[]) => {
  *
  * What a job EARNED is what it bills by the hour plus, for hours a retainer
  * covered, its share of what the retainer charged -- so a covered job is not a
- * job that brought in nothing. Pay is per head: a team entry pays everybody on
- * it, each by their own rule, so subtracting it gives what the business keeps.
+ * job that brought in nothing -- and nothing for work not billable. Pay is per
+ * head: a team entry pays everybody on it, each by their own rule, so
+ * subtracting it gives what the business keeps.
+ *
+ * Pay nobody can say is not known, never $0.00: a job where anyone on it has
+ * no rule, and the month's pay due and what it kept once any job or trip is.
  */
 export async function payOwed(p: Period): Promise<PayOwed> {
 	const places = await moneyPlaces();
 	const entries = await db
 		.selectFrom('time_entry')
-		.innerJoin('entity', 'entity.id', 'time_entry.entity_id')
+		.leftJoin('entity', 'entity.id', 'time_entry.entity_id')
 		.leftJoin('site', 'site.id', 'time_entry.site_id')
 		.leftJoin('user', 'user.id', 'time_entry.worked_by')
 		.select((eb) => [
 			...entryColumns,
-			eb.fn.coalesce('site.display', 'entity.name').as('place'),
+			eb.fn.coalesce('site.display', 'entity.name', eb.val('Internal')).as('place'),
 			'user.name as who',
 			crewNames(eb.ref('time_entry.id')).as('teamNames')
 		])
-		.where('time_entry.billable', '=', true)
 		.where((eb) => eb.between('time_entry.worked_on', p.start, p.end))
 		// In the order the work was done, so jobs of one day and place keep it.
 		.orderBy('time_entry.worked_on')
@@ -429,9 +408,9 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 		v && !v.isZero() && dueAs.set(as, (dueAs.get(as) ?? Decimal.ZERO).add(v));
 
 	// One row per job per day. What makes it one job is everything that prices
-	// it: the client, the place, the service, and who worked it -- one person, or
-	// the crew a team entry names. Two of those differing is two jobs, however
-	// near each other they happened.
+	// it: the client, the place, the service, whether it is billed, and who
+	// worked it -- one person, or the crew a team entry names. Two of those
+	// differing is two jobs, however near each other they happened.
 	const groups = new Map<string, typeof entries>();
 	for (const e of entries) {
 		const key = [
@@ -442,13 +421,14 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 			e.who,
 			e.serviceId,
 			e.entityId,
+			e.billable,
 			e.workedBy
 		].join('\u0000');
 		groups.set(key, [...(groups.get(key) ?? []), e]);
 	}
 	const jobs: PayJob[] = [...groups.values()].map((es) => {
 		const w = es.map((e) => worth.get(e.id)!);
-		const earned = sumKnown(w.map((x) => x.earned));
+		const earned = sumAll(w.map((x) => x.earned));
 		// Each person's pay on each entry: as a payment recorded it, or as it
 		// works out now.
 		const shares = es.flatMap((e) =>
@@ -460,12 +440,13 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 		);
 		for (const x of shares)
 			owe(x.kept?.paidAs ?? paysAs.get(x.userId) ?? null, x.kept?.amount ?? x.live);
-		const paid = sumKnown(shares.map((x) => x.kept?.amount ?? x.live));
+		const paid = sumAll(shares.map((x) => x.kept?.amount ?? x.live));
 		const kept = shares.filter((x) => x.kept).map((x) => x.kept!);
 		return {
 			job: es[0].place,
 			worked_on: es[0].workedOn,
 			crew: es[0].crew,
+			billable: es[0].billable,
 			who: es[0].crew === 'team' ? names(es[0].teamNames) : es[0].who,
 			heads: Math.max(...w.map((x) => x.heads)),
 			hours: Ratio.of(es.reduce((n, e) => n + e.seconds, 0))
@@ -474,34 +455,38 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 				.toString(),
 			earned: earned?.toFixed(places) ?? null,
 			paid: paid?.toFixed(places) ?? null,
-			kept: earned && paid ? earned.sub(paid).toFixed(places) : null,
+			kept: earned !== null && paid !== null ? earned.sub(paid).toFixed(places) : null,
 			recorded: kept.length ? sum(kept.map((k) => k.amount)).toFixed(places) : null,
 			paid_by: paidBy(kept, first)
 		};
 	});
 	jobs.sort((a, b) => a.worked_on.localeCompare(b.worked_on) || a.job.localeCompare(b.job));
-	const trips = await tripsPaid(p, places, first);
-	for (const x of trips) owe('reimbursement', x.paid === null ? null : Decimal.from(x.paid));
+	const trips = await tripsPaid(p, places, first, paysAs);
+	for (const x of trips) {
+		owe('reimbursement', x.vehicle_paid === null ? null : Decimal.from(x.vehicle_paid));
+		for (const d of x.drive) owe(d.paid_as, d.paid === null ? null : Decimal.from(d.paid));
+	}
+	const all = [...jobs, ...trips];
+	const due = sumAll(all.map((j) => j.paid));
+	const kept = sumAll(all.map((j) => j.kept));
 
 	return {
 		people: await peopleOwed(places),
 		jobs,
 		trips,
 		recorded: sumMoney(
-			[...jobs, ...trips].map((j) => j.recorded),
+			all.map((j) => j.recorded),
 			places
 		),
-		due: sumMoney(
-			[...jobs, ...trips].map((j) => j.paid),
-			places
-		),
-		kept: sumMoney(
-			[...jobs, ...trips].map((j) => j.kept),
-			places
-		),
-		due_as: [...dueAs]
-			.sort(([a], [b]) => orderOf(a) - orderOf(b))
-			.map(([paid_as, v]) => ({ paid_as, amount: v.toFixed(places) })),
+		due: due?.toFixed(places) ?? null,
+		due_as:
+			due === null
+				? []
+				: [...dueAs]
+						.sort(([a], [b]) => orderOf(a) - orderOf(b))
+						.map(([paid_as, v]) => ({ paid_as, amount: v.toFixed(places) })),
+		kept: kept?.toFixed(places) ?? null,
+		unknown: all.filter((j) => j.paid === null).length,
 		rates: await anHourNow()
 	};
 }
@@ -513,17 +498,20 @@ const orderOf = (as: PaidAs | null) =>
 /**
  * The month's trips, each with what its legs billed and what they paid the
  * vehicle's owner (0024): nothing for the business's own, and not known for a
- * trip that does not say what it was driven in.
+ * trip that does not say what it was driven in. And what its time paid each
+ * person in the vehicle (#222), where its time was recorded.
  */
 async function tripsPaid(
 	p: Period,
 	places: number,
-	first: ReadonlyMap<string, string>
+	first: ReadonlyMap<string, string>,
+	paysAs: ReadonlyMap<string, PaidAs | null>
 ): Promise<PayTrip[]> {
 	const found = await db
 		.selectFrom('trip')
 		.leftJoin('vehicle', 'vehicle.id', 'trip.vehicle_id')
 		.leftJoin('user as owner', 'owner.id', 'vehicle.owner_id')
+		.innerJoin('user as driver', 'driver.id', 'trip.driven_by')
 		.select((eb) => [
 			'trip.id',
 			'trip.travelled_on',
@@ -531,7 +519,11 @@ async function tripsPaid(
 			'trip.vehicle_id',
 			'vehicle.name as vehicle',
 			'vehicle.owner_id',
-			'owner.name as owner'
+			'owner.name as owner',
+			'trip.driven_by',
+			'driver.name as driver',
+			ridersOf(eb.ref('trip.id')).as('rider_ids'),
+			riderNames(eb.ref('trip.id')).as('riders')
 		])
 		.where((eb) => eb.between('trip.travelled_on', p.start, p.end))
 		.orderBy('trip.travelled_on')
@@ -545,7 +537,9 @@ async function tripsPaid(
 			'trip_id as tripId',
 			'service_id as serviceId',
 			'entity_id as entityId',
-			'miles'
+			'site_id as siteId',
+			'miles',
+			'seconds'
 		])
 		.where('trip_id', '=', (eb) => eb.fn.any(eb.val(found.map((f) => f.id))))
 		.execute();
@@ -557,7 +551,8 @@ async function tripsPaid(
 				...l,
 				travelledOn: f.travelled_on,
 				vehicleId: f.vehicle_id,
-				vehicleOwnerId: f.owner_id
+				vehicleOwnerId: f.owner_id,
+				aboard: [f.driven_by, ...f.rider_ids]
 			};
 		})
 	);
@@ -567,27 +562,55 @@ async function tripsPaid(
 	);
 	return found.map((f) => {
 		const mine = legs.filter((l) => l.tripId === f.id);
-		const earned = sumKnown(mine.map((l) => worth.get(l.id)?.billed ?? null));
-		const pays = mine.map((l) => worth.get(l.id)?.paid ?? null);
-		// As a payment recorded it, or as it works out now.
-		const kept = f.owner_id ? recorded.get(`${f.owner_id}:${f.id}`) : undefined;
-		const paid = kept
-			? kept.amount
-			: pays.length && pays.every((x) => x !== null)
-				? sum(pays)
-				: null;
+		const miled = mine.filter((l) => l.miles !== null);
+		const timed = mine.filter((l) => l.seconds !== null);
+		// A leg nobody caused bills nothing, as the trip's own form counts it
+		// (#lib/server/trip-worth).
+		const earned = sumAll(
+			mine.map((l) => (l.entityId ? (worth.get(l.id)?.billed ?? null) : Decimal.ZERO))
+		);
+		// Each as a payment recorded it, or as it works out now.
+		const live = (ls: typeof mine) => {
+			const pays = ls.map((l) => worth.get(l.id)?.paid ?? null);
+			return pays.length && pays.every((x) => x !== null) ? sum(pays) : null;
+		};
+		const vehicleKept = f.owner_id ? recorded.get(`${f.owner_id}:${f.id}`) : undefined;
+		const vehiclePaid = vehicleKept ? vehicleKept.amount : live(miled);
+		// Its time, to each of them: as a payment recorded it, or as it works out now.
+		const drive = timed.length
+			? [f.driven_by, ...f.rider_ids].map((u) => {
+					const was = recorded.get(`${u}:drive:${f.id}`);
+					const pays = timed.map(
+						(l) => worth.get(l.id)?.each.find((e) => e.userId === u)?.paid ?? null
+					);
+					return {
+						was,
+						paid: was ? was.amount : pays.every((x) => x !== null) ? sum(pays) : null,
+						paid_as: was?.paidAs ?? paysAs.get(u) ?? null
+					};
+				})
+			: [];
+		const drivePaid = drive.every((d) => d.paid !== null) ? sum(drive.map((d) => d.paid)) : null;
+		const paid = vehiclePaid && drivePaid ? vehiclePaid.add(drivePaid) : null;
+		const kept = [vehicleKept, ...drive.map((d) => d.was)].filter((k) => k !== undefined);
 		return {
 			trip_id: f.id,
 			job: f.towns ?? 'No stops recorded',
 			worked_on: f.travelled_on,
 			vehicle: f.vehicle,
 			owner: f.owner,
-			miles: sum(mine.map((l) => l.miles)).toFixed(2),
+			miles: sum(miled.map((l) => l.miles)).toFixed(2),
+			driver: f.driver,
+			riders: f.riders,
+			seconds: timed.reduce((n, l) => n + (l.seconds ?? 0), 0),
 			earned: earned?.toFixed(places) ?? null,
 			paid: paid?.toFixed(places) ?? null,
-			kept: earned && paid ? earned.sub(paid).toFixed(places) : null,
-			recorded: kept ? kept.amount.toFixed(places) : null,
-			paid_by: paidBy(kept ? [kept] : [], first)
+			vehicle_paid: vehiclePaid?.toFixed(places) ?? null,
+			drive_paid: timed.length ? (drivePaid?.toFixed(places) ?? null) : null,
+			drive: drive.map((d) => ({ paid: d.paid?.toFixed(places) ?? null, paid_as: d.paid_as })),
+			kept: earned !== null && paid !== null ? earned.sub(paid).toFixed(places) : null,
+			recorded: kept.length ? sum(kept.map((k) => k.amount)).toFixed(places) : null,
+			paid_by: paidBy(kept, first)
 		};
 	});
 }
@@ -789,12 +812,17 @@ export async function anHourNow(): Promise<HourNow[]> {
 	);
 }
 
+/**
+ * One service's use of an agreement in a period, counted as the service is
+ * charged: hours, or how many of one charged each (`unit`).
+ */
 export type MeteredService = {
 	service: string;
+	unit: Agreement['services'][number]['unit'];
 	allotment: string;
-	cap_hours: string | null;
-	hours_used: string;
-	hours_left: string | null;
+	cap: string | null;
+	used: string;
+	left: string | null;
 };
 
 export type Responder = {
@@ -809,13 +837,17 @@ export type MeterRow = {
 	client: string;
 	// The one site the agreement is for, or null for the client as a whole.
 	site: string | null;
+	interval: BillingInterval;
+	// Its own period metered (#lib/agreement-periods): the one under way, or the
+	// one just closed.
+	period: { start: string; end: string };
 	services: MeteredService[];
 	responders: Responder[];
-	// The retainer's own charge for the month: made, given, or not made yet.
+	// The retainer's own charge for the period: made, given, or not made yet.
 	retainer: {
 		state: 'charged' | 'given' | 'uncharged';
 		amount: string;
-		// What it charges at its price -- what a given month was worth.
+		// What it charges at its price -- what a given period was worth.
 		charge: string;
 	};
 	charged: string;
@@ -830,9 +862,14 @@ export type RetainerMeter = {
 };
 
 /**
- * What each agreement covered in a month, and what it earned -- one row an
- * agreement, so a practice's own pool and one office's agreement are metered
- * apart, as they are agreed apart.
+ * What each agreement covered in a period of its own, and what it earned --
+ * one row an agreement, so a practice's own pool and one office's agreement
+ * are metered apart, as they are agreed apart. `which` is the period under way
+ * on the business's today, or the one just closed (#lib/agreement-periods): a
+ * quarter's charge is counted once and its use read against the quarter's
+ * cap, and an agreement that bills on the 15th is metered from the 15th. Use
+ * is counted as its service is charged: hours, or how many times of one
+ * charged each.
  *
  * A retainer meters even when it is unlimited. That is the whole point of the
  * screen: at a flat price, hours used is the only way to tell whether the
@@ -849,8 +886,9 @@ export type RetainerMeter = {
  * because it is what their pay was worked out from. Pay that depends on a
  * period not yet charged is not known, and says so rather than reading $0.
  */
-export async function retainerMeter(p: Period): Promise<RetainerMeter> {
-	const running = await db
+export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMeter> {
+	const today = businessToday();
+	const named = await db
 		.selectFrom('agreement')
 		.innerJoin('entity', 'entity.id', 'agreement.entity_id')
 		.leftJoin('site', 'site.id', 'agreement.site_id')
@@ -861,60 +899,51 @@ export async function retainerMeter(p: Period): Promise<RetainerMeter> {
 			'entity.name as client',
 			'site.display as site'
 		])
-		.where('agreement.starts_on', '<=', p.end)
-		.where((eb) =>
-			eb.or([eb('agreement.ends_on', 'is', null), eb('agreement.ends_on', '>=', p.start)])
-		)
-		// A client's renewals at one place, newest first, as the rows keep them.
-		.orderBy('agreement.starts_on', 'desc')
-		.orderBy('agreement.id')
 		.execute();
-	if (!running.length) return { rows: [], charged: '0.00', paid: '0.00', kept: '0.00' };
+	const agreements = await loadAgreements(db, [...new Set(named.map((a) => a.entity_id))]);
+	const windows = new Map<string, AgreementPeriod<Agreement['periods'][number]>>();
+	for (const a of agreements) {
+		const p = which === 'now' ? periodOn(a, a.periods, today) : lastClosed(a, a.periods, today);
+		if (p) windows.set(a.id, p);
+	}
+	if (!windows.size) return { rows: [], charged: '0.00', paid: '0.00', kept: '0.00' };
 
-	const entityIds = [...new Set(running.map((r) => r.entity_id))];
-	const [agreements, entries, serviceNames, names, places] = await Promise.all([
-		loadAgreements(db, entityIds),
-		db
-			.selectFrom('time_entry')
-			.select(entryColumns)
-			.where('time_entry.entity_id', '=', (eb) => eb.fn.any(eb.val(entityIds)))
-			.where((eb) => eb.between('time_entry.worked_on', p.start, p.end))
-			.execute(),
+	const [fell, serviceNames, names, places] = await Promise.all([
+		fellUnder(db, agreements, windows),
 		db.selectFrom('service').select(['id', 'name']).execute(),
 		db.selectFrom('user').select(['id', 'name']).execute(),
 		moneyPlaces()
 	]);
 	const serviceName = new Map(serviceNames.map((s) => [s.id, s.name]));
 	const personName = new Map(names.map((u) => [u.id, u.name]));
-	const worth = await valueEntries(db, entries);
-
-	// The agreement each of the month's hours falls under, by the same rule the
-	// valuation covers it by: its site's first, then the client's.
-	const fell = new Map<string, typeof entries>();
-	for (const e of entries) {
-		const hit = agreementFor(e, agreements);
-		if (hit) fell.set(hit.a.id, [...(fell.get(hit.a.id) ?? []), e]);
-	}
+	const worth = await valueEntries(db, [...fell.values()].flat());
 
 	const rows: MeterRow[] = [];
-	for (const r of running) {
-		const a = agreements.find((x) => x.id === r.id)!;
-		const mine = fell.get(r.id) ?? [];
+	for (const a of agreements) {
+		const period = windows.get(a.id);
+		if (!period) continue;
+		const r = named.find((x) => x.id === a.id)!;
+		const mine = fell.get(a.id) ?? [];
 
 		const lines = a.services.map((s) => {
 			const es = mine.filter((e) => e.serviceId === s.serviceId);
 			const ws = es.map((e) => worth.get(e.id)!);
-			const hours = Ratio.of(es.reduce((n, e) => n + e.seconds, 0))
-				.div(3600)
-				.round(2);
-			const cap = s.allotment === 'capped' ? Decimal.from(s.includedHours ?? '0') : null;
+			const shown = s.unit === 'each' ? 0 : 2;
+			const used =
+				s.unit === 'each'
+					? Decimal.from(es.length)
+					: Ratio.of(es.reduce((n, e) => n + e.seconds, 0))
+							.div(3600)
+							.round(2);
+			const cap = s.allotment === 'capped' ? Decimal.from(s.included ?? '0') : null;
 			return {
 				metered: {
 					service: serviceName.get(s.serviceId) ?? '',
+					unit: s.unit,
 					allotment: s.allotment,
-					cap_hours: cap?.toFixed(2) ?? null,
-					hours_used: hours.toFixed(2),
-					hours_left: cap ? Decimal.max(cap.sub(hours), Decimal.ZERO).toFixed(2) : null
+					cap: cap?.toFixed(shown) ?? null,
+					used: used.toFixed(shown),
+					left: cap ? Decimal.max(cap.sub(used), Decimal.ZERO).toFixed(shown) : null
 				},
 				billed: sum(es.filter((e) => e.billable).map((e) => worth.get(e.id)!.billed)),
 				paid: sum(ws.map((w) => w.paid)),
@@ -923,12 +952,11 @@ export async function retainerMeter(p: Period): Promise<RetainerMeter> {
 		});
 
 		// The agreement's own charge for the period, which is what the client
-		// pays whether they call or not. It is charged in advance, so a month
+		// pays whether they call or not. It is charged in advance, so a period
 		// under way already has one -- unless it was given, or nobody has charged
 		// it yet.
-		const periods = a.periods.filter((x) => x.periodStart <= p.end && x.periodEnd >= p.start);
-		const amount = sum(periods.map((x) => x.amount));
-		const given = periods.length > 0 && periods.every((x) => x.given);
+		const row = period.charged;
+		const amount = row ? Decimal.from(row.amount) : Decimal.ZERO;
 
 		// Everyone who worked covered time under it, and their share of it in
 		// person-hours: a team hour is one each.
@@ -957,13 +985,15 @@ export async function retainerMeter(p: Period): Promise<RetainerMeter> {
 			}));
 
 		rows.push({
-			agreement_id: r.id,
+			agreement_id: a.id,
 			client: r.client,
 			site: r.site,
+			interval: a.interval,
+			period: { start: period.start, end: period.end },
 			services: lines.map((l) => l.metered).sort((x, y) => x.service.localeCompare(y.service)),
 			responders,
 			retainer: {
-				state: periods.length === 0 ? 'uncharged' : given ? 'given' : 'charged',
+				state: !row ? 'uncharged' : row.given ? 'given' : 'charged',
 				amount: amount.toFixed(places),
 				charge: Decimal.from(r.price).toFixed(places)
 			},
@@ -971,10 +1001,19 @@ export async function retainerMeter(p: Period): Promise<RetainerMeter> {
 			paid: lines.some((l) => l.payUnknown) ? null : sum(lines.map((l) => l.paid)).toFixed(places)
 		});
 	}
+	// By client, the client's own before its sites', and a client's renewals
+	// at one place the newest first.
 	rows.sort(
 		(x, y) =>
 			x.client.localeCompare(y.client) ||
-			(x.site === null ? -1 : y.site === null ? 1 : x.site.localeCompare(y.site))
+			(x.site === null
+				? y.site === null
+					? 0
+					: -1
+				: y.site === null
+					? 1
+					: x.site.localeCompare(y.site)) ||
+			y.period.start.localeCompare(x.period.start)
 	);
 
 	const charged = sum(rows.map((r) => r.charged));

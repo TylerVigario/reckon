@@ -43,12 +43,18 @@
 	});
 	const choices = $derived({
 		...data,
-		services: servicesAdded(data.services, held ?? [], (s) => ({
-			id: s.client_uuid,
-			name: s.fields.name,
-			unit: s.fields.unit as (typeof data.services)[number]['unit'],
-			bill_to_nearest_seconds: s.fields.unit === 'hour' ? 60 : null
-		})),
+		services: servicesAdded(
+			data.services,
+			held ?? [],
+			(s) => ({
+				id: s.client_uuid,
+				name: s.fields.name,
+				unit: s.fields.unit as (typeof data.services)[number]['unit'],
+				bill_to_nearest_seconds: s.fields.unit === 'hour' ? 60 : null
+			}),
+			// One charged by the mile is a trip's, and not timed.
+			(s) => s.fields.unit !== 'mile'
+		),
 		prices: pricesAdded(data.prices, held ?? [], data.people.length)
 	});
 

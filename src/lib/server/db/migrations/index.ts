@@ -23,6 +23,15 @@ import * as aPersonTypesAreasAndPlacesSites from './20261118T2031Z_a_person_type
 import * as kindsOfSale from './20261120T0048Z_kinds_of_sale.ts';
 import * as aLinesTaxSetByHand from './20261120T2227Z_a_line_s_tax_set_by_hand.ts';
 import * as aPieceForOneKind from './20261121T1701Z_a_piece_for_one_kind.ts';
+import * as aClientIsExemptInAState from './20261125T0423Z_a_client_is_exempt_in_a_state.ts';
+import * as aReturnAndAPayment from './20261127T0216Z_a_return_and_a_payment.ts';
+import * as aCapCountsWhatItsServiceChargesBy from './20261128T1950Z_a_cap_counts_what_its_service_charges_by.ts';
+import * as mileageIsReckonsOwn from './20261129T2344Z_mileage_is_reckons_own.ts';
+import * as driveTimeIsAWord from './20261130T0129Z_drive_time_is_a_word.ts';
+import * as aDriveTakesTime from './20261130T0130Z_a_drive_takes_time.ts';
+import * as everyoneInTheVehicle from './20261201T0600Z_everyone_in_the_vehicle.ts';
+import * as aFreeRadius from './20261201T1500Z_a_free_radius.ts';
+import * as aVehicleSOwnMileage from './20261209T0417Z_a_vehicle_s_own_mileage.ts';
 
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261117T1405Z_the_schema_as_it_stands': theSchemaAsItStands,
@@ -35,5 +44,14 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261118T2031Z_a_person_types_areas_and_places_sites': aPersonTypesAreasAndPlacesSites,
 	'20261120T0048Z_kinds_of_sale': kindsOfSale,
 	'20261120T2227Z_a_line_s_tax_set_by_hand': aLinesTaxSetByHand,
-	'20261121T1701Z_a_piece_for_one_kind': aPieceForOneKind
+	'20261121T1701Z_a_piece_for_one_kind': aPieceForOneKind,
+	'20261125T0423Z_a_client_is_exempt_in_a_state': aClientIsExemptInAState,
+	'20261127T0216Z_a_return_and_a_payment': aReturnAndAPayment,
+	'20261128T1950Z_a_cap_counts_what_its_service_charges_by': aCapCountsWhatItsServiceChargesBy,
+	'20261129T2344Z_mileage_is_reckons_own': mileageIsReckonsOwn,
+	'20261130T0129Z_drive_time_is_a_word': driveTimeIsAWord,
+	'20261130T0130Z_a_drive_takes_time': aDriveTakesTime,
+	'20261201T0600Z_everyone_in_the_vehicle': everyoneInTheVehicle,
+	'20261201T1500Z_a_free_radius': aFreeRadius,
+	'20261209T0417Z_a_vehicle_s_own_mileage': aVehicleSOwnMileage
 };

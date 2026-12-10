@@ -1,4 +1,5 @@
 import { serviceNamed } from '#lib/server/named.ts';
+import { db } from './db/index.ts';
 import { problem } from './problem.ts';
 import { knownZone } from './zones.ts';
 import { UUID } from '#lib/field-rules.ts';
@@ -63,7 +64,7 @@ export const GONE: Record<string, [field: string, why: string]> = {
 
 /** A refusal naming its field. */
 const refuse = (field: string, why: string) =>
-	problem('invalidField', 400, `${field}: ${why}`, { errors: { [field]: why } });
+	problem('invalidField', `${field}: ${why}`, { errors: { [field]: why } });
 
 /**
  * Reads a time entry from `body`, for the person signed in: the entry, or the
@@ -91,6 +92,24 @@ export async function readTimeEntry(
 	if (named === null) return no('service_id', 'Expected text.');
 	// By its id, or by the uuid a phone made for one added there (#lib/server/named).
 	const serviceId = await serviceNamed(named);
+	// A trip's own service bills what trips give it, not time entered here
+	// (no_time_on_a_trips_service): one charged by the mile its miles, and Drive
+	// time a trip's recorded time. A phone may still offer one that has since moved.
+	const charged = await db
+		.selectFrom('service')
+		.select(['name', 'unit', 'reckons_own'])
+		.where('id', '=', serviceId)
+		.executeTakeFirst();
+	if (charged?.unit === 'mile')
+		return no(
+			'service_id',
+			`${charged.name} is charged by the mile: a trip gives it its miles, and time doesn’t.`
+		);
+	if (charged?.reckons_own === 'drive_time')
+		return no(
+			'service_id',
+			`${charged.name} is a trip’s: a trip records when it was driven, and its time bills as ${charged.name}.`
+		);
 
 	let length: Pick<TimeInput, 'workedOn' | 'seconds' | 'startedAt' | 'endedAt' | 'zone'>;
 	if (timed) {

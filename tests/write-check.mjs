@@ -74,6 +74,22 @@ const check = async (label, method, path, payload, want) => {
 	return r;
 };
 
+/**
+ * A refusal of its kind: what a client branches on is the type, and each is
+ * sent with its one status (#lib/problem).
+ */
+const RACED = '/problems/changed-meanwhile';
+const AS_IT_STANDS = '/problems/not-as-things-stand';
+const refused =
+	(/** @type {string} */ type, /** @type {number} */ status = 409) =>
+	/** @param {{ status: number; body: any }} r */ (r) =>
+		r.status === status && r.body?.type === type;
+
+/** The demo's Tacoma, Avery's, on Mileage; and the business's van, on Van mileage. */
+const TACOMA = '019a0001-0000-7000-8000-000000000002';
+const TRANSIT_VAN = '019a0001-0000-7000-8000-000000000004';
+const VAN_MILEAGE = '019a0011-0000-7000-8000-000000000001';
+
 // ---------------------------------------------------------------------------
 // What the app already has to work with.
 
@@ -328,7 +344,7 @@ if (serviceId) {
 			at,
 			{ ...base, note: 'from an old copy', version: 1, base },
 			(r) =>
-				r.status === 409 &&
+				refused(RACED)(r) &&
 				r.body?.conflict?.what === 'collided' &&
 				r.body.conflict.collided?.join() === 'note' &&
 				r.body.conflict.version === 3 &&
@@ -368,7 +384,7 @@ if (serviceId) {
 			'DELETE',
 			`${at}?version=1`,
 			undefined,
-			(r) => r.status === 409 && r.body?.conflict?.what === 'changed'
+			(r) => refused(RACED)(r) && r.body?.conflict?.what === 'changed'
 		);
 		await check(
 			'and removed anyway, once decided',
@@ -383,7 +399,7 @@ if (serviceId) {
 			'PATCH',
 			at,
 			{ ...changed, version: 3, base },
-			(r) => r.status === 409 && r.body?.conflict?.what === 'removed' && !!r.body.conflict.at
+			(r) => refused(RACED)(r) && r.body?.conflict?.what === 'removed' && !!r.body.conflict.at
 		);
 		await check(
 			'and one never there is not found',
@@ -421,7 +437,8 @@ if (serviceId) {
 				`/api/time/${row.id}`,
 				{ ...was, version: 1, base: {} },
 				(r) =>
-					r.status === 409 && /draft|Credit the invoice|next payment/.test(r.body?.detail ?? '')
+					refused(AS_IT_STANDS)(r) &&
+					/draft|Credit the invoice|next payment/.test(r.body?.detail ?? '')
 			);
 		else console.log(`  · no ${what} in this business to try`);
 }
@@ -451,6 +468,79 @@ await check(
 	{ fields: { next_invoice_number: '9000' } },
 	200
 );
+
+console.log('\n  the free radius');
+// Days far from today, as for prices below: the harness's clock and the
+// database's can sit either side of midnight. The demo's radius, 15 miles from
+// a month ago, is left as it is.
+const radiusDay = (/** @type {number} */ n) =>
+	new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const RADIUS = '/api/settings/radius';
+await check(
+	'a free radius of no miles is refused',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '0', effective_from: radiusDay(40) } },
+	(r) => r.status === 400 && !!r.body?.errors?.miles
+);
+await check(
+	'one finer than a tenth of a mile is refused',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '15.25', effective_from: radiusDay(40) } },
+	(r) => r.status === 400 && !!r.body?.errors?.miles
+);
+await check(
+	'one from no day is refused',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '15' } },
+	(r) => r.status === 400 && !!r.body?.errors?.effective_from
+);
+const widened = await check(
+	'a free radius scheduled forty days out saves',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '20', effective_from: radiusDay(40) } },
+	201
+);
+await check(
+	'and is corrected, not doubled, before its day',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '18.5', effective_from: radiusDay(40) } },
+	(r) => r.status === 200 && r.body?.replaced === true && r.body?.id === widened.body?.id
+);
+if (widened.body?.id)
+	await check(
+		'a scheduled radius is taken back',
+		'DELETE',
+		`${RADIUS}/${widened.body.id}`,
+		undefined,
+		200
+	);
+const longAgo = await check(
+	'no free radius from a day long past saves',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '', effective_from: radiusDay(-400) } },
+	201
+);
+await check(
+	'that day has passed, so it is not rewritten',
+	'POST',
+	RADIUS,
+	{ fields: { miles: '10', effective_from: radiusDay(-400) } },
+	(r) => r.status === 400 && !!r.body?.errors?.effective_from
+);
+if (longAgo.body?.id)
+	await check(
+		'nor taken back',
+		'DELETE',
+		`${RADIUS}/${longAgo.body.id}`,
+		undefined,
+		refused(AS_IT_STANDS)
+	);
 
 console.log('\n  clients and sites');
 await check(
@@ -613,7 +703,7 @@ console.log('\n  contacts — added to a client, changed on their own page, sent
 }
 
 await check(
-	'exemption without a certificate is refused',
+	'a client is not exempt by a yes or no: an exemption is a state’s',
 	'PATCH',
 	`/api/clients/${clientSlug}`,
 	{ fields: { tax_exempt: 'true' } },
@@ -658,7 +748,7 @@ console.log('\n  one save must not erase another');
 
 		// The second still holds the version from before A wrote.
 		const b = await conditioned('35', version);
-		const okB = b.status === 412;
+		const okB = refused('/problems/saved-since-read', 412)(b);
 		if (okB) passed++;
 		else failures.push(`a stale save was accepted: ${b.status}`);
 		console.log(`  ${okB ? '✓' : '✗'} the second is refused rather than overwriting it`);
@@ -1116,7 +1206,13 @@ if (sid) {
 		client_uuid: crypto.randomUUID()
 	});
 	if (hour.body?.id) {
-		await check('a service with time recorded is not removed', 'DELETE', at, undefined, 409);
+		await check(
+			'a service with time recorded is not removed, as things stand',
+			'DELETE',
+			at,
+			undefined,
+			refused(AS_IT_STANDS)
+		);
 		await check('its entry goes', 'DELETE', `/api/time/${hour.body.id}?version=1`, undefined, 200);
 	}
 	await check('a service nothing used is removed', 'DELETE', at, undefined, 200);
@@ -1178,10 +1274,9 @@ if (aid) {
 		400
 	);
 
-	const listed = await (await fetch(`${base}/catalogue/services`, { headers: { cookie } })).text();
-	const service = [...listed.matchAll(/\/catalogue\/services\/([0-9a-f-]{36})"/g)].map(
-		(m) => m[1]
-	)[0];
+	// A service time is entered against, which an agreement can cover: not a
+	// trip's own, Mileage or Drive time.
+	const service = optionsOf(manual, 'm-service')[0]?.id;
 	if (service) {
 		const cover = `${at}/coverage/${service}`;
 		await check(
@@ -1195,14 +1290,14 @@ if (aid) {
 			'a service is covered, unlimited',
 			'PUT',
 			cover,
-			{ fields: { allotment: 'unlimited', included_hours: '9' } },
-			(r) => r.status === 200 && r.body?.saved?.included_hours === null
+			{ fields: { allotment: 'unlimited', included: '9' } },
+			(r) => r.status === 200 && r.body?.saved?.included === null
 		);
 		await check(
 			'and changed to a cap, whole',
 			'PUT',
 			cover,
-			{ fields: { allotment: 'capped', included_hours: '6', overage: 'no_charge' } },
+			{ fields: { allotment: 'capped', included: '6', overage: 'no_charge' } },
 			200
 		);
 		// Another for the whole client, from the same day, would leave nothing to
@@ -1357,6 +1452,583 @@ if (person)
 		400
 	);
 
+console.log('\n  retainers — metered over a period of their own');
+{
+	/** The text of some markup: what lies between its tags, one space apart. */
+	const textOf = (/** @type {string} */ html) =>
+		[...html.matchAll(/>([^<]*)/g)]
+			.map((m) => m[1])
+			.join(' ')
+			.replace(/\s+/g, ' ');
+	/** The text of a page's row that names `who`. */
+	const rowOf = async (/** @type {string} */ path, /** @type {string} */ who) =>
+		textOf(
+			(await (await fetch(`${base}${path}`, { headers: { cookie } })).text())
+				.split('class="box-row')
+				.find((r) => r.includes(who)) ?? ''
+		);
+	const form = await (
+		await fetch(`${base}/catalogue/agreements/new`, { headers: { cookie } })
+	).text();
+	const today = /id="a-starts"[^>]*?value="(\d{4}-\d{2}-\d{2})"/.exec(form)?.[1];
+	// A client with no agreement of its own, so this one takes no hours from another.
+	const pinecrest = optionsOf(form, 'a-client').find((c) => c.label === 'Pinecrest Insurance')?.id;
+	const helpDesk = optionsOf(manual, 'm-service').find((x) => x.label === 'Help desk')?.id;
+	if (!today || !pinecrest || !helpDesk || !myId) {
+		failures.push(`retainers: nothing to meter with (${today} ${pinecrest} ${helpDesk} ${myId})`);
+	} else {
+		// A quarter from the first of last month: last month, this one, and the next.
+		const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+		const lastMonth = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10);
+		const made = await check(
+			'a quarterly agreement is made from the first of last month',
+			'POST',
+			'/api/agreements',
+			{
+				fields: {
+					entity_id: pinecrest,
+					price: '300.00',
+					billing_interval: 'quarterly',
+					starts_on: lastMonth
+				}
+			},
+			201
+		);
+		const quarter = made.body?.id;
+		await check(
+			'covering six hours of help desk a quarter',
+			'PUT',
+			`/api/agreements/${quarter}/coverage/${helpDesk}`,
+			{ fields: { allotment: 'capped', included: '6', overage: 'bill' } },
+			200
+		);
+		for (const [worked_on, minutes] of /** @type {[string, number][]} */ ([
+			[`${lastMonth.slice(0, 8)}15`, 60],
+			[`${today.slice(0, 8)}01`, 90]
+		]))
+			await check(
+				`${minutes} minutes of help desk on ${worked_on} falls under it`,
+				'POST',
+				'/api/time',
+				{
+					...entry,
+					client_uuid: crypto.randomUUID(),
+					worked_on,
+					minutes,
+					worked_by: myId,
+					entity_id: pinecrest,
+					service_id: helpDesk,
+					note: 'write-check: a quarter metered whole'
+				},
+				200
+			);
+
+		const metered = await rowOf('/reports/retainers', 'Pinecrest Insurance');
+		const said = (
+			/** @type {boolean} */ ok,
+			/** @type {string} */ label,
+			/** @type {string} */ got
+		) => {
+			if (ok) passed++;
+			else failures.push(`${label}: ${got}`);
+			console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+		};
+		said(
+			metered.includes('2.50 hr used of 6.00 hr · 3.50 hr left') &&
+				metered.includes('so far') &&
+				metered.includes('Not charged yet'),
+			'the meter reads both months against the quarter’s six hours, so far, not charged yet',
+			metered
+		);
+		said(
+			!(await rowOf('/reports/retainers?period=last', 'Pinecrest Insurance')),
+			'and has no period just closed for it: its first is under way',
+			'a row for it under Last period'
+		);
+		const listed = await rowOf('/catalogue/agreements', 'Pinecrest Insurance');
+		const running = await (
+			await fetch(`${base}/catalogue/agreements`, { headers: { cookie } })
+		).text();
+		const head = (running.split('id="running-h"')[1] ?? '').split('class="box-row')[0];
+		said(
+			listed.includes('Help desk · 2.50 hr used this quarter of 6.00 hr') &&
+				listed.includes('$300.00 a quarter') &&
+				textOf(head).includes('$300.00 a quarter'),
+			'the catalogue says the quarter’s use, and counts its charge as a quarter’s',
+			`${listed} | ${textOf(head)}`
+		);
+		const overview = await rowOf('/clients/pinecrest-insurance', '$300.00');
+		said(
+			overview.includes('This quarter: Help desk 2.50 hr of 6.00 hr') &&
+				overview.includes('a quarter'),
+			'and so does the client’s Overview',
+			overview
+		);
+		await check('the agreement is removed', 'DELETE', `/api/agreements/${quarter}`, undefined, 200);
+	}
+}
+
+console.log('\n  retainers — a cap counts what its service charges by');
+{
+	const textOf = (/** @type {string} */ html) =>
+		[...html.matchAll(/>([^<]*)/g)]
+			.map((m) => m[1])
+			.join(' ')
+			.replace(/\s+/g, ' ');
+	const rowOf = async (/** @type {string} */ path, /** @type {string} */ who) =>
+		textOf(
+			(await (await fetch(`${base}${path}`, { headers: { cookie } })).text())
+				.split('class="box-row')
+				.find((r) => r.includes(who)) ?? ''
+		);
+	const said = (
+		/** @type {boolean} */ ok,
+		/** @type {string} */ label,
+		/** @type {string} */ got
+	) => {
+		if (ok) passed++;
+		else failures.push(`${label}: ${got}`);
+		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+	};
+	const form = await (
+		await fetch(`${base}/catalogue/agreements/new`, { headers: { cookie } })
+	).text();
+	const today = /id="a-starts"[^>]*?value="(\d{4}-\d{2}-\d{2})"/.exec(form)?.[1];
+	// A client with no agreement of its own, so this one takes nothing from another.
+	const marisol = optionsOf(form, 'a-client').find((c) => c.label === 'Marisol Vega')?.id;
+	const services = optionsOf(manual, 'm-service');
+	const assessment = services.find((x) => x.label === 'Network assessment')?.id;
+	const field = services.find((x) => x.label === 'Field service')?.id;
+	if (!today || !marisol || !assessment || !field || !myId) {
+		failures.push(`a flat-rate cap: nothing to cap (${today} ${marisol} ${assessment} ${field})`);
+	} else {
+		const made = await check(
+			'a monthly agreement is made from the first of this month',
+			'POST',
+			'/api/agreements',
+			{
+				fields: {
+					entity_id: marisol,
+					price: '250.00',
+					billing_interval: 'monthly',
+					starts_on: `${today.slice(0, 8)}01`
+				}
+			},
+			201
+		);
+		const month = made.body?.id;
+		const cover = `/api/agreements/${month}/coverage`;
+		await check(
+			'a network assessment, a flat charge, cannot be capped at two and a half',
+			'PUT',
+			`${cover}/${assessment}`,
+			{ fields: { allotment: 'capped', included: '2.5', overage: 'bill' } },
+			(r) => r.status === 400 && /whole number of times/.test(r.body?.errors?.included ?? '')
+		);
+		await check(
+			'but at two',
+			'PUT',
+			`${cover}/${assessment}`,
+			{ fields: { allotment: 'capped', included: '2', overage: 'bill' } },
+			200
+		);
+		await check(
+			'field service, by the hour, at an hour and a half',
+			'PUT',
+			`${cover}/${field}`,
+			{ fields: { allotment: 'capped', included: '1.5', overage: 'bill' } },
+			200
+		);
+		const moved = await check(
+			'and so cannot be moved to a flat charge, which would be included by how many',
+			'PATCH',
+			`/api/services/${field}`,
+			{ fields: { unit: 'each' } },
+			(r) => r.status === 400 && /part of an hour/.test(r.body?.errors?.unit ?? '')
+		);
+		// Put back, should the move have gone through: the checks after are by the hour.
+		if (moved.status === 200)
+			await call('PATCH', `/api/services/${field}`, {
+				fields: { unit: 'hour', bill_to_nearest_seconds: '60' }
+			});
+		for (const minutes of [90, 45, 60])
+			await check(
+				`a ${minutes}-minute network assessment falls under it`,
+				'POST',
+				'/api/time',
+				{
+					...entry,
+					client_uuid: crypto.randomUUID(),
+					worked_on: today,
+					minutes,
+					billable: true,
+					worked_by: myId,
+					entity_id: marisol,
+					service_id: assessment,
+					note: 'write-check: a flat-rate cap'
+				},
+				200
+			);
+
+		const metered = await rowOf('/reports/retainers', 'Marisol Vega');
+		said(
+			metered.includes('Network assessment') &&
+				metered.includes('3 times used of 2 times · 0 times left'),
+			'the meter counts the assessments, not their hours',
+			metered
+		);
+		const listed = await rowOf('/catalogue/agreements', 'Marisol Vega');
+		said(
+			listed.includes('Network assessment · 3 times used this month of 2 times') &&
+				listed.includes('Field service · 0.00 hr used this month of 1.50 hr'),
+			'and so does the catalogue, field service still in hours',
+			listed
+		);
+		const overview = await rowOf('/clients/marisol-vega', '$250.00');
+		said(
+			overview.includes('Network assessment 3 times of 2 times'),
+			'and the client’s Overview',
+			overview
+		);
+		await check('the agreement is removed', 'DELETE', `/api/agreements/${month}`, undefined, 200);
+	}
+}
+
+console.log('\n  mileage — reckon’s own, and its miles come from trips');
+{
+	const said = (
+		/** @type {boolean} */ ok,
+		/** @type {string} */ label,
+		/** @type {string} */ got
+	) => {
+		if (ok) passed++;
+		else failures.push(`${label}: ${got}`);
+		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+	};
+	const travel = await (await fetch(`${base}/settings/travel`, { headers: { cookie } })).text();
+	// "A client's own rate" goes to Mileage's own screen, and then to Drive time's.
+	const [mileage, driveTime] = [
+		...travel.matchAll(/catalogue\/services\/([0-9a-f-]{36})"[^]*?<span class="n[^"]*">([^<]*)</g)
+	]
+		.filter((m) => m[2].startsWith('A client’s own rate'))
+		.map((m) => m[1]);
+	const services = optionsOf(manual, 'm-service');
+	const helpdesk = services.find((x) => x.label === 'Help desk')?.id;
+	const form = await (
+		await fetch(`${base}/catalogue/agreements/new`, { headers: { cookie } })
+	).text();
+	const today = /id="a-starts"[^>]*?value="(\d{4}-\d{2}-\d{2})"/.exec(form)?.[1];
+	const marisol = optionsOf(form, 'a-client').find((c) => c.label === 'Marisol Vega')?.id;
+	const added = await (
+		await fetch(`${base}/catalogue/services/new`, { headers: { cookie } })
+	).text();
+	const travelKind = optionsOf(added, 'n-kind').find((k) => k.label === 'Travel')?.id;
+	if (!mileage || !helpdesk || !today || !marisol || !travelKind || !myId) {
+		failures.push(
+			`mileage: nothing to check against (${mileage} ${helpdesk} ${today} ${marisol} ${travelKind})`
+		);
+	} else {
+		said(
+			/\$0\.66/.test(travel) && travel.includes('a mile') && travel.includes('Change'),
+			'Settings → Travel shows Mileage’s rate, and changes it',
+			travel.slice(0, 120)
+		);
+		said(
+			!services.some((x) => x.id === mileage),
+			'Mileage is not offered for time',
+			services.map((x) => x.label).join(', ')
+		);
+		await check(
+			'Mileage is renamed',
+			'PATCH',
+			`/api/services/${mileage}`,
+			{ fields: { name: 'Mileage and tolls' } },
+			200
+		);
+		await call('PATCH', `/api/services/${mileage}`, { fields: { name: 'Mileage' } });
+		await check(
+			'and stays charged by the mile',
+			'PATCH',
+			`/api/services/${mileage}`,
+			{ fields: { unit: 'hour' } },
+			(r) => r.status === 400 && /reckon[’']s own/.test(r.body?.errors?.unit ?? '')
+		);
+		await check(
+			'and stays offered',
+			'PATCH',
+			`/api/services/${mileage}`,
+			{ fields: { active: 'false' } },
+			(r) => r.status === 400 && /stays/.test(r.body?.errors?.active ?? '')
+		);
+		await check(
+			'and is not deleted',
+			'DELETE',
+			`/api/services/${mileage}`,
+			undefined,
+			refused(AS_IT_STANDS)
+		);
+		await check(
+			'an hour of time on Mileage is refused',
+			'POST',
+			'/api/time',
+			{
+				...entry,
+				client_uuid: crypto.randomUUID(),
+				worked_on: today,
+				minutes: 60,
+				billable: true,
+				worked_by: myId,
+				entity_id: marisol,
+				service_id: mileage,
+				note: 'write-check: time on mileage'
+			},
+			(r) => r.status === 400 && /charged by the mile/.test(r.body?.errors?.service_id ?? '')
+		);
+		const made = await check(
+			'an agreement is made to cover what it can',
+			'POST',
+			'/api/agreements',
+			{
+				fields: {
+					entity_id: marisol,
+					price: '100.00',
+					billing_interval: 'monthly',
+					starts_on: `${today.slice(0, 8)}01`
+				}
+			},
+			201
+		);
+		const covers = await (
+			await fetch(`${base}/catalogue/agreements/${made.body?.id}`, { headers: { cookie } })
+		).text();
+		said(!covers.includes(mileage), 'whose Covers tab does not offer Mileage', 'Mileage offered');
+		await check(
+			'and which cannot cover it',
+			'PUT',
+			`/api/agreements/${made.body?.id}/coverage/${mileage}`,
+			{ fields: { allotment: 'unlimited' } },
+			(r) => r.status === 400 && /an agreement covers time/.test(r.body?.errors?.service ?? '')
+		);
+		await check(
+			'the agreement is removed',
+			'DELETE',
+			`/api/agreements/${made.body?.id}`,
+			undefined,
+			200
+		);
+		await check(
+			'help desk, with time entered, is not moved to the mile',
+			'PATCH',
+			`/api/services/${helpdesk}`,
+			{ fields: { unit: 'mile' } },
+			(r) => r.status === 400 && /Time is entered/.test(r.body?.errors?.unit ?? '')
+		);
+		const courier = await check(
+			'a service of the business’s own is charged by the mile',
+			'POST',
+			'/api/services',
+			{
+				client_uuid: crypto.randomUUID(),
+				fields: { name: 'Courier runs', unit: 'mile', sale_kind_id: travelKind }
+			},
+			201
+		);
+		const shown = await (
+			await fetch(`${base}/catalogue/services/${courier.body?.id}/details`, {
+				headers: { cookie }
+			})
+		).text();
+		said(!shown.includes('On the timer'), 'and is not on the timer', 'On the timer shown');
+		await check(
+			'nor can be put on it',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { time_tracked: 'true' } },
+			(r) => r.status === 400 && /isn[’']t timed/.test(r.body?.errors?.time_tracked ?? '')
+		);
+		// A vehicle's miles can bill as it, and it then stays charged by the mile,
+		// and offered, while the vehicle names it.
+		const truck = await check(
+			'a vehicle is added whose miles bill as it',
+			'POST',
+			'/api/vehicles',
+			{ fields: { name: 'write-check truck', owner_id: '', mile_service_id: courier.body?.id } },
+			201
+		);
+		const truckAt = `/api/vehicles/${truck.body?.id}`;
+		await check(
+			'a vehicle’s miles do not bill as a service charged by the hour',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: helpdesk } },
+			(r) => r.status === 400 && /charged by the mile/.test(r.body?.errors?.mile_service_id ?? '')
+		);
+		await check(
+			'nor does a vehicle name Mileage, which naming none is',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: mileage } },
+			(r) =>
+				r.status === 400 &&
+				/Naming none bills as Mileage/.test(r.body?.errors?.mile_service_id ?? '')
+		);
+		await check(
+			'the service a vehicle bills as is not moved off the mile, saying which',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { unit: 'hour' } },
+			(r) =>
+				r.status === 400 &&
+				/write-check truck bills its miles as it, so it stays charged by the mile/.test(
+					r.body?.errors?.unit ?? ''
+				)
+		);
+		await check(
+			'nor taken off sale',
+			'PATCH',
+			`/api/services/${courier.body?.id}`,
+			{ fields: { active: 'false' } },
+			(r) => r.status === 400 && /Give it another first/.test(r.body?.errors?.active ?? '')
+		);
+		await check(
+			'nor removed',
+			'DELETE',
+			`/api/services/${courier.body?.id}`,
+			undefined,
+			(r) => refused(AS_IT_STANDS)(r) && /bills its miles as it/.test(r.body?.detail ?? '')
+		);
+		await check(
+			'the vehicle is put back on Mileage',
+			'PATCH',
+			truckAt,
+			{ fields: { mile_service_id: '' } },
+			200
+		);
+		await check('and, never driven, removed', 'DELETE', truckAt, undefined, 200);
+		await check(
+			'and, unused, is deleted',
+			'DELETE',
+			`/api/services/${courier.body?.id}`,
+			undefined,
+			200
+		);
+		// A trip that names nothing bills its miles as its vehicle's own, else
+		// Mileage: the demo's van bills Van mileage at $0.95 a mile, the Tacoma
+		// Mileage at $0.66. A stop at an address is inside no free radius.
+		const tripIn = (/** @type {string} */ vehicle) => ({
+			client_uuid: crypto.randomUUID(),
+			travelled_on: today,
+			driven_by: myId,
+			vehicle_id: vehicle,
+			stops: [
+				{ address: 'write-check yard', clients: [{ entity_id: marisol, asked_there: false }] }
+			],
+			drives: [{ miles: '10.0' }, { miles: '10.0' }]
+		});
+		await check(
+			'a trip in the van bills its miles as the van’s own, at $0.95',
+			'POST',
+			'/api/trips/worth',
+			tripIn(TRANSIT_VAN),
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.95 && r.body?.billed === '19.00'
+		);
+		await check(
+			'and one in the Tacoma as Mileage, at $0.66',
+			'POST',
+			'/api/trips/worth',
+			tripIn(TACOMA),
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.66 && r.body?.billed === '13.20'
+		);
+		// A trip keeps the service its miles billed as, once it is retired: a
+		// change of it bills them so still, while a new trip can't name it. The
+		// van, and Van mileage, are put back as the demo has them after.
+		const vanTrip = tripIn(TRANSIT_VAN);
+		const driven = await check('a trip is driven in the van', 'POST', '/api/trips', vanTrip, 201);
+		const vanAt = `/api/vehicles/${TRANSIT_VAN}`;
+		const vanMileageAt = `/api/services/${VAN_MILEAGE}`;
+		await check(
+			'the van is put on Mileage',
+			'PATCH',
+			vanAt,
+			{ fields: { mile_service_id: '' } },
+			200
+		);
+		await check(
+			'and Van mileage retired',
+			'PATCH',
+			vanMileageAt,
+			{ fields: { active: 'false' } },
+			200
+		);
+		const asBilled = { ...vanTrip, service_id: VAN_MILEAGE };
+		await check(
+			'a change of the trip still comes to $0.95 a mile, as Van mileage',
+			'POST',
+			'/api/trips/worth',
+			{ ...asBilled, trip_id: driven.body?.id },
+			(r) => r.status === 200 && Number(r.body?.rate) === 0.95 && r.body?.billed === '19.00'
+		);
+		await check('and is saved so', 'PUT', `/api/trips/${driven.body?.id}`, asBilled, 200);
+		const page = await (
+			await fetch(`${base}/trips/${driven.body?.id}`, { headers: { cookie } })
+		).text();
+		said(page.includes('$19.00'), 'its page says $19.00, at Van mileage’s rate', 'no $19.00');
+		await check(
+			'a new trip can’t bill its miles as Van mileage, retired',
+			'POST',
+			'/api/trips',
+			{ ...asBilled, client_uuid: crypto.randomUUID() },
+			(r) => r.status === 400 && /Van mileage is retired/.test(r.body?.errors?.service_id ?? '')
+		);
+		await check('the trip is removed', 'DELETE', `/api/trips/${driven.body?.id}`, undefined, 200);
+		await check(
+			'Van mileage is offered again',
+			'PATCH',
+			vanMileageAt,
+			{ fields: { active: 'true' } },
+			200
+		);
+		await check(
+			'and the van’s miles bill as it again',
+			'PATCH',
+			vanAt,
+			{ fields: { mile_service_id: VAN_MILEAGE } },
+			200
+		);
+		said(
+			!!driveTime && /\$45\.00/.test(travel) && travel.includes('an hour'),
+			'Settings → Travel shows Drive time’s rate beside Mileage’s',
+			String(driveTime)
+		);
+		if (driveTime) {
+			await check(
+				'time entered as Drive time is refused: a trip records it',
+				'POST',
+				'/api/time',
+				{
+					...entry,
+					client_uuid: crypto.randomUUID(),
+					worked_on: today,
+					minutes: 30,
+					billable: true,
+					worked_by: myId,
+					entity_id: marisol,
+					service_id: driveTime,
+					note: 'write-check: time as drive time'
+				},
+				(r) => r.status === 400 && /trip’s/.test(r.body?.errors?.service_id ?? '')
+			);
+			await check(
+				'and Drive time is not put on the timer',
+				'PATCH',
+				`/api/services/${driveTime}`,
+				{ fields: { time_tracked: 'true' } },
+				(r) => r.status === 400 && /isn[’']t timed/.test(r.body?.errors?.time_tracked ?? '')
+			);
+		}
+	}
+}
+
 console.log('\n  people — who they are, and whether they sign in');
 
 if (myId && otherId) {
@@ -1476,6 +2148,121 @@ if (agreeWith && otherClient && person) {
 		(/** @type {{ status: number, body: any }} */ r) =>
 			r.status === 400 && Object.keys(r.body?.errors ?? {}).join() === 'travelled_on'
 	);
+	// When a trip was driven: each time after the one before, in a zone, none
+	// still to come; and a drive takes from leaving one place to reaching the next.
+	const ago = (/** @type {number} */ hours) =>
+		new Date(Date.now() - hours * 3_600_000).toISOString();
+	const timedAt = (/** @type {string} */ arrived, /** @type {string} */ departed) =>
+		outAndBack.stops.map((st) => ({ ...st, arrived_at: arrived, departed_at: departed }));
+	const LA = 'America/Los_Angeles';
+	const errorOn =
+		(/** @type {string} */ field) => (/** @type {{ status: number, body: any }} */ r) =>
+			r.status === 400 && !!r.body?.errors?.[field];
+	await check(
+		'a trip whose times run backwards is refused',
+		'POST',
+		'/api/trips',
+		{
+			...again(),
+			zone: LA,
+			departed_at: ago(3),
+			arrived_at: ago(1),
+			stops: timedAt(ago(4), ago(2))
+		},
+		errorOn('times')
+	);
+	await check(
+		'a trip with times and no zone to read them in is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), departed_at: ago(3), arrived_at: ago(1) },
+		errorOn('zone')
+	);
+	await check(
+		'a zone that is no zone is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), zone: 'Mars/Olympus', departed_at: ago(3), arrived_at: ago(1) },
+		errorOn('zone')
+	);
+	await check(
+		'a time still to come is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), zone: LA, departed_at: ago(1), arrived_at: ago(-2) },
+		errorOn('times')
+	);
+	const timedTrip = await check(
+		'a trip with its times is recorded',
+		'POST',
+		'/api/trips',
+		{
+			...again(),
+			zone: LA,
+			departed_at: ago(3),
+			arrived_at: ago(1),
+			stops: timedAt(ago(2.5), ago(1.5))
+		},
+		201
+	);
+	if (timedTrip.body?.id) {
+		const shown = await (
+			await fetch(`${base}/trips/${timedTrip.body.id}`, { headers: { cookie } })
+		).text();
+		if (/30 min/.test(shown) && /for driving/.test(shown)) passed++;
+		else
+			failures.push('a timed trip: its drives do not show 30 minutes each, or what driving pays');
+		console.log(
+			`  ${/30 min/.test(shown) && /for driving/.test(shown) ? '✓' : '✗'} each drive takes the time between leaving one place and reaching the next, and pays whoever drove`
+		);
+		await check('and is taken back', 'DELETE', `/api/trips/${timedTrip.body.id}`, undefined, 200);
+	}
+	// Everyone in the vehicle: whoever drove, and each rider beside them.
+	const rider = teamRows.map(idOf).find((id) => id && id !== person);
+	await check(
+		'whoever drove, named as a rider too, is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), riders: [person] },
+		errorOn('riders')
+	);
+	await check(
+		'a rider who is not one of ours is refused',
+		'POST',
+		'/api/trips',
+		{ ...again(), riders: ['someone'] },
+		errorOn('riders')
+	);
+	if (rider) {
+		const together = await check(
+			'a trip with someone riding is recorded',
+			'POST',
+			'/api/trips',
+			{
+				...again(),
+				riders: [rider, rider],
+				zone: LA,
+				departed_at: ago(3),
+				arrived_at: ago(1),
+				stops: timedAt(ago(2.5), ago(1.5))
+			},
+			201
+		);
+		if (together.body?.id) {
+			const shown = await (
+				await fetch(`${base}/trips/${together.body.id}`, { headers: { cookie } })
+			).text();
+			const each =
+				/for driving/.test(shown) && (shown.match(/for riding along/g) ?? []).length === 1;
+			if (each) passed++;
+			else
+				failures.push('a trip with a rider: what it pays does not list the driver and the rider');
+			console.log(
+				`  ${each ? '✓' : '✗'} it names the rider once, and what it pays lists whoever drove and whoever rode`
+			);
+			await check('and is taken back', 'DELETE', `/api/trips/${together.body.id}`, undefined, 200);
+		}
+	} else failures.push('could not find a second person on /team to ride along');
 	await check(
 		'a payment on a day that does not exist is refused, as that day',
 		'POST',
@@ -1845,6 +2632,29 @@ else failures.push('could not find the Corolla on /settings/vehicles');
 	});
 }
 
+// What a page tells another site about itself: its origin, and no more. The
+// browser's Google key is restricted to this deployment's website, matched
+// against that Referer, so a page that sent none would have every address
+// lookup refused (#5). The page an emailed link opens tells nobody anything.
+{
+	const page = await fetch(`${base}/clients/harbor-light-dental/sites/new`, {
+		headers: { cookie, ...PROXY }
+	});
+	const link = await fetch(`${base}/link`, { headers: PROXY });
+	const ok =
+		page.status === 200 &&
+		page.headers.get('referrer-policy') === 'strict-origin-when-cross-origin' &&
+		link.headers.get('referrer-policy') === 'no-referrer';
+	if (ok) passed++;
+	else
+		failures.push(
+			`a page with an address field sends Google its origin, and the link page nothing: ${page.status} ${page.headers.get('referrer-policy')}, ${link.status} ${link.headers.get('referrer-policy')}`
+		);
+	console.log(
+		`  ${ok ? '✓' : '✗'} a page with an address field sends Google its origin, and the link page nothing`
+	);
+}
+
 /** What a detail of this name holds, as the server drew it (#lib/Detail). */
 const detailHeld = (/** @type {string} */ html, /** @type {string} */ name) =>
 	new RegExp(`data-detail="${name}" data-value="([^"]*)"`).exec(html)?.[1] ?? null;
@@ -1890,16 +2700,11 @@ const detailHeld = (/** @type {string} */ html, /** @type {string} */ name) =>
 			utc(from),
 			utc(to)
 		);
-	// This month so far, on the business's calendar: whichever zone's span the
-	// retainer meter is showing. The person reads it in British English, set below.
-	const businessDay = async () => {
-		const html = await page('/reports/retainers');
-		for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
-			const d = zoneDay(zone);
-			if (html.includes(drawn('en-GB', `${d.slice(0, 8)}01`, d))) return d;
-		}
-		return null;
-	};
+	// The business's today: the day a new agreement starts unless it is changed.
+	const businessDay = async () =>
+		/id="a-starts"[^>]*?value="(\d{4}-\d{2}-\d{2})"/.exec(
+			await page('/catalogue/agreements/new')
+		)?.[1] ?? null;
 
 	// Who "me" is and somebody who is not, and what their settings were, to put
 	// back afterwards. Their zone and locale are in their own profile.
@@ -2692,7 +3497,8 @@ console.log('\n  kinds of sale — added, answered, given, retired, and let go')
 			(
 				await kindsDb.query(
 					`select taxable, tax_rate_pct::text as rate, tax_source, tax_override_reason as reason,
-					        tax_state, tax_jurisdiction is not null as said_where, tax_pieces is not null as pieces
+					        tax_state, tax_jurisdiction is not null as said_where, tax_pieces is not null as pieces,
+					        tax_exemption_id as exemption
 					   from invoice_line where id = $1`,
 					[id]
 				)
@@ -2828,10 +3634,332 @@ console.log('\n  kinds of sale — added, answered, given, retired, and let go')
 			'a cost passed on has no tax to set by hand',
 			`${passedOn.status} ${JSON.stringify(passedOn.body?.errors)}`
 		);
+
+		// A client exempt in California (#207): goods on their draft there are
+		// untaxed by the exemption, which each names, from when it is recorded;
+		// taxed again once it ends; and it stays with an invoice that went out.
+		const exemptions = `/api/clients/${placed.client}/exemptions`;
+		const add = (/** @type {Record<string, string>} */ more = {}) =>
+			lineForm('POST', '/api/lines', {
+				...goods,
+				client_uuid: crypto.randomUUID(),
+				invoice_id: where.invoice,
+				...more
+			});
+		const before = await add();
+		const { rows: collected } = await kindsDb.query('select state from tax_registration');
+		const elsewhere = ['VT', 'WY', 'ME'].find((s) => !collected.some((r) => r.state === s));
+		await check(
+			'an exemption with no reason is refused',
+			'POST',
+			exemptions,
+			{ fields: { state: 'CA', supported_by: `SR-${stamp}` }, kinds: null },
+			(r) => r.status === 400 && Boolean(r.body?.errors?.reason)
+		);
+		await check(
+			'and one where the business does not collect',
+			'POST',
+			exemptions,
+			{ fields: { state: elsewhere, reason: 'resale', supported_by: `SR-${stamp}` }, kinds: null },
+			(r) => r.status === 400 && Boolean(r.body?.errors?.state)
+		);
+		await check(
+			'and one for some kinds that names none',
+			'POST',
+			exemptions,
+			{ fields: { state: 'CA', reason: 'resale', supported_by: `SR-${stamp}` }, kinds: [] },
+			(r) => r.status === 400 && Boolean(r.body?.errors?.kinds)
+		);
+		const resale = await call('POST', exemptions, {
+			fields: { state: 'CA', reason: 'resale', supported_by: `SR-${stamp}` },
+			kinds: [KIND.goods]
+		});
+		const xid = /** @type {string | undefined} */ (resale.body?.id);
+		const onDraft = before.body?.id ? await rowOf(before.body.id) : null;
+		expect(
+			resale.status === 201 &&
+				onDraft?.taxable === false &&
+				onDraft?.tax_source === 'exempt' &&
+				onDraft?.exemption === xid &&
+				onDraft?.said_where === false,
+			'a resale certificate recorded untaxes the goods already on their draft, each naming it',
+			`${resale.status} ${JSON.stringify(onDraft)}`
+		);
+		const after = await add();
+		const exempt = after.body?.id ? await rowOf(after.body.id) : null;
+		expect(
+			after.status === 200 && exempt?.tax_source === 'exempt' && exempt?.exemption === xid,
+			'and goods added after it are exempt by it',
+			`${after.status} ${JSON.stringify(exempt)}`
+		);
+		const own = await add({
+			taxable: 'true',
+			tax_override_reason: 'For their own use: their purchase order says taxable'
+		});
+		const ownRow = own.body?.id ? await rowOf(own.body.id) : null;
+		expect(
+			own.status === 200 &&
+				ownRow?.taxable === true &&
+				ownRow?.tax_source === 'site' &&
+				ownRow?.exemption === null,
+			'goods taxed by hand, saying why, are the exception to it',
+			`${own.status} ${JSON.stringify(ownRow)}`
+		);
+		const anyway = await add({ taxable: 'false', tax_override_reason: 'Exempt' });
+		expect(
+			anyway.status === 400 && Boolean(anyway.body?.errors?.taxable),
+			'and not taxed by hand is refused: they are not taxed anyway',
+			`${anyway.status} ${JSON.stringify(anyway.body?.errors)}`
+		);
+		await check('the exemption is ended today', 'POST', `${exemptions}/${xid}/end`, undefined, 204);
+		const again = before.body?.id ? await rowOf(before.body.id) : null;
+		const kept = own.body?.id ? await rowOf(own.body.id) : null;
+		expect(
+			again?.taxable === true &&
+				again?.tax_source === 'site' &&
+				again?.exemption === null &&
+				again?.pieces === true &&
+				kept?.reason !== null,
+			'ended, what it untaxed on the draft is taxed again, and what was set by hand stays',
+			`${JSON.stringify(again)} ${JSON.stringify(kept)}`
+		);
+		await check(
+			'ending it again is what was asked',
+			'POST',
+			`${exemptions}/${xid}/end`,
+			undefined,
+			204
+		);
+		await check(
+			'and it is taken off, nothing having gone out',
+			'DELETE',
+			`${exemptions}/${xid}`,
+			undefined,
+			204
+		);
+		await check('and is gone', 'DELETE', `${exemptions}/${xid}`, undefined, 404);
+		for (const line of [before, after, own])
+			if (line.body?.id) await call('DELETE', `/api/lines/${line.body.id}?force=1`);
+
+		// One an invoice that went out was untaxed by stays with it, and is ended.
+		const federal = await call('POST', exemptions, {
+			fields: { state: 'CA', reason: 'federal_government', supported_by: `PO-${stamp}` },
+			kinds: null
+		});
+		const sent = await call('POST', '/api/drafts', {
+			client_uuid: crypto.randomUUID(),
+			entity_id: placed.client
+		});
+		const billed = sent.body?.id
+			? await lineForm('POST', '/api/lines', {
+					...goods,
+					client_uuid: crypto.randomUUID(),
+					invoice_id: sent.body.id
+				})
+			: null;
+		await call('POST', `/api/invoices/${sent.body?.id}/send`);
+		await check(
+			'an exemption an invoice that went out was untaxed by is not taken off',
+			'DELETE',
+			`${exemptions}/${federal.body?.id}`,
+			undefined,
+			(r) => r.status === 400 && Boolean(r.body?.errors?.exemption) && billed?.status === 200
+		);
+		await check(
+			'it is ended instead',
+			'POST',
+			`${exemptions}/${federal.body?.id}/end`,
+			undefined,
+			204
+		);
 	}
 	await check('the service is taken away', 'DELETE', service, undefined, 200);
 	await check('a kind nothing is sold as is taken away', 'DELETE', at, undefined, 204);
 	await check('and is gone', 'PATCH', at, { fields: { name: 'Back' } }, 404);
+}
+
+// Sales tax handed over (#203): a return, and what is paid for its period,
+// bring what is held down, a state at a time; the home page's figure is every
+// state's added up, as the report has it.
+{
+	console.log('\nSales tax handed over');
+	// An amount as a page shows it, in cents: its sign, then its digits, read
+	// out of the markup around them -- "$0.50", "-$41.50".
+	const cents = (/** @type {string | undefined} */ v) => {
+		const m = /([-−])?[^\d\s<>]*([\d,]+(?:\.\d+)?)/.exec(v ?? '');
+		return m ? (m[1] ? -1 : 1) * Math.round(Number(m[2].replaceAll(',', '')) * 100) : NaN;
+	};
+	const page = async (/** @type {string} */ path) =>
+		(await fetch(base + path, { headers: { cookie, ...PROXY } })).text();
+	// A figure as the page shows it, after a label: its class is scoped, and its
+	// text may sit between Svelte's markers.
+	const figureAfter = (/** @type {string} */ label) =>
+		new RegExp(`${label}[\\s\\S]*?class="v[^"]*">([\\s\\S]*?)</span>`, 'g');
+	const heldHome = async () => cents(figureAfter('Sales tax held').exec(await page('/'))?.[1]);
+	// Each state's: still held, or handed over beyond what was collected there.
+	const heldEach = async () =>
+		[
+			...(await page('/reports/sales-tax')).matchAll(
+				figureAfter('(Still held|Handed over beyond what was collected)')
+			)
+		].map((m) => (m[1] === 'Still held' ? 1 : -1) * cents(m[2]));
+	const agree = async (/** @type {string} */ label) => {
+		const [home, each] = [await heldHome(), await heldEach()];
+		const ok = each.length > 0 && home === each.reduce((a, b) => a + b, 0);
+		if (ok) passed++;
+		else failures.push(`${label}: home ${home}, states ${each.join(' + ')}`);
+		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+		return home;
+	};
+	const ref = `W-${stamp}`;
+	const returns = '/api/sales-tax/CA/returns';
+	const payments = '/api/sales-tax/CA/payments';
+	const quarter = { period_start: '2020-01-01', period_end: '2020-03-31' };
+	const before = await agree(
+		'the home page’s Sales tax held is every state’s still held, added up'
+	);
+
+	await check(
+		'a return filed before its period ends is refused',
+		'POST',
+		returns,
+		{ ...quarter, filed_on: '2020-03-30', tax: '1.23' },
+		(r) => r.status === 400 && Boolean(r.body?.errors?.filed_on)
+	);
+	await check(
+		'a return keeping more than its tax is refused',
+		'POST',
+		returns,
+		{ ...quarter, filed_on: '2020-04-20', tax: '1.23', kept: '1.24' },
+		(r) => r.status === 400 && Boolean(r.body?.errors?.kept)
+	);
+	await check(
+		'a return for a state with no tax there is not found',
+		'POST',
+		'/api/sales-tax/WY/returns',
+		{ ...quarter, filed_on: '2020-04-20', tax: '1.23' },
+		404
+	);
+	await check(
+		'nor for what is not a state',
+		'POST',
+		'/api/sales-tax/ZZ/payments',
+		{ ...quarter, paid_on: '2020-04-20', tax: '1.23' },
+		404
+	);
+
+	const first = await check(
+		'a return is recorded, with what was paid with it',
+		'POST',
+		returns,
+		{ ...quarter, filed_on: '2020-04-20', tax: '1.23', paid: '1.23', reference: ref },
+		201
+	);
+	const rows = async () =>
+		(
+			await kindsDb.query(
+				`select r.id, r.tax::text, r.amends, (select coalesce(sum(p.tax), 0)::text from tax_payment p
+			   where p.state = r.state and p.period_start = r.period_start and p.period_end = r.period_end) as paid
+			   from tax_return r where r.state = 'CA' and r.period_start = '2020-01-01' order by r.filed_on`
+			)
+		).rows;
+	{
+		const [r] = await rows();
+		const ok = r?.tax === '1.230' && r?.paid === '1.230' && r?.amends === null;
+		if (ok) passed++;
+		else failures.push(`the return and its payment: ${JSON.stringify(r)}`);
+		console.log(`  ${ok ? '✓' : '✗'} what was paid with it is a payment of its own, on the day`);
+	}
+	const after = await agree('and still agrees once a return is paid');
+	{
+		const ok = before - after === 123;
+		if (ok) passed++;
+		else failures.push(`held went from ${before} to ${after}, not down by 123`);
+		console.log(`  ${ok ? '✓' : '✗'} what is held comes down by the tax handed over`);
+	}
+	const report = await page('/reports/sales-tax');
+	{
+		const ok = report.includes(ref) && report.includes('Returns and payments');
+		if (ok) passed++;
+		else failures.push('the report does not show the return');
+		console.log(`  ${ok ? '✓' : '✗'} the report shows the return, by its confirmation`);
+	}
+
+	const amended = await check(
+		'a return filed again for its period is its amended return',
+		'POST',
+		returns,
+		{ ...quarter, filed_on: '2020-05-02', tax: '2.00', paid: '0.77' },
+		201
+	);
+	{
+		const [was, is] = await rows();
+		const ok = is?.amends === was?.id && is?.paid === '2.000';
+		if (ok) passed++;
+		else failures.push(`the amended return: ${JSON.stringify(is)}`);
+		console.log(`  ${ok ? '✓' : '✗'} it amends the one before, and both payments count towards it`);
+	}
+	await check(
+		'a payment for a month inside that quarter is refused',
+		'POST',
+		payments,
+		{ period_start: '2020-02-01', period_end: '2020-02-29', paid_on: '2020-03-24', tax: '1.00' },
+		(r) => r.status === 400 && Boolean(r.body?.errors?.period_start)
+	);
+	await check(
+		'a payment of nothing is refused',
+		'POST',
+		payments,
+		{ ...quarter, paid_on: '2020-06-01' },
+		(r) => r.status === 400 && Boolean(r.body?.errors?.tax)
+	);
+	const late = await check(
+		'penalty and interest are paid alone',
+		'POST',
+		payments,
+		{ ...quarter, paid_on: '2020-06-01', penalty_and_interest: '0.15' },
+		201
+	);
+	{
+		const now = await agree('and it still agrees');
+		const ok = after - now === 77;
+		if (ok) passed++;
+		else failures.push(`held went from ${after} to ${now}, not down by 77`);
+		console.log(`  ${ok ? '✓' : '✗'} penalty and interest bring nothing down`);
+	}
+
+	await check(
+		'a return an amended return corrects is not taken off',
+		'DELETE',
+		`${returns}/${first.body?.id}`,
+		undefined,
+		(r) => r.status === 400 && Boolean(r.body?.errors?.return)
+	);
+	await check(
+		'the amended return is taken off',
+		'DELETE',
+		`${returns}/${amended.body?.id}`,
+		undefined,
+		204
+	);
+	await check(
+		'then the one it corrected',
+		'DELETE',
+		`${returns}/${first.body?.id}`,
+		undefined,
+		204
+	);
+	await check('and is gone', 'DELETE', `${returns}/${first.body?.id}`, undefined, 404);
+	await check('a payment is taken off', 'DELETE', `${payments}/${late.body?.id}`, undefined, 204);
+	await kindsDb.query(
+		`delete from tax_payment where state = 'CA' and period_start = '2020-01-01' and period_end = '2020-03-31'`
+	);
+	{
+		const ok = (await heldHome()) === before;
+		if (ok) passed++;
+		else failures.push('held is not back where it was');
+		console.log(`  ${ok ? '✓' : '✗'} with them gone, what is held is back where it was`);
+	}
 }
 await kindsDb.end();
 

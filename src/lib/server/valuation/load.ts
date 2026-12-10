@@ -15,9 +15,11 @@ import {
 	type Worth
 } from './entries.ts';
 import type { ServiceTerms } from './pricing.ts';
-import type { Decimal } from '#lib/decimal.ts';
-import { legVehiclePay, legWorth } from './misc.ts';
+import { Decimal, sum } from '#lib/decimal.ts';
+import { periodOn, type AgreementPeriod } from '#lib/agreement-periods.ts';
+import { hoursOf, legTimePay, legVehiclePay, legWorth, type LegQuantity } from './misc.ts';
 import { moneyPlaces } from '../business.ts';
+import { freeing, loadRadii, roundTrips } from './radius.ts';
 import { TAX_ROUNDING } from '../tax-rules.ts';
 import { invoiceTax, type InvoiceTax } from './tax.ts';
 
@@ -118,14 +120,18 @@ export async function loadAgreements(
 			'agreement.site_id as siteId',
 			'agreement.starts_on as startsOn',
 			'agreement.ends_on as endsOn',
+			'agreement.billing_interval as interval',
+			'agreement.billing_anchor_day as anchorDay',
 			// Figures as text: a NUMERIC inside JSON would arrive as a JS number.
 			jsonArrayFrom(
 				eb
 					.selectFrom('agreement_service as s')
+					.innerJoin('service as sv', 'sv.id', 's.service_id')
 					.select((eb) => [
 						's.service_id as serviceId',
+						'sv.unit',
 						's.allotment',
-						eb.cast<string | null>('s.included_hours', 'text').as('includedHours'),
+						eb.cast<string | null>('s.included', 'text').as('included'),
 						's.overage'
 					])
 					.whereRef('s.agreement_id', '=', 'agreement.id')
@@ -150,32 +156,85 @@ export async function loadAgreements(
 }
 
 /**
- * Seconds worked this month under each of these agreements, service by
- * service, keyed `agreementId:serviceId`. Every hour counts against the
- * agreement it falls under -- its site's, or its client's where the site has
- * none of its own -- billable or not: the meter shows use, not charge.
+ * The entries that fell under each agreement within its window, keyed by the
+ * agreement: an agreement given no window has none. Every hour counts against
+ * the agreement it falls under -- its site's, or its client's where the site
+ * has none of its own -- billable or not: a meter shows use, not charge.
  * `agreements` must hold all of their clients' agreements, so the site's can
  * win over the client's.
  */
-export async function usedThisMonth(
+export async function fellUnder(
 	r: Reader,
 	agreements: readonly Agreement[],
-	today: string
-): Promise<Map<string, number>> {
-	const used = new Map<string, number>();
-	const entityIds = [...new Set(agreements.map((a) => a.entityId))];
-	if (!entityIds.length) return used;
+	windows: ReadonlyMap<string, { start: string; end: string }>
+): Promise<Map<string, Entry[]>> {
+	const fell = new Map<string, Entry[]>();
+	const ranges = agreements.flatMap((a) => {
+		const w = windows.get(a.id);
+		return w ? [{ entityId: a.entityId, ...w }] : [];
+	});
+	if (!ranges.length) return fell;
 	const entries = await r
 		.selectFrom('time_entry')
 		.select(entryColumns)
-		.where('time_entry.entity_id', '=', (eb) => eb.fn.any(eb.val(entityIds)))
-		.where('time_entry.worked_on', '>=', `${today.slice(0, 8)}01`)
+		.where((eb) =>
+			eb.or(
+				ranges.map((x) =>
+					eb.and([
+						eb('time_entry.entity_id', '=', x.entityId),
+						eb.between('time_entry.worked_on', x.start, x.end)
+					])
+				)
+			)
+		)
 		.execute();
 	for (const e of entries) {
 		const hit = agreementFor(e, agreements);
-		if (!hit) continue;
-		const key = `${hit.a.id}:${e.serviceId}`;
-		used.set(key, (used.get(key) ?? 0) + e.seconds);
+		const w = hit ? windows.get(hit.a.id) : undefined;
+		if (!hit || !w || e.workedOn < w.start || e.workedOn > w.end) continue;
+		fell.set(hit.a.id, [...(fell.get(hit.a.id) ?? []), e]);
+	}
+	return fell;
+}
+
+/**
+ * What fell under an agreement of one service: its seconds, and how many
+ * entries -- what a cap of one charged each counts.
+ */
+export type Used = { seconds: number; entries: number };
+
+/**
+ * What was used, as a cap of the service counts it (#lib/format allotted):
+ * hours to the hundredth, or how many entries of one charged each.
+ */
+export const usedOf = (u: Used | undefined, unit: Agreement['services'][number]['unit']) =>
+	unit === 'each' ? String(u?.entries ?? 0) : hoursOf(u?.seconds ?? 0);
+
+/**
+ * What the period under way of each of these agreements has used
+ * (#lib/agreement-periods), by agreement and then by service. An agreement
+ * with no period under way -- ended, or not started -- has none. Every entry
+ * counts, as fellUnder counts it.
+ */
+export async function usedThisPeriod(
+	r: Reader,
+	agreements: readonly Agreement[],
+	today: string
+): Promise<Map<string, Map<string, Used>>> {
+	const windows = new Map<string, AgreementPeriod>();
+	for (const a of agreements) {
+		const p = periodOn(a, a.periods, today);
+		if (p) windows.set(a.id, p);
+	}
+	const fell = await fellUnder(r, agreements, windows);
+	const used = new Map<string, Map<string, Used>>();
+	for (const id of windows.keys()) {
+		const by = new Map<string, Used>();
+		for (const e of fell.get(id) ?? []) {
+			const u = by.get(e.serviceId) ?? { seconds: 0, entries: 0 };
+			by.set(e.serviceId, { seconds: u.seconds + e.seconds, entries: u.entries + 1 });
+		}
+		used.set(id, by);
 	}
 	return used;
 }
@@ -239,36 +298,76 @@ export async function valueEntries(
 	return valued;
 }
 
+/** What one person in a vehicle is paid for a leg of its time, or null where no rule says. */
+export type PaidEach = { userId: string; paid: Decimal | null };
+
 /**
  * What each of these trip legs bills, at its service's price on the day it was
- * driven, and what it pays for the vehicle: `vehicleId` and `vehicleOwnerId` are
- * its trip's, and a leg given neither pays nobody known.
+ * driven, and what it pays: a leg of miles, the owner of the vehicle it was
+ * driven in (`vehicleId` and `vehicleOwnerId` are its trip's, and a leg given
+ * neither pays nobody known); a leg of time, at the head count, everyone
+ * `aboard` -- whoever drove, then each rider -- each by their own rule, in
+ * `each`, and `paid` all of it once every one of them is known.
+ *
+ * A leg for a site inside the free radius on the day (./radius) bills
+ * nothing, and `free` is that radius; what it pays follows its rule.
  */
 export async function valueLegs(
 	r: Reader,
-	legs: readonly {
+	legs: readonly ({
 		id: string;
 		serviceId: string | null;
 		entityId: string | null;
-		miles: string;
+		/** The site of the client it was driven for, which the free radius is measured to. */
+		siteId: string | null;
 		travelledOn: string;
 		vehicleId?: string | null;
 		vehicleOwnerId?: string | null;
-	}[]
-): Promise<Map<string, ReturnType<typeof legWorth> & { paid: Decimal | null }>> {
+		aboard?: readonly string[];
+	} & LegQuantity)[]
+): Promise<
+	Map<
+		string,
+		ReturnType<typeof legWorth> & { free: string | null; paid: Decimal | null; each: PaidEach[] }
+	>
+> {
 	if (!legs.length) return new Map();
-	const [{ services, prices, rules, people }, places] = await Promise.all([
+	const [{ services, prices, rules, people }, places, radii, trips] = await Promise.all([
 		loadCatalogue(r),
-		moneyPlaces()
+		moneyPlaces(),
+		loadRadii(r),
+		roundTrips(
+			r,
+			legs.map((l) => l.siteId)
+		)
 	]);
+	const freedBy = freeing(radii, trips);
 	const payee = (id: string | null) =>
 		id === null ? null : { id, roleId: people.find((p) => p.id === id)?.roleId ?? null };
 	return new Map(
 		legs.map((l) => {
-			const w = legWorth(l, l.travelledOn, services, prices, places);
-			const vehicle = l.vehicleId ? { owner: payee(l.vehicleOwnerId ?? null) } : null;
-			const paid = legVehiclePay(l, w.billed, l.travelledOn, vehicle, rules, places);
-			return [l.id, { ...w, paid }];
+			const aboard = l.aboard ?? [];
+			const free = freedBy(l, l.travelledOn);
+			const priced = legWorth(l, l.travelledOn, services, prices, places, aboard.length);
+			const w = { ...priced, billed: free ? Decimal.ZERO.round(places) : priced.billed, free };
+			if (l.miles !== null) {
+				const paid = legVehiclePay(
+					l,
+					w.billed,
+					l.travelledOn,
+					l.vehicleId ? { owner: payee(l.vehicleOwnerId ?? null) } : null,
+					rules,
+					places
+				);
+				return [l.id, { ...w, paid, each: [] }];
+			}
+			const each = aboard.map((id) => ({
+				userId: id,
+				paid: legTimePay(l, w.billed, l.travelledOn, payee(id), rules, places)
+			}));
+			const paid =
+				each.length && each.every((e) => e.paid !== null) ? sum(each.map((e) => e.paid)) : null;
+			return [l.id, { ...w, paid, each }];
 		})
 	);
 }

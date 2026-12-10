@@ -90,8 +90,11 @@ INSERT INTO entity (id, name, slug) VALUES
 INSERT INTO service (id, code, name, unit, bill_to_nearest_seconds, sale_kind_id)
 VALUES
   ('b5000000-0000-4000-8000-000000000055','field','Field service','hour',60, sold_as('repair')),
-  ('b5000000-0000-4000-8000-000000000056','helpdesk','Help desk','hour',60, sold_as('repair')),
-  ('b5000000-0000-4000-8000-000000000057','travel','Travel','mile',NULL, sold_as('travel'));
+  ('b5000000-0000-4000-8000-000000000056','helpdesk','Help desk','hour',60, sold_as('repair'));
+-- Charged by the mile beside reckon's own Mileage, as a business may add one,
+-- and so not on the timer.
+INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id)
+VALUES ('b5000000-0000-4000-8000-000000000057','travel','Travel','mile',false, sold_as('travel'));
 
 INSERT INTO material (id, name, unit_id, sale_kind_id) VALUES
   ('66666666-6666-6666-6666-666666666666','Coax - RG6 - Quad shield',
@@ -184,21 +187,64 @@ SELECT must_fail($$
 $$, 'billable time with nobody to bill');
 
 \echo ''
-\echo '=== 3. an exemption without its certificate ==='
+\echo '=== 3. a client is exempt in a state, for a reason, with what supports it, until it ends ==='
 
 SELECT must_fail($$
-  UPDATE entity SET tax_exempt = true WHERE id = '44444444-4444-4444-4444-444444444444'
-$$, 'exempt with no certificate on file');
+  INSERT INTO tax_exemption (entity_id, state, reason, supported_by)
+  VALUES ('44444444-4444-4444-4444-444444444444', 'CA', 'resale', '   ')
+$$, 'an exemption supported by nothing');
+
+SELECT must_fail($$
+  INSERT INTO tax_exemption (entity_id, state, reason, supported_by)
+  VALUES ('44444444-4444-4444-4444-444444444444', 'California', 'resale', 'SR-ZZ-000-1234')
+$$, 'an exemption in no state');
+
+SELECT must_fail($$
+  INSERT INTO tax_exemption (entity_id, state, reason, supported_by)
+  VALUES ('44444444-4444-4444-4444-444444444444', 'CA', 'other', 'EX-1')
+$$, 'an exemption for another reason, unexplained');
 
 SELECT must_pass($$
-  UPDATE entity SET tax_exempt = true, exemption_certificate = 'SR-ZZ-000-1234'
-   WHERE id = '44444444-4444-4444-4444-444444444444'
-$$, 'exempt with a certificate');
+  INSERT INTO tax_exemption (entity_id, state, reason, explanation, supported_by)
+  VALUES ('44444444-4444-4444-4444-444444444444', 'CA', 'other', 'Exempt under a special act',
+          'EX-1')
+$$, 'an exemption for another reason, explained');
+DELETE FROM tax_exemption;
+
+SELECT must_fail($$
+  INSERT INTO tax_exemption (entity_id, state, reason, supported_by, sale_kind_ids)
+  VALUES ('44444444-4444-4444-4444-444444444444', 'CA', 'resale', 'SR-ZZ-000-1234', '{}')
+$$, 'an exemption covering no kind of sale');
+
+SELECT must_fail($$
+  INSERT INTO tax_exemption (entity_id, state, reason, supported_by, sale_kind_ids)
+  VALUES ('44444444-4444-4444-4444-444444444444', 'CA', 'resale', 'SR-ZZ-000-1234',
+          ARRAY['00000000-0000-4000-8000-000000000000']::uuid[])
+$$, 'an exemption covering a kind there is not');
 
 SELECT must_pass($$
-  UPDATE entity SET tax_exempt = false, exemption_certificate = NULL
-   WHERE id = '44444444-4444-4444-4444-444444444444'
-$$, 'exemption removed again');
+  INSERT INTO tax_exemption (id, entity_id, state, reason, supported_by, sale_kind_ids)
+  VALUES ('e3000000-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', 'CA',
+          'resale', 'SR-ZZ-000-1234', ARRAY[sold_as('goods')])
+$$, 'a resale certificate for goods');
+
+SELECT must_fail($$
+  UPDATE tax_exemption SET supported_by = 'SR-ZZ-000-9999'
+   WHERE id = 'e3000000-0000-4000-8000-000000000001'
+$$, 'an exemption changed after it was recorded');
+
+SELECT must_pass($$
+  UPDATE tax_exemption SET ended_on = current_date WHERE id = 'e3000000-0000-4000-8000-000000000001'
+$$, 'an exemption ended');
+
+SELECT must_fail($$
+  UPDATE tax_exemption SET ended_on = current_date + 1
+   WHERE id = 'e3000000-0000-4000-8000-000000000001'
+$$, 'an exemption ended again');
+
+SELECT must_pass($$
+  DELETE FROM tax_exemption WHERE id = 'e3000000-0000-4000-8000-000000000001'
+$$, 'an exemption nothing was untaxed by, taken off');
 
 \echo ''
 \echo '=== 4. a rate override must say why ==='
@@ -456,7 +502,7 @@ INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_
    260.00, '2026-09-01', 1),
   ('bbbbbbbb-0000-4000-8000-000000000006','bbbbbbbb-0000-4000-8000-000000000003',
    'c5000000-0000-4000-8000-000000000003', 85.00, '2026-09-12', 12);
-INSERT INTO agreement_service (agreement_id, service_id, allotment, included_hours, overage) VALUES
+INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000004','b5000000-0000-4000-8000-000000000056','capped', 2.50, 'bill'),
   ('bbbbbbbb-0000-4000-8000-000000000006','b5000000-0000-4000-8000-000000000056','capped', 1.00, 'bill');
 SELECT must_fail($$
@@ -539,8 +585,8 @@ $$, 'a solo entry naming nobody');
 \echo '=== 14. every price has one home ==='
 
 SELECT must_pass($$
-  INSERT INTO service (id, code, name, unit, sale_kind_id)
-  VALUES ('b5000000-0000-4000-8000-00000000005a','delivery','Delivery','mile', sold_as('repair'))
+  INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id)
+  VALUES ('b5000000-0000-4000-8000-00000000005a','delivery','Delivery','mile',false, sold_as('repair'))
 $$, 'delivery by the mile is a service');
 
 SELECT must_pass($$
@@ -563,7 +609,10 @@ INSERT INTO agreement_period (agreement_id, period_start, period_end, amount)
 VALUES ('bbbbbbbb-0000-4000-8000-000000000001','2026-09-01','2026-09-30',210.00);
 
 \echo ''
-\echo '=== 15. whether a service is timed is separate from its unit ==='
+\echo '=== 15. a service charged by the mile is not timed ==='
+-- Whether the timer offers a service is its own question for one charged by
+-- the hour or each. One charged by the mile bills the miles a trip gives it,
+-- so it is never on the timer (a_mile_is_not_timed).
 
 DO $$
 DECLARE r text;
@@ -574,23 +623,17 @@ BEGIN
   RAISE NOTICE '  default   %', r;
 END $$;
 
-SELECT must_pass($$
+SELECT must_fail($$
   UPDATE service SET time_tracked = true WHERE code = 'delivery'
-$$, 'delivery may be timed while still charged per mile');
-
-DO $$
-DECLARE u text; t boolean;
-BEGIN
-  SELECT unit, time_tracked INTO u, t FROM service WHERE code = 'delivery';
-  IF u IS DISTINCT FROM 'mile' OR t IS NOT TRUE THEN
-    RAISE EXCEPTION 'GUARD MISSING: timing a service changed how it is charged (% / %)', u, t;
-  END IF;
-  RAISE NOTICE '  separate  still charged per mile, now on the timer';
-END $$;
+$$, 'delivery put on the timer while charged per mile');
 
 SELECT must_pass($$
-  UPDATE service SET time_tracked = false WHERE code = 'delivery'
-$$, 'and off the timer again without touching the charge');
+  UPDATE service SET time_tracked = false WHERE code = 'helpdesk'
+$$, 'help desk taken off the timer, still charged by the hour');
+
+SELECT must_pass($$
+  UPDATE service SET time_tracked = true WHERE code = 'helpdesk'
+$$, 'and put back on without touching the charge');
 
 \echo ''
 \echo '=== 16. a line says what it counts, and keeps saying it ==='
@@ -1157,38 +1200,138 @@ BEGIN
 END $$;
 DELETE FROM site WHERE id = 'c5000000-0000-4000-8000-0000000000fc';
 
--- WHAT WAS HANDED OVER IS RECORDED, NOT DERIVED. Nothing in the invoices can
--- say whether a return was actually paid.
+-- WHAT WAS HANDED OVER IS RECORDED, NOT DERIVED (#203). Nothing in the
+-- invoices can say whether a return was filed, or paid. A return and a payment
+-- are apart, each for one period of a state's, standing as recorded; a return
+-- filed again for its period amends it, and a state's periods do not overlap.
 SELECT must_fail($$
-  INSERT INTO tax_remittance (state, period_start, period_end, amount, created_by)
-  VALUES ('CA','2026-09-30','2026-07-01', 100.00, 'a0a0a0a0-0000-4000-8000-0000000000a1')
-$$, 'a filing period that ends before it starts');
-
-SELECT must_pass($$
-  INSERT INTO tax_remittance (state, period_start, period_end, filed_on, paid_on, amount, created_by)
-  VALUES ('CA','2026-07-01','2026-09-30','2026-10-20','2026-10-20', 4.42,
-          'a0a0a0a0-0000-4000-8000-0000000000a1')
-$$, 'a return filed and paid');
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax)
+  VALUES ('CA','2026-09-30','2026-07-01','2026-10-20', 4.42)
+$$, 'a return for a period that ends before it starts');
 
 SELECT must_fail($$
-  INSERT INTO tax_remittance (state, period_start, period_end, amount, created_by)
-  VALUES ('CA','2026-07-01','2026-09-30', 4.42, 'a0a0a0a0-0000-4000-8000-0000000000a1')
-$$, 'a second filing for the same period');
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-09-29', 4.42)
+$$, 'a return filed before its period ends');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax, kept)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-10-20', 4.42, 4.43)
+$$, 'a return keeping more than its tax');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (period_start, period_end, filed_on, tax)
+  VALUES ('2026-07-01','2026-09-30','2026-10-20', 4.42)
+$$, 'a return filed with no state');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-10-20', -1.00)
+$$, 'a return owing a negative amount');
 
 SELECT must_pass($$
-  INSERT INTO tax_remittance (state, period_start, period_end, amount, created_by)
-  VALUES ('NV','2026-07-01','2026-09-30', 1.10, 'a0a0a0a0-0000-4000-8000-0000000000a1')
+  INSERT INTO tax_return (id, state, period_start, period_end, filed_on, tax, reference)
+  VALUES ('f2030000-0000-4000-8000-000000000001','CA','2026-07-01','2026-09-30','2026-10-20', 4.42,
+          '0-123-456-789')
+$$, 'a return filed');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-11-02', 5.00)
+$$, 'a second return for the same period, not amending the first');
+
+SELECT must_pass($$
+  INSERT INTO tax_return (id, state, period_start, period_end, filed_on, tax, amends)
+  VALUES ('f2030000-0000-4000-8000-000000000002','CA','2026-07-01','2026-09-30','2026-11-02', 5.00,
+          'f2030000-0000-4000-8000-000000000001')
+$$, 'the period''s amended return');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax, amends)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-11-03', 5.10, 'f2030000-0000-4000-8000-000000000001')
+$$, 'a return amended twice');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax, amends)
+  VALUES ('CA','2026-10-01','2026-12-31','2027-01-20', 1.00, 'f2030000-0000-4000-8000-000000000002')
+$$, 'an amended return for another period than its return''s');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax)
+  VALUES ('CA','2026-09-01','2026-09-30','2026-10-20', 1.00)
+$$, 'a return for a month inside a quarter already filed');
+
+SELECT must_pass($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax)
+  VALUES ('NV','2026-07-01','2026-09-30','2026-10-20', 1.10)
 $$, 'the same period filed with another state');
 
 SELECT must_fail($$
-  INSERT INTO tax_remittance (period_start, period_end, amount, created_by)
-  VALUES ('2026-10-01','2026-12-31', 4.42, 'a0a0a0a0-0000-4000-8000-0000000000a1')
-$$, 'a filing to no state');
+  UPDATE tax_return SET tax = 4.40 WHERE id = 'f2030000-0000-4000-8000-000000000001'
+$$, 'a return changed once recorded');
 
 SELECT must_fail($$
-  INSERT INTO tax_remittance (state, period_start, period_end, amount, created_by)
-  VALUES ('CA','2026-10-01','2026-12-31', -1.00, 'a0a0a0a0-0000-4000-8000-0000000000a1')
-$$, 'handing over a negative amount');
+  DELETE FROM tax_return WHERE id = 'f2030000-0000-4000-8000-000000000001'
+$$, 'a return taken off while its amended return corrects it');
+
+SELECT must_pass($$
+  INSERT INTO tax_payment (state, period_start, period_end, paid_on, tax, reference)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-10-20', 4.42, '0-123-456-789')
+$$, 'a payment with its return');
+
+SELECT must_pass($$
+  INSERT INTO tax_payment (id, state, period_start, period_end, paid_on, tax)
+  VALUES ('f2030000-0000-4000-8000-000000000011','CA','2026-10-01','2026-12-31','2026-11-24', 300.00)
+$$, 'a prepayment, before its period ends');
+
+SELECT must_fail($$
+  INSERT INTO tax_payment (state, period_start, period_end, paid_on, tax)
+  VALUES ('CA','2026-10-01','2026-10-31','2026-11-24', 100.00)
+$$, 'a payment for a month inside a quarter already paid towards');
+
+SELECT must_fail($$
+  INSERT INTO tax_return (state, period_start, period_end, filed_on, tax)
+  VALUES ('CA','2026-11-01','2026-11-30','2026-12-20', 1.00)
+$$, 'a return for a month inside a quarter already paid towards');
+
+SELECT must_fail($$
+  INSERT INTO tax_payment (state, period_start, period_end, paid_on, tax, penalty_and_interest)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-11-02', 0, 0)
+$$, 'a payment of nothing');
+
+SELECT must_pass($$
+  INSERT INTO tax_payment (state, period_start, period_end, paid_on, tax, penalty_and_interest)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-11-02', 0.58, 0.07)
+$$, 'the rest of an amended return''s tax, with its penalty and interest');
+
+SELECT must_fail($$
+  INSERT INTO tax_payment (state, period_start, period_end, paid_on, tax, penalty_and_interest)
+  VALUES ('CA','2026-07-01','2026-09-30','2026-11-02', -0.58, 1.00)
+$$, 'tax handed back as a payment');
+
+SELECT must_fail($$
+  UPDATE tax_payment SET tax = 299.00 WHERE id = 'f2030000-0000-4000-8000-000000000011'
+$$, 'a payment changed once recorded');
+
+-- Taken off by mistake, each goes against whoever took it off, and its history
+-- keeps what it was.
+DO $$
+BEGIN
+  PERFORM set_config('reckon.user_id', 'a0a0a0a0-0000-4000-8000-0000000000a1', true);
+  DELETE FROM tax_payment WHERE id = 'f2030000-0000-4000-8000-000000000011';
+  DELETE FROM tax_return WHERE id = 'f2030000-0000-4000-8000-000000000002';
+  IF (SELECT count(*) FROM record_history
+       WHERE row_id IN ('f2030000-0000-4000-8000-000000000011', 'f2030000-0000-4000-8000-000000000002')
+         AND field = '(deleted)' AND changed_by = 'a0a0a0a0-0000-4000-8000-0000000000a1'
+         AND old_value IS NOT NULL) <> 2 THEN
+    RAISE EXCEPTION 'GUARD MISSING: a return or payment taken off left no history';
+  END IF;
+  PERFORM set_config('reckon.user_id', '', true);
+  RAISE NOTICE '  recorded  a return and a payment taken off, against whoever did it';
+END $$;
+DELETE FROM tax_payment;
+DELETE FROM tax_return WHERE amends IS NOT NULL;
+DELETE FROM tax_return;
 
 -- A CLIENT AND A SITE ARE NAMEABLE IN A URL, and the name is set once rather
 -- than following the record. Renaming must not move a link somebody kept.
@@ -1424,7 +1567,7 @@ SELECT must_fail($$
 $$, 'capped with no hours to cap it at');
 
 SELECT must_fail($$
-  INSERT INTO agreement_service (agreement_id, service_id, allotment, included_hours)
+  INSERT INTO agreement_service (agreement_id, service_id, allotment, included)
   VALUES ('bbbbbbbb-0000-4000-8000-000000000004','b5000000-0000-4000-8000-000000000055',
           'capped', 2.00)
 $$, 'capped hours with no rule for exceeding them');
@@ -4019,5 +4162,647 @@ SELECT must_fail($$
                                'kind', sold_as('travel')::text)))
 $$, 'a line keeping a piece for another kind than it was sold as');
 DELETE FROM invoice_line WHERE invoice_id = '59595959-0000-4000-8000-0000000000c1' AND seq >= 64;
+
+-- 62. A CLIENT EXEMPT IN A STATE (#207). A line its client is exempt from is
+-- untaxed and names the exemption: the client's, in force, in its site's
+-- state, covering its kind. A line taxed as its kind where its client is
+-- exempt from it is refused, and one taxed by hand, saying why, is not.
+INSERT INTO tax_exemption (id, entity_id, state, reason, supported_by, sale_kind_ids) VALUES
+  ('e6200000-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', 'CA',
+   'resale', 'SR-ZZ-000-1234', ARRAY[sold_as('goods')]),
+  ('e6200000-0000-4000-8000-000000000002', '44444444-4444-4444-4444-444444444444', 'NV',
+   'charitable', 'NV-EX-1', NULL),
+  ('e6200000-0000-4000-8000-000000000003', '44444444-0000-4000-8000-000000000002', 'CA',
+   'charitable', 'CH-1', NULL);
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, taxable, tax_rate_pct, tax_source, site_id,
+                            tax_jurisdiction, tax_state, tax_pieces)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 70, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), true, 7.2500, 'site', 'c5000000-0000-4000-8000-000000000001',
+          'AUBURN', 'CA',
+          jsonb_build_array(jsonb_build_object('level', 'state', 'jurisdiction', 'CALIFORNIA',
+                                               'rate', '7.2500')))
+$$, 'goods taxed as their kind for a client exempt from goods there');
+
+SELECT must_pass($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, tax_source, tax_exemption_id, site_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 70, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), 'exempt', 'e6200000-0000-4000-8000-000000000001',
+          'c5000000-0000-4000-8000-000000000001')
+$$, 'goods untaxed for a client exempt from them, naming the exemption');
+
+SELECT must_pass($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, taxable, tax_rate_pct, tax_source, site_id,
+                            tax_jurisdiction, tax_state, tax_pieces, tax_override_reason)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 71, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), true, 7.2500, 'site', 'c5000000-0000-4000-8000-000000000001',
+          'AUBURN', 'CA',
+          jsonb_build_array(jsonb_build_object('level', 'state', 'jurisdiction', 'CALIFORNIA',
+                                               'rate', '7.2500')),
+          'For their own use, not resale: their purchase order says taxable')
+$$, 'goods taxed by hand, saying why, for a client exempt from them');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, tax_source, site_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), 'exempt', 'c5000000-0000-4000-8000-000000000001')
+$$, 'a line exempt by no exemption');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, tax_exemption_id, site_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), 'e6200000-0000-4000-8000-000000000001',
+          'c5000000-0000-4000-8000-000000000001')
+$$, 'a line naming an exemption, and not exempt');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, tax_source, tax_exemption_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), 'exempt', 'e6200000-0000-4000-8000-000000000001')
+$$, 'a line exempt at no site');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            tax_source, tax_exemption_id, site_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'paid_for', 'Permit', 1, 40.00, 40.00,
+          'exempt', 'e6200000-0000-4000-8000-000000000001', 'c5000000-0000-4000-8000-000000000001')
+$$, 'a cost passed on, exempt: it is no sale');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, tax_source, tax_exemption_id, site_id, tax_override_reason)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), 'exempt', 'e6200000-0000-4000-8000-000000000001',
+          'c5000000-0000-4000-8000-000000000001', 'Exempt anyway')
+$$, 'a line exempt, and set by hand');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            material_id, sale_kind_id, tax_source, tax_exemption_id, site_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'material', 'Travel', 1, 4.00, 4.00,
+          NULL, sold_as('travel'), 'exempt', 'e6200000-0000-4000-8000-000000000001',
+          'c5000000-0000-4000-8000-000000000001')
+$$, 'a line exempt by an exemption that does not cover its kind');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, tax_source, tax_exemption_id, site_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), 'exempt', 'e6200000-0000-4000-8000-000000000002',
+          'c5000000-0000-4000-8000-000000000001')
+$$, 'a line in California exempt by its client''s exemption in Nevada');
+
+SELECT must_fail($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, tax_source, tax_exemption_id, site_id)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), 'exempt', 'e6200000-0000-4000-8000-000000000003',
+          'c5000000-0000-4000-8000-000000000001')
+$$, 'a line exempt by another client''s exemption');
+
+SELECT must_fail($$
+  DELETE FROM tax_exemption WHERE id = 'e6200000-0000-4000-8000-000000000001'
+$$, 'an exemption a line is untaxed by, taken off');
+
+SELECT must_pass($$
+  UPDATE tax_exemption SET ended_on = current_date WHERE id = 'e6200000-0000-4000-8000-000000000001'
+$$, 'an exemption a line is untaxed by, ended');
+
+SELECT must_fail($$
+  UPDATE invoice_line SET description = 'Anchors, galvanised', tax_source = 'exempt'
+   WHERE invoice_id = '59595959-0000-4000-8000-0000000000c1' AND seq = 70
+$$, 'a line exempt by an exemption that has ended, written again');
+
+SELECT must_pass($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            sale_kind_id, taxable, tax_rate_pct, tax_source, site_id,
+                            tax_jurisdiction, tax_state, tax_pieces)
+  VALUES ('59595959-0000-4000-8000-0000000000c1', 72, 'bought', 'Anchors', 1, 4.00, 4.00,
+          sold_as('goods'), true, 7.2500, 'site', 'c5000000-0000-4000-8000-000000000001',
+          'AUBURN', 'CA',
+          jsonb_build_array(jsonb_build_object('level', 'state', 'jurisdiction', 'CALIFORNIA',
+                                               'rate', '7.2500')))
+$$, 'goods taxed as their kind once the exemption has ended');
+
+-- A kind an exemption covers stays.
+WITH k AS (INSERT INTO sale_kind (id, name) VALUES ('e6200000-0000-4000-8000-0000000000f1', 'Fixtures')
+           RETURNING id)
+INSERT INTO taxability (state, sale_kind_id, taxed) SELECT r.state, k.id, true FROM tax_registration r, k;
+INSERT INTO tax_exemption (id, entity_id, state, reason, supported_by, sale_kind_ids)
+VALUES ('e6200000-0000-4000-8000-000000000004', '44444444-0000-4000-8000-000000000002', 'CA',
+        'resale', 'SR-ZZ-000-5678', ARRAY['e6200000-0000-4000-8000-0000000000f1'::uuid]);
+
+SELECT must_fail($$
+  DELETE FROM sale_kind WHERE id = 'e6200000-0000-4000-8000-0000000000f1'
+$$, 'a kind a client''s exemption covers, removed');
+
+DELETE FROM invoice_line WHERE invoice_id = '59595959-0000-4000-8000-0000000000c1' AND seq >= 70;
+DELETE FROM tax_exemption;
+DELETE FROM sale_kind WHERE id = 'e6200000-0000-4000-8000-0000000000f1';
+
+\echo ''
+\echo '=== 60. a cap counts what its service charges by ==='
+-- A cap of a service charged by time is hours; of one charged each, how many,
+-- a whole number, each entry covered whole or billed whole. A fraction is
+-- refused for one charged each, and a service holding one in a cap is refused
+-- the move to each. Hours of one charged by time stay hours.
+CREATE FUNCTION must_be_whole(stmt text, label text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE c text;
+BEGIN
+  BEGIN
+    EXECUTE stmt;
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS c = CONSTRAINT_NAME;
+    IF c = 'a_count_is_whole' THEN
+      RAISE NOTICE '  refused   %', label;
+      RETURN;
+    END IF;
+    RAISE EXCEPTION 'GUARD WRONG: % was refused by %, not a_count_is_whole', label, c;
+  END;
+  RAISE EXCEPTION 'GUARD MISSING: % was allowed', label;
+END $$;
+
+INSERT INTO service (id, code, name, unit, sale_kind_id) VALUES
+  ('b5000000-0000-4000-8000-0000000000e1','visit','Site visit','each', sold_as('repair')),
+  ('b5000000-0000-4000-8000-0000000000e2','consult','Consulting','hour', sold_as('repair'));
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+  ('bbbbbbbb-0000-4000-8000-000000000e01','bbbbbbbb-0000-4000-8000-000000000003', NULL,
+   150.00, '2026-10-05', 5);
+
+SELECT must_pass($q$
+  INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000e01','b5000000-0000-4000-8000-0000000000e1',
+          'capped', 2, 'bill')
+$q$, 'two of a service charged each');
+SELECT must_be_whole($q$
+  UPDATE agreement_service SET included = 2.5
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000e01'
+     AND service_id = 'b5000000-0000-4000-8000-0000000000e1'
+$q$, 'two and a half of a service charged each');
+SELECT must_pass($q$
+  INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000e01','b5000000-0000-4000-8000-0000000000e2',
+          'capped', 1.5, 'bill')
+$q$, 'an hour and a half of a service charged by the hour');
+SELECT must_be_whole($q$
+  UPDATE service SET unit = 'each', bill_to_nearest_seconds = NULL
+   WHERE id = 'b5000000-0000-4000-8000-0000000000e2'
+$q$, 'a service capped at an hour and a half, moved to each');
+SELECT must_pass($q$
+  UPDATE agreement_service SET included = 2
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000e01'
+     AND service_id = 'b5000000-0000-4000-8000-0000000000e2'
+$q$, 'its cap made two hours');
+SELECT must_pass($q$
+  UPDATE service SET unit = 'each', bill_to_nearest_seconds = NULL
+   WHERE id = 'b5000000-0000-4000-8000-0000000000e2'
+$q$, 'and then moved to each, the two its count');
+SELECT must_pass($q$
+  UPDATE service SET unit = 'hour', bill_to_nearest_seconds = 60
+   WHERE id = 'b5000000-0000-4000-8000-0000000000e1'
+$q$, 'a service charged each moved to the hour, its two now hours');
+DELETE FROM agreement WHERE id = 'bbbbbbbb-0000-4000-8000-000000000e01';
+DELETE FROM service
+ WHERE id IN ('b5000000-0000-4000-8000-0000000000e1','b5000000-0000-4000-8000-0000000000e2');
+
+\echo ''
+\echo '=== 61. mileage is reckon''s own, and miles come from trips ==='
+-- reckon begins with Mileage: charged by the mile, of the kind Travel, off the
+-- timer, unpriced. It can be renamed; it stays, stays offered and stays
+-- charged by the mile. A service charged by the mile, reckon's or the
+-- business's, bills the miles a trip gives it and nothing else: no time is
+-- entered against it, no agreement covers it, and one a trip bills as stays
+-- charged by the mile. (Since section 62, under names that take in Drive time.)
+CREATE FUNCTION refused_by(stmt text, want text, label text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE c text;
+BEGIN
+  BEGIN
+    EXECUTE stmt;
+  -- The class, check_violation among it: a rule that something stands is an
+  -- integrity violation, and still names the rule that refused it.
+  EXCEPTION WHEN integrity_constraint_violation THEN
+    GET STACKED DIAGNOSTICS c = CONSTRAINT_NAME;
+    IF c = want THEN
+      RAISE NOTICE '  refused   %', label;
+      RETURN;
+    END IF;
+    RAISE EXCEPTION 'GUARD WRONG: % was refused by %, not %', label, c, want;
+  END;
+  RAISE EXCEPTION 'GUARD MISSING: % was allowed', label;
+END $$;
+
+DO $$
+DECLARE r record;
+BEGIN
+  SELECT s.name, s.unit, s.time_tracked, s.active, k.code AS kind,
+         (SELECT count(*) FROM service_price p WHERE p.service_id = s.id) AS prices
+    INTO r FROM service s JOIN sale_kind k ON k.id = s.sale_kind_id
+   WHERE s.reckons_own = 'mileage';
+  IF r.name IS DISTINCT FROM 'Mileage' OR r.unit <> 'mile' OR r.time_tracked
+     OR NOT r.active OR r.kind <> 'travel' OR r.prices <> 0 THEN
+    RAISE EXCEPTION 'GUARD MISSING: reckon does not begin with Mileage as it should (%)', r;
+  END IF;
+  RAISE NOTICE '  begins    Mileage, by the mile, Travel, off the timer, unpriced';
+END $$;
+
+SELECT must_pass($q$
+  UPDATE service SET name = 'Mileage and tolls' WHERE reckons_own = 'mileage'
+$q$, 'Mileage renamed');
+SELECT refused_by($q$
+  DELETE FROM service WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage deleted');
+SELECT refused_by($q$
+  UPDATE service SET active = false WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage retired');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'hour', bill_to_nearest_seconds = 60 WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage charged by the hour');
+SELECT refused_by($q$
+  UPDATE service SET reckons_own = NULL WHERE reckons_own = 'mileage'
+$q$, 'reckons_services_stay', 'Mileage made the business''s own');
+SELECT must_fail($q$
+  INSERT INTO service (code, name, unit, time_tracked, sale_kind_id, reckons_own)
+  VALUES ('mileage-2','Mileage again','mile',false, sold_as('travel'),'mileage')
+$q$, 'a second Mileage');
+SELECT refused_by($q$
+  UPDATE service SET time_tracked = true WHERE reckons_own = 'mileage'
+$q$, 'a_trips_service_is_not_timed', 'Mileage put on the timer');
+UPDATE service SET name = 'Mileage' WHERE reckons_own = 'mileage';
+
+SELECT refused_by($q$
+  INSERT INTO time_entry (client_uuid, worked_on, seconds, crew, worked_by, created_by,
+                          entity_id, service_id)
+  VALUES (gen_random_uuid(),'2026-10-06',60 * 60,'one',
+          'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '44444444-4444-4444-4444-444444444444','b5000000-0000-4000-8000-000000000057')
+$q$, 'no_time_on_a_trips_service', 'an hour of time on Travel, charged by the mile');
+INSERT INTO time_entry (client_uuid, worked_on, seconds, crew, worked_by, created_by,
+                        entity_id, service_id)
+VALUES ('f1000000-0000-4000-8000-000000000061','2026-10-06',60 * 60,'one',
+        'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+        '44444444-4444-4444-4444-444444444444','b5000000-0000-4000-8000-000000000055');
+SELECT refused_by($q$
+  UPDATE time_entry SET service_id = (SELECT id FROM service WHERE reckons_own = 'mileage')
+   WHERE client_uuid = 'f1000000-0000-4000-8000-000000000061'
+$q$, 'no_time_on_a_trips_service', 'an hour of field service moved to Mileage');
+
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+  ('bbbbbbbb-0000-4000-8000-000000000f01','bbbbbbbb-0000-4000-8000-000000000003', NULL,
+   150.00, '2026-10-05', 5);
+SELECT refused_by($q$
+  INSERT INTO agreement_service (agreement_id, service_id, allotment)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000f01',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'),'unlimited')
+$q$, 'no_agreement_covers_a_trip', 'an agreement covering Mileage');
+
+SELECT refused_by($q$
+  INSERT INTO trip_leg (trip_id, seq, miles, entity_id, service_id)
+  VALUES ('88888888-8888-8888-8888-888888888888', 90, 12,
+          '44444444-4444-4444-4444-444444444444','b5000000-0000-4000-8000-000000000055')
+$q$, 'a_leg_bills_what_it_counts', 'a trip''s miles billed as field service, charged by the hour');
+SELECT must_pass($q$
+  INSERT INTO trip_leg (trip_id, seq, miles, entity_id, service_id)
+  VALUES ('88888888-8888-8888-8888-888888888888', 90, 12,
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'))
+$q$, 'and as Mileage');
+
+INSERT INTO service (id, code, name, unit, bill_to_nearest_seconds, sale_kind_id) VALUES
+  ('b5000000-0000-4000-8000-0000000000f1','courier','Courier runs','hour',60, sold_as('travel'));
+SELECT refused_by($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL, time_tracked = false
+   WHERE code = 'field'
+$q$, 'no_time_on_a_trips_service', 'field service, with time entered, moved to the mile');
+SELECT must_pass($q$
+  INSERT INTO agreement_service (agreement_id, service_id, allotment)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000f01','b5000000-0000-4000-8000-0000000000f1','unlimited')
+$q$, 'an agreement covering courier runs, by the hour');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL, time_tracked = false
+   WHERE code = 'courier'
+$q$, 'no_agreement_covers_a_trip', 'courier runs, covered, moved to the mile');
+DELETE FROM agreement WHERE id = 'bbbbbbbb-0000-4000-8000-000000000f01';
+SELECT must_pass($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL, time_tracked = false
+   WHERE code = 'courier'
+$q$, 'and moved once nothing covers it');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'mile', bill_to_nearest_seconds = NULL
+   WHERE code = 'helpdesk'
+$q$, 'a_trips_service_is_not_timed', 'help desk moved to the mile and left on the timer');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'hour', bill_to_nearest_seconds = 60
+   WHERE code = 'travel'
+$q$, 'a_leg_bills_what_it_counts', 'Travel, which trips bill as, moved to the hour');
+SELECT must_pass($q$
+  UPDATE service SET unit = 'each', time_tracked = true WHERE code = 'courier'
+$q$, 'courier runs, which no trip bills as, moved off the mile again');
+DELETE FROM trip_leg WHERE trip_id = '88888888-8888-8888-8888-888888888888' AND seq = 90;
+DELETE FROM time_entry WHERE client_uuid = 'f1000000-0000-4000-8000-000000000061';
+DELETE FROM service WHERE code = 'courier';
+
+\echo ''
+\echo '=== 62. a drive takes time, and bills it as Drive time ==='
+-- reckon begins with Drive time beside Mileage: by the hour, of the kind
+-- Travel, off the timer, unpriced, and it stays as it is. A trip records when
+-- it left, each stop's arrival and departure, and when it got back, in its
+-- zone, each in order. A leg bills one quantity as one service: miles as one
+-- charged by the mile, seconds as Drive time. Drive time is a trip's: no time
+-- is entered against it and no agreement covers it. A trip's time pays
+-- whoever drove it as their pay, once, beside its miles to the vehicle.
+DO $$
+DECLARE r record;
+BEGIN
+  SELECT s.name, s.unit, s.time_tracked, s.active, k.code AS kind,
+         (SELECT count(*) FROM service_price p WHERE p.service_id = s.id) AS prices
+    INTO r FROM service s JOIN sale_kind k ON k.id = s.sale_kind_id
+   WHERE s.reckons_own = 'drive_time';
+  IF r.name IS DISTINCT FROM 'Drive time' OR r.unit <> 'hour' OR r.time_tracked
+     OR NOT r.active OR r.kind <> 'travel' OR r.prices <> 0 THEN
+    RAISE EXCEPTION 'GUARD MISSING: reckon does not begin with Drive time as it should (%)', r;
+  END IF;
+  RAISE NOTICE '  begins    Drive time, by the hour, Travel, off the timer, unpriced';
+END $$;
+
+SELECT refused_by($q$
+  UPDATE service SET unit = 'each', bill_to_nearest_seconds = NULL WHERE reckons_own = 'drive_time'
+$q$, 'reckons_services_stay', 'Drive time charged each');
+SELECT refused_by($q$
+  UPDATE service SET active = false WHERE reckons_own = 'drive_time'
+$q$, 'reckons_services_stay', 'Drive time retired');
+SELECT refused_by($q$
+  UPDATE service SET time_tracked = true WHERE reckons_own = 'drive_time'
+$q$, 'a_trips_service_is_not_timed', 'Drive time put on the timer');
+SELECT refused_by($q$
+  INSERT INTO time_entry (client_uuid, worked_on, seconds, crew, worked_by, created_by,
+                          entity_id, service_id)
+  VALUES (gen_random_uuid(),'2026-10-06',30 * 60,'one',
+          'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'drive_time'))
+$q$, 'no_time_on_a_trips_service', 'half an hour of time entered as Drive time');
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+  ('bbbbbbbb-0000-4000-8000-000000000f02','bbbbbbbb-0000-4000-8000-000000000003', NULL,
+   150.00, '2026-10-05', 5);
+SELECT refused_by($q$
+  INSERT INTO agreement_service (agreement_id, service_id, allotment)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000f02',
+          (SELECT id FROM service WHERE reckons_own = 'drive_time'),'unlimited')
+$q$, 'no_agreement_covers_a_trip', 'an agreement covering Drive time');
+DELETE FROM agreement WHERE id = 'bbbbbbbb-0000-4000-8000-000000000f02';
+
+INSERT INTO trip (id, travelled_on, driven_by, created_by) VALUES
+  ('88888888-0000-4000-8000-000000000062','2026-10-06',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO trip_stop (id, trip_id, seq, address) VALUES
+  ('88888888-0000-4000-8000-0000000000a2','88888888-0000-4000-8000-000000000062', 1, '9 Elm St');
+SELECT refused_by($q$
+  UPDATE trip SET departed_at = '2026-10-06 16:00Z', arrived_at = '2026-10-06 15:00Z', zone = 'America/Los_Angeles'
+   WHERE id = '88888888-0000-4000-8000-000000000062'
+$q$, 'a_trip_arrives_after_it_leaves', 'a trip back before it left');
+SELECT refused_by($q$
+  UPDATE trip SET departed_at = '2026-10-06 15:00Z'
+   WHERE id = '88888888-0000-4000-8000-000000000062'
+$q$, 'a_trips_times_say_where', 'a trip''s time with no zone to read it in');
+SELECT refused_by($q$
+  UPDATE trip_stop SET arrived_at = '2026-10-06 16:00Z', departed_at = '2026-10-06 15:30Z'
+   WHERE id = '88888888-0000-4000-8000-0000000000a2'
+$q$, 'a_stop_is_left_after_it_is_reached', 'a stop left before it was reached');
+SELECT must_pass($q$
+  UPDATE trip SET departed_at = '2026-10-06 15:00Z', arrived_at = '2026-10-06 17:00Z',
+                  zone = 'America/Los_Angeles'
+   WHERE id = '88888888-0000-4000-8000-000000000062'
+$q$, 'a trip that left at eight and got back at ten, in its zone');
+
+SELECT refused_by($q$
+  INSERT INTO trip_leg (trip_id, seq, miles, seconds, entity_id, service_id)
+  VALUES ('88888888-0000-4000-8000-000000000062', 1, 12, 1800,
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'))
+$q$, 'a_leg_bills_one_thing', 'a leg of both miles and time');
+SELECT refused_by($q$
+  INSERT INTO trip_leg (trip_id, seq, entity_id, service_id)
+  VALUES ('88888888-0000-4000-8000-000000000062', 1,
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'))
+$q$, 'a_leg_bills_one_thing', 'a leg of neither');
+SELECT refused_by($q$
+  INSERT INTO trip_leg (trip_id, seq, seconds, entity_id, service_id)
+  VALUES ('88888888-0000-4000-8000-000000000062', 1, 1800,
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'))
+$q$, 'a_leg_bills_what_it_counts', 'half an hour of driving billed as Mileage');
+SELECT refused_by($q$
+  INSERT INTO trip_leg (trip_id, seq, miles, entity_id, service_id)
+  VALUES ('88888888-0000-4000-8000-000000000062', 1, 12,
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'drive_time'))
+$q$, 'a_leg_bills_what_it_counts', 'twelve miles billed as Drive time');
+SELECT must_pass($q$
+  INSERT INTO trip_leg (trip_id, seq, miles, entity_id, service_id)
+  VALUES ('88888888-0000-4000-8000-000000000062', 1, 12,
+          '44444444-4444-4444-4444-444444444444',
+          (SELECT id FROM service WHERE reckons_own = 'mileage'))
+$q$, 'twelve miles as Mileage');
+SELECT must_pass($q$
+  INSERT INTO trip_leg (trip_id, seq, seconds, entity_id, service_id)
+  VALUES ('88888888-0000-4000-8000-000000000062', 2, 1800, NULL,
+          (SELECT id FROM service WHERE reckons_own = 'drive_time'))
+$q$, 'and half an hour of it, nobody''s, as Drive time');
+
+INSERT INTO person_payment (id, user_id, paid_on, how, client_uuid, created_by) VALUES
+  ('f0f0f0f0-0000-4000-8000-000000000062','a0a0a0a0-0000-4000-8000-0000000000a1','2026-10-07',
+   'Bank transfer','f1f1f1f1-0000-4000-8000-000000000062','a0a0a0a0-0000-4000-8000-0000000000a1');
+SELECT must_fail($q$
+  INSERT INTO person_payment_item (payment_id, user_id, drive_trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000062','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '88888888-0000-4000-8000-000000000062', 10.50, 'Drive time · 0.50 hr', 'reimbursement')
+$q$, 'a trip''s time paid back as a reimbursement');
+SELECT must_pass($q$
+  INSERT INTO person_payment_item (payment_id, user_id, drive_trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000062','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '88888888-0000-4000-8000-000000000062', 10.50, 'Drive time · 0.50 hr', 'guaranteed_payment')
+$q$, 'a trip''s time paid to whoever drove it, as their pay');
+SELECT must_pass($q$
+  INSERT INTO person_payment_item (payment_id, user_id, trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000062','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '88888888-0000-4000-8000-000000000062', 7.13, 'Trip · 12 mi', 'reimbursement')
+$q$, 'and its miles to the same person, for the vehicle');
+SELECT must_fail($q$
+  INSERT INTO person_payment_item (payment_id, user_id, drive_trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000062','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '88888888-0000-4000-8000-000000000062', 10.50, 'Drive time · 0.50 hr', 'guaranteed_payment')
+$q$, 'its time paid to them twice');
+SELECT must_fail($q$
+  INSERT INTO person_payment_item (payment_id, user_id, trip_id, drive_trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000062','a0a0a0a0-0000-4000-8000-0000000000a2',
+          '88888888-0000-4000-8000-000000000062','88888888-0000-4000-8000-000000000062',
+          1, 'Both', 'guaranteed_payment')
+$q$, 'one item paying a trip''s miles and its time');
+
+\echo ''
+\echo '=== 63. everyone in the vehicle ==='
+-- A trip names everyone in it: whoever drove, and each rider beside them, as
+-- a team entry names its crew. Whoever drove is not a rider too. Who rode
+-- stands once the trip's time is billed or paid, since it set what was billed
+-- at the head count and who was paid for the drive; its miles are the
+-- vehicle's, and billing them leaves who rode as it was.
+INSERT INTO trip (id, travelled_on, driven_by, created_by) VALUES
+  ('88888888-0000-4000-8000-000000000063','2026-10-08',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('88888888-0000-4000-8000-000000000064','2026-10-09',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('88888888-0000-4000-8000-000000000065','2026-10-10',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1');
+SELECT refused_by($q$
+  INSERT INTO trip_rider (trip_id, user_id)
+  VALUES ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a1')
+$q$, 'a_driver_is_not_a_rider', 'whoever drove, as a rider too');
+SELECT must_pass($q$
+  INSERT INTO trip_rider (trip_id, user_id)
+  VALUES ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2')
+$q$, 'Sam riding beside Avery');
+SELECT must_fail($q$
+  INSERT INTO trip_rider (trip_id, user_id)
+  VALUES ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2')
+$q$, 'the same rider twice');
+SELECT refused_by($q$
+  UPDATE trip SET driven_by = 'a0a0a0a0-0000-4000-8000-0000000000a2'
+   WHERE id = '88888888-0000-4000-8000-000000000063'
+$q$, 'a_driver_is_not_a_rider', 'the rider made the driver, and riding still');
+SELECT must_pass($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000063'
+$q$, 'a rider taken off a trip nothing has billed or paid');
+INSERT INTO trip_rider (trip_id, user_id) VALUES
+  ('88888888-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2'),
+  ('88888888-0000-4000-8000-000000000064','a0a0a0a0-0000-4000-8000-0000000000a2'),
+  ('88888888-0000-4000-8000-000000000065','a0a0a0a0-0000-4000-8000-0000000000a2');
+
+-- The first's time is paid to Sam, for riding; the second's is on an invoice;
+-- only the third's miles are.
+INSERT INTO person_payment (id, user_id, paid_on, how, client_uuid, created_by) VALUES
+  ('f0f0f0f0-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2','2026-10-11',
+   'Bank transfer','f1f1f1f1-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO person_payment_item (payment_id, user_id, drive_trip_id, amount, said, paid_as)
+VALUES ('f0f0f0f0-0000-4000-8000-000000000063','a0a0a0a0-0000-4000-8000-0000000000a2',
+        '88888888-0000-4000-8000-000000000063', 12.00, 'Drive time · 0.50 hr', 'wages');
+INSERT INTO trip_leg (id, trip_id, seq, seconds, entity_id, service_id) VALUES
+  ('88888888-0000-4000-8000-0000000000b4','88888888-0000-4000-8000-000000000064', 1, 1800,
+   '44444444-4444-4444-4444-444444444444',
+   (SELECT id FROM service WHERE reckons_own = 'drive_time'));
+INSERT INTO trip_leg (id, trip_id, seq, miles, entity_id, service_id) VALUES
+  ('88888888-0000-4000-8000-0000000000b5','88888888-0000-4000-8000-000000000065', 1, 12,
+   '44444444-4444-4444-4444-444444444444',
+   (SELECT id FROM service WHERE reckons_own = 'mileage'));
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('77777777-0000-4000-8000-000000000063','INV-0463',
+   '44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount, trip_leg_id, sale_kind_id) VALUES
+  ('77777777-0000-4000-8000-000000000063', 1, 'service', 'Drive time, for two', 0.5, 75.00, 37.50,
+   '88888888-0000-4000-8000-0000000000b4', NULL),
+  ('77777777-0000-4000-8000-000000000063', 2, 'service', 'Mileage', 12, 0.66, 7.92,
+   '88888888-0000-4000-8000-0000000000b5', NULL);
+SELECT refused_by($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000063'
+$q$, 'who_rode_stands', 'a rider taken off a trip whose time is paid');
+SELECT refused_by($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000064'
+$q$, 'who_rode_stands', 'a rider taken off a trip whose time is billed');
+SELECT refused_by($q$
+  UPDATE trip_rider SET trip_id = '88888888-0000-4000-8000-000000000062'
+   WHERE trip_id = '88888888-0000-4000-8000-000000000064'
+$q$, 'who_rode_stands', 'a rider moved off a billed trip onto another');
+SELECT must_pass($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000065'
+$q$, 'a rider taken off a trip whose miles alone are billed');
+
+
+\echo ''
+\echo '=== 64. a free radius ==='
+-- How near the base travel bills nothing: miles one way, from a day, kept as a
+-- price is. One a day; a change is a radius from another. No miles is none
+-- from that day, and a radius that reaches nowhere is not one.
+SELECT must_pass($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-10-01', 15.0)
+$q$, 'free within 15 miles from a day');
+SELECT refused_by($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-10-01', 20.0)
+$q$, 'free_radius_from', 'a second radius from the same day');
+SELECT must_pass($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-11-01', NULL)
+$q$, 'no free radius from a later day');
+SELECT refused_by($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-12-01', 0)
+$q$, 'a_radius_goes_some_way', 'a radius of no miles');
+SELECT refused_by($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES ('2026-12-01', -5)
+$q$, 'a_radius_goes_some_way', 'a radius of less than none');
+SELECT must_fail($q$
+  INSERT INTO free_radius (effective_from, miles) VALUES (NULL, 15.0)
+$q$, 'a radius from no day');
+
+\echo ''
+\echo '=== 65. a vehicle''s own mileage ==='
+-- A vehicle can name the service its miles bill as: one of the business's own
+-- charged by the mile, and offered. Naming none is Mileage, so Mileage itself
+-- is never named. A service a vehicle names stays charged by the mile, and
+-- offered, while it does.
+INSERT INTO service (id, code, name, unit, time_tracked, sale_kind_id) VALUES
+  ('b6500000-0000-4000-8000-000000000001','van-mileage','Van mileage','mile', false, sold_as('travel')),
+  ('b6500000-0000-4000-8000-000000000002','consult-65','Consulting by the hour','hour', true, sold_as('repair')),
+  ('b6500000-0000-4000-8000-000000000003','old-mileage','Old mileage','mile', false, sold_as('travel'));
+UPDATE service SET active = false WHERE id = 'b6500000-0000-4000-8000-000000000003';
+SELECT must_pass($q$
+  INSERT INTO vehicle (id, name) VALUES ('b6500000-0000-4000-8000-0000000000a1', 'Box truck')
+$q$, 'a vehicle that names none, so bills as Mileage');
+SELECT must_pass($q$
+  UPDATE vehicle SET mile_service_id = 'b6500000-0000-4000-8000-000000000001'
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a vehicle naming one charged by the mile');
+SELECT refused_by($q$
+  UPDATE vehicle SET mile_service_id = 'b6500000-0000-4000-8000-000000000002'
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle naming one charged by the hour');
+SELECT refused_by($q$
+  UPDATE vehicle SET mile_service_id = 'b6500000-0000-4000-8000-000000000003'
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle naming one no longer offered');
+SELECT refused_by($q$
+  UPDATE vehicle SET mile_service_id = (SELECT id FROM service WHERE reckons_own = 'mileage')
+   WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle naming Mileage, which naming none already is');
+SELECT refused_by($q$
+  INSERT INTO vehicle (name, mile_service_id)
+  VALUES ('Flatbed', 'b6500000-0000-4000-8000-000000000002')
+$q$, 'a_vehicle_bills_by_the_mile', 'a vehicle added naming one charged by the hour');
+SELECT must_pass($q$
+  UPDATE service SET name = 'Box truck mileage' WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'the service a vehicle names renamed');
+SELECT refused_by($q$
+  UPDATE service SET unit = 'hour', bill_to_nearest_seconds = 60
+   WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'a_vehicles_service_stays', 'the service a vehicle names moved to the hour');
+SELECT refused_by($q$
+  UPDATE service SET active = false WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'a_vehicles_service_stays', 'the service a vehicle names taken off sale');
+SELECT refused_by($q$
+  DELETE FROM service WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'vehicle_mile_service_id_fkey', 'the service a vehicle names removed');
+SELECT must_pass($q$
+  UPDATE vehicle SET mile_service_id = NULL WHERE id = 'b6500000-0000-4000-8000-0000000000a1'
+$q$, 'the vehicle put back on Mileage');
+SELECT must_pass($q$
+  UPDATE service SET active = false WHERE id = 'b6500000-0000-4000-8000-000000000001'
+$q$, 'and the service it named then taken off sale');
+DELETE FROM vehicle WHERE id = 'b6500000-0000-4000-8000-0000000000a1';
+DELETE FROM service WHERE id IN ('b6500000-0000-4000-8000-000000000001',
+  'b6500000-0000-4000-8000-000000000002', 'b6500000-0000-4000-8000-000000000003');
 
 \echo 'All guards hold.'

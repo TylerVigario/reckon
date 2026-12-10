@@ -18,7 +18,7 @@ import {
 } from './entries.ts';
 import { invoiceTax, type InvoiceTax, type TaxLine } from './tax.ts';
 import { TAX_ROUNDING, type TaxRounding } from '../tax-rules.ts';
-import { billingDate, hoursOf, legVehiclePay, legWorth, materialWorth } from './misc.ts';
+import { hoursOf, legTimePay, legVehiclePay, legWorth, materialWorth } from './misc.ts';
 
 const AVERY = { id: 'u-avery', roleId: 'r-partner', active: true };
 const SAM = { id: 'u-sam', roleId: 'r-partner', active: true };
@@ -252,18 +252,6 @@ describe('covered time pays a share of the retainer', () => {
 	});
 });
 
-describe('the month-end rule does not drift', () => {
-	it('the 31st bills the last day of a short month and comes back', () => {
-		expect(billingDate('2026-01-01', 31)).toBe('2026-01-31');
-		expect(billingDate('2026-02-01', 31)).toBe('2026-02-28');
-		expect(billingDate('2026-03-01', 31)).toBe('2026-03-31');
-		expect(billingDate('2026-04-01', 31)).toBe('2026-04-30');
-		expect(billingDate('2028-02-01', 31)).toBe('2028-02-29');
-	});
-	it('a day every month has is never moved', () =>
-		expect(billingDate('2026-02-01', 12)).toBe('2026-02-12'));
-});
-
 // ------------------------------------------------------------ retainers --
 
 let n = 0;
@@ -291,8 +279,16 @@ describe('a retainer pays a share of itself, split by the hours each spent', () 
 			siteId: null,
 			startsOn: '2026-10-01',
 			endsOn: null,
+			interval: 'monthly',
+			anchorDay: 1,
 			services: [
-				{ serviceId: 'retained', allotment: 'unlimited', includedHours: null, overage: null }
+				{
+					serviceId: 'retained',
+					unit: 'hour',
+					allotment: 'unlimited',
+					included: null,
+					overage: null
+				}
 			],
 			periods: [
 				{
@@ -310,8 +306,16 @@ describe('a retainer pays a share of itself, split by the hours each spent', () 
 			siteId: null,
 			startsOn: '2026-10-01',
 			endsOn: null,
+			interval: 'monthly',
+			anchorDay: 1,
 			services: [
-				{ serviceId: 'retained', allotment: 'capped', includedHours: '1.5', overage: 'bill' }
+				{
+					serviceId: 'retained',
+					unit: 'hour',
+					allotment: 'capped',
+					included: '1.5',
+					overage: 'bill'
+				}
 			],
 			periods: [
 				{
@@ -329,8 +333,16 @@ describe('a retainer pays a share of itself, split by the hours each spent', () 
 			siteId: null,
 			startsOn: '2026-08-01',
 			endsOn: null,
+			interval: 'monthly',
+			anchorDay: 1,
 			services: [
-				{ serviceId: 'helpdesk', allotment: 'unlimited', includedHours: null, overage: null }
+				{
+					serviceId: 'helpdesk',
+					unit: 'hour',
+					allotment: 'unlimited',
+					included: null,
+					overage: null
+				}
 			],
 			periods: [
 				{
@@ -575,8 +587,16 @@ describe("a site's own agreement comes before the client's", () => {
 			siteId: null,
 			startsOn: '2026-09-01',
 			endsOn: null,
+			interval: 'monthly',
+			anchorDay: 1,
 			services: [
-				{ serviceId: 'helpdesk', allotment: 'capped', includedHours: '2.50', overage: 'bill' }
+				{
+					serviceId: 'helpdesk',
+					unit: 'hour',
+					allotment: 'capped',
+					included: '2.50',
+					overage: 'bill'
+				}
 			],
 			periods: []
 		},
@@ -586,8 +606,16 @@ describe("a site's own agreement comes before the client's", () => {
 			siteId: 's-two',
 			startsOn: '2026-09-12',
 			endsOn: null,
+			interval: 'monthly',
+			anchorDay: 12,
 			services: [
-				{ serviceId: 'helpdesk', allotment: 'capped', includedHours: '1.00', overage: 'bill' }
+				{
+					serviceId: 'helpdesk',
+					unit: 'hour',
+					allotment: 'capped',
+					included: '1.00',
+					overage: 'bill'
+				}
 			],
 			periods: []
 		}
@@ -654,6 +682,152 @@ describe("a site's own agreement comes before the client's", () => {
 				agreements
 			)
 		).toBeNull();
+	});
+});
+
+describe('a cap counts what its service charges by', () => {
+	// A network assessment is a flat $180 however long it takes, so its cap is
+	// how many: two a period. Help desk on the same agreement is by the hour.
+	const CLIENT = 'e-flat';
+	const agreements: Agreement[] = [
+		{
+			id: 'a-flat',
+			entityId: CLIENT,
+			siteId: null,
+			startsOn: '2026-10-01',
+			endsOn: null,
+			interval: 'monthly',
+			anchorDay: 1,
+			services: [
+				{
+					serviceId: 'assessment',
+					unit: 'each',
+					allotment: 'capped',
+					included: '2',
+					overage: 'bill'
+				},
+				{
+					serviceId: 'helpdesk',
+					unit: 'hour',
+					allotment: 'capped',
+					included: '1.00',
+					overage: 'bill'
+				}
+			],
+			periods: [
+				{
+					id: 'p-flat-oct',
+					periodStart: '2026-10-01',
+					periodEnd: '2026-10-31',
+					amount: '300.00',
+					given: false
+				}
+			]
+		}
+	];
+	const ctx: Context = {
+		services: new Map([
+			['assessment', hourly('assessment', { unit: 'each', billToNearestSeconds: null })],
+			['helpdesk', hourly('helpdesk')]
+		]),
+		prices: [price('assessment', '180.00'), price('helpdesk', '60.00')],
+		rules: [],
+		people: PEOPLE,
+		agreements,
+		places: CENTS
+	};
+	const visit = (workedOn: string, minutes: number, over: Partial<Entry> = {}) =>
+		entry({ entityId: CLIENT, serviceId: 'assessment', workedOn, seconds: minutes * 60, ...over });
+
+	it('covers each entry whole while one is left, and bills each whole after', () => {
+		const es = [visit('2026-10-02', 90), visit('2026-10-09', 45), visit('2026-10-16', 60)];
+		const w = worth(es, ctx);
+		expect(es.map((e) => w.get(e.id)!.coveredSeconds)).toEqual([90 * 60, 45 * 60, 0]);
+		expect(es.map((e) => money(w.get(e.id)!.billed))).toEqual(['0.00', '0.00', '180.00']);
+	});
+
+	it('never covers part of one: what is left of the hours does not come into it', () => {
+		// Counted in hours, a 61-minute visit took the 60 minutes left and was
+		// billed whole besides. Counted by how many, it is the one left.
+		const one: Agreement[] = [
+			{ ...agreements[0], services: [{ ...agreements[0].services[0], included: '1' }] }
+		];
+		const es = [visit('2026-10-02', 61), visit('2026-10-03', 1)];
+		const w = worth(es, { ...ctx, agreements: one });
+		expect(es.map((e) => w.get(e.id)!.coveredSeconds)).toEqual([61 * 60, 0]);
+		expect(es.map((e) => money(w.get(e.id)!.billed))).toEqual(['0.00', '180.00']);
+	});
+
+	it('a team visit is one visit', () => {
+		const es = [
+			visit('2026-10-02', 30, { crew: 'team', workedBy: null }),
+			visit('2026-10-03', 30),
+			visit('2026-10-04', 30)
+		];
+		expect(es.map((e) => worth(es, ctx).get(e.id)!.coveredSeconds)).toEqual([30 * 60, 30 * 60, 0]);
+	});
+
+	it('a visit not billable takes none of them', () => {
+		const es = [
+			visit('2026-10-02', 30, { billable: false }),
+			visit('2026-10-03', 30),
+			visit('2026-10-04', 30)
+		];
+		const c = coverage(es, agreements);
+		expect(es.map((e) => c.get(e.id)!.coveredSeconds)).toEqual([0, 30 * 60, 30 * 60]);
+	});
+
+	it('hours of a service charged by time still draw by the second beside it', () => {
+		const desk = (workedOn: string, minutes: number) =>
+			entry({ entityId: CLIENT, serviceId: 'helpdesk', workedOn, seconds: minutes * 60 });
+		const es = [visit('2026-10-02', 90), desk('2026-10-03', 45), desk('2026-10-04', 30)];
+		const w = worth(es, ctx);
+		expect(w.get(es[2].id)!.coveredSeconds).toBe(15 * 60);
+		expect(money(w.get(es[2].id)!.billed)).toBe('15.00');
+	});
+});
+
+describe('work not billed earns nothing, and pays by its rule', () => {
+	const ctx: Context = {
+		services: new Map([
+			['field', hourly('field')],
+			['internal', hourly('internal')]
+		]),
+		// Internal work has no price: nobody is ever billed for it.
+		prices: [price('field', '95.00')],
+		rules: [
+			rule({ serviceId: 'field', roleId: 'r-partner', method: 'per_hour', amount: '45' }),
+			rule({ serviceId: 'internal', roleId: 'r-partner', method: 'per_hour', amount: '30' })
+		],
+		people: PEOPLE,
+		agreements: [],
+		places: CENTS
+	};
+	it('a free visit is worth what it would have billed, and earned nothing', () => {
+		const e = entry({
+			entityId: ALDER,
+			serviceId: 'field',
+			workedOn: '2026-10-14',
+			seconds: 45 * 60,
+			billable: false
+		});
+		const w = worth([e], ctx).get(e.id)!;
+		expect(money(w.billed)).toBe('71.25');
+		expect(money(w.earned)).toBe('0.00');
+		expect(money(w.paid)).toBe('33.75');
+	});
+	it('internal work, with no client and no price, earned nothing all the same', () => {
+		const e = entry({
+			entityId: null,
+			serviceId: 'internal',
+			workedOn: '2026-10-17',
+			seconds: 40 * 60,
+			billable: false
+		});
+		const w = worth([e], ctx).get(e.id)!;
+		expect(w.billed).toBeNull();
+		expect(money(w.earned)).toBe('0.00');
+		expect(money(w.paid)).toBe('20.00');
 	});
 });
 
@@ -834,8 +1008,8 @@ describe("a leg pays its vehicle's owner, not its driver", () => {
 		}),
 		rule({ serviceId: 'travel', userId: SAM.id, paysFor: 'vehicle', method: 'fixed', amount: '5' })
 	];
-	const leg = { serviceId: 'travel', entityId: ALDER };
-	const nobody = { serviceId: null, entityId: null };
+	const leg = { serviceId: 'travel', entityId: ALDER, miles: '28.00' };
+	const nobody = { serviceId: null, entityId: null, miles: '3.00' };
 	const billed = Decimal.from('18.48');
 	const pay = (vehicle: Parameters<typeof legVehiclePay>[3], l: typeof leg | typeof nobody = leg) =>
 		legVehiclePay(l, billed, '2026-09-01', vehicle, rules, CENTS);
@@ -1019,5 +1193,104 @@ describe('a material sells at what one more of it costs, marked up', () => {
 			null
 		);
 		expect(money(w.exTax)).toBe('0.3100');
+	});
+});
+
+describe("a leg of a trip's time", () => {
+	const drive: ServiceTerms = {
+		id: 'drive',
+		unit: 'hour',
+		billToNearestSeconds: 60,
+		minimumCharge: null
+	};
+	const time = (seconds: number, entityId: string | null = ALDER) => ({
+		serviceId: 'drive',
+		entityId,
+		miles: null,
+		seconds
+	});
+	const worth = (seconds: number, aboard = 1) =>
+		legWorth(
+			time(seconds),
+			'2026-09-01',
+			new Map([['drive', drive]]),
+			[price('drive', '40', '30')],
+			CENTS,
+			aboard
+		);
+	const rules: PayRule[] = [
+		rule({
+			serviceId: 'drive',
+			roleId: 'r-partner',
+			paysFor: 'time',
+			method: 'per_hour',
+			amount: '24'
+		}),
+		rule({
+			serviceId: 'drive',
+			userId: 'u-sam',
+			paysFor: 'time',
+			method: 'per_hour',
+			amount: '18'
+		})
+	];
+
+	it("bills its hours at Drive time's rate, to its increment", () => {
+		// 34 minutes and 20 seconds bills as 34 minutes: $22.67.
+		expect(money(worth(34 * 60 + 20).billed)).toBe('22.67');
+	});
+
+	it('bills at the head count with someone riding: the rate, then the additional rate', () => {
+		// Two aboard for half an hour: ($40 + $30) / 2.
+		expect(money(worth(1800, 2).billed)).toBe('35.00');
+		expect(worth(1800, 2).rate?.toString()).toBe('70');
+	});
+
+	it('bills a leg of miles at one rate however many are in the vehicle', () => {
+		const mile: ServiceTerms = {
+			id: 'mile',
+			unit: 'mile',
+			billToNearestSeconds: null,
+			minimumCharge: null
+		};
+		const w = legWorth(
+			{ serviceId: 'mile', entityId: ALDER, miles: '10' },
+			'2026-09-01',
+			new Map([['mile', mile]]),
+			[price('mile', '0.66', '0.50')],
+			CENTS,
+			3
+		);
+		expect(money(w.billed)).toBe('6.60');
+	});
+
+	it('pays each of them by their own rule for the same drive', () => {
+		const w = worth(1800, 2);
+		expect(money(legTimePay(time(1800), w.billed, '2026-09-01', AVERY, rules, CENTS))).toBe(
+			'12.00'
+		);
+		expect(money(legTimePay(time(1800), w.billed, '2026-09-01', SAM, rules, CENTS))).toBe('9.00');
+	});
+
+	it('pays whoever drove it by their time rule, to the second', () => {
+		const w = worth(34 * 60 + 20);
+		expect(money(legTimePay(time(34 * 60 + 20), w.billed, '2026-09-01', AVERY, rules, CENTS))).toBe(
+			'13.73'
+		);
+	});
+
+	it('pays them for a drive nobody caused, which bills nothing', () => {
+		expect(money(legTimePay(time(1800, null), null, '2026-09-01', AVERY, rules, CENTS))).toBe(
+			'12.00'
+		);
+	});
+
+	it('pays nobody known where no rule reaches them, and nothing to the vehicle', () => {
+		expect(legTimePay(time(1800), null, '2026-09-01', null, rules, CENTS)).toBeNull();
+		expect(
+			money(
+				legVehiclePay(time(1800), Decimal.from('20'), '2026-09-01', { owner: AVERY }, rules, CENTS)
+			)
+		).toBe('0.00');
 	});
 });

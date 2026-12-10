@@ -199,6 +199,18 @@ export function hoursBadge(seconds: number): string {
 	);
 }
 
+/**
+ * What an agreement includes of a service, or has used of it, counted as the
+ * service is charged: hours of one charged by time ("2.50 hr"), and of one
+ * charged each, how many times ("1 time", "3 times").
+ */
+export function allotted(v: Figure, unit: 'hour' | 'mile' | 'each'): string {
+	if (unit !== 'each') return hours(v, 'allotted');
+	if (absent(v)) return ABSENT;
+	const n = numbers({ maximumFractionDigits: 0 }).format(exact(v));
+	return `${n} ${Number(v) === 1 ? 'time' : 'times'}`;
+}
+
 /** Miles: driven, to the tenth ("57.0 mi"); a distance between places, to the mile ("64 mi"). */
 const MILES = { driven: 1, distance: 0 } as const;
 
@@ -211,6 +223,17 @@ export function miles(v: Figure, as: keyof typeof MILES = 'driven'): string {
 		unitDisplay: 'short',
 		minimumFractionDigits: places,
 		maximumFractionDigits: places
+	}).format(exact(v));
+}
+
+/** How far a free radius reaches, one way from the base: "15 miles", "12.5 miles", "1 mile". */
+export function radius(v: Figure): string {
+	if (absent(v)) return ABSENT;
+	return numbers({
+		style: 'unit',
+		unit: 'mile',
+		unitDisplay: 'long',
+		maximumFractionDigits: 1
 	}).format(exact(v));
 }
 
@@ -268,6 +291,21 @@ export function elapsed(seconds: number, withSeconds = true): string {
 	// A browser too old for DurationFormat still has a clock to show.
 	const two = (n: number) => String(n).padStart(2, '0');
 	return withSeconds ? `${h}:${two(m)}:${two(s % 60)}` : `${h}:${two(m)}`;
+}
+
+/** How long a drive took, to the minute: "34 min", "1 hr, 5 min". */
+export function took(seconds: number): string {
+	const minutes = Math.round(Math.max(0, seconds) / 60);
+	const h = Math.floor(minutes / 60);
+	const m = minutes % 60;
+	if ('DurationFormat' in Intl) {
+		const locale = localeOf();
+		return once(
+			`took ${locale}`,
+			() => new Intl.DurationFormat(locale, { style: 'short', minutesDisplay: 'always' })
+		).format(h ? { hours: h, minutes: m } : { minutes: m });
+	}
+	return h ? `${h} hr, ${m} min` : `${m} min`;
 }
 
 /**
@@ -345,6 +383,15 @@ export function span(from: string, to: string): string {
 		midnight(from),
 		midnight(to)
 	);
+}
+
+/** A run of days: "September 2026" for a calendar month, and otherwise its days: "1 Jul – 30 Sept 2026". */
+export function periodSaid(p: { start: string; end: string }): string {
+	const start = Temporal.PlainDate.from(p.start);
+	const whole =
+		start.day === 1 &&
+		start.add({ months: 1 }).subtract({ days: 1 }).equals(Temporal.PlainDate.from(p.end));
+	return whole ? monthOf(p.start) : span(p.start, p.end);
 }
 
 /**

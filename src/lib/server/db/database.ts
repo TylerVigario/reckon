@@ -21,6 +21,8 @@ export type EmailLinkPurpose = "change" | "confirm" | "invite" | "reset";
 
 export type EmailMessageKind = "access_changed" | "deactivated" | "email_change" | "email_changing" | "email_confirmation" | "invitation" | "name_changed" | "passkey_added" | "passkey_link" | "passkey_removed" | "passkeys_ended" | "reactivated";
 
+export type ExemptionReason = "agricultural_production" | "charitable" | "direct_mail" | "direct_pay_permit" | "educational" | "federal_government" | "foreign_diplomat" | "industrial_production" | "other" | "religious" | "resale" | "state_or_local_government" | "tribal_government";
+
 export type FilingBasis = "annual" | "monthly" | "quarterly";
 
 export type FinalPeriodProration = "daily" | "none";
@@ -72,6 +74,8 @@ export type PlacementWay = "asked" | "chosen";
 export type ReceiptType = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
 
 export type ReckonKind = "goods" | "installation" | "repair" | "travel";
+
+export type ReckonService = "drive_time" | "mileage";
 
 export type SecurityEventName = "authn_link_issued" | "authn_link_refused" | "authn_link_used" | "authn_login_fail" | "authn_login_success" | "authn_passkey_added" | "authn_passkey_removed" | "authz_change" | "authz_fail" | "excess_rate_limit_exceeded" | "session_expired" | "session_logout" | "user_archived" | "user_created" | "user_restored" | "user_updated";
 
@@ -140,7 +144,7 @@ export interface AgreementService {
   agreement_id: string;
   allotment: Allotment;
   id: Generated<string>;
-  included_hours: NumericColumn | null;
+  included: NumericColumn | null;
   overage: Overage | null;
   service_id: string;
 }
@@ -206,13 +210,10 @@ export interface EmailMessage {
 export interface Entity {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
-  exemption_certificate: string | null;
-  exemption_expires_on: string | null;
   id: Generated<string>;
   name: string;
   payment_method: string | null;
   slug: string;
-  tax_exempt: Generated<boolean>;
   terms_days: number | null;
 }
 
@@ -220,6 +221,12 @@ export interface EntityContact {
   contact_id: string;
   entity_id: string;
   is_primary: Generated<boolean>;
+}
+
+export interface FreeRadius {
+  effective_from: string;
+  id: Generated<string>;
+  miles: NumericColumn | null;
 }
 
 export interface Integration {
@@ -267,6 +274,7 @@ export interface InvoiceLine {
   sale_kind_id: string | null;
   seq: number;
   site_id: string | null;
+  tax_exemption_id: string | null;
   tax_jurisdiction: string | null;
   tax_override_reason: string | null;
   tax_paid: NumericColumn | null;
@@ -436,6 +444,7 @@ export interface PersonPayment {
 export interface PersonPaymentItem {
   amount: NumericColumn;
   corrects_payment_id: string | null;
+  drive_trip_id: string | null;
   id: Generated<string>;
   paid_as: PaidAs;
   payment_id: string;
@@ -507,6 +516,7 @@ export interface Service {
   id: Generated<string>;
   minimum_charge: NumericColumn | null;
   name: string;
+  reckons_own: ReckonService | null;
   sale_kind_id: string;
   time_tracked: Generated<boolean>;
   unit: ServiceUnit;
@@ -659,6 +669,30 @@ export interface TaxArea {
   typed_by: string | null;
 }
 
+export interface TaxExemption {
+  created_at: Generated<Timestamp>;
+  ended_on: string | null;
+  entity_id: string;
+  explanation: string | null;
+  id: Generated<string>;
+  reason: ExemptionReason;
+  sale_kind_ids: string[] | null;
+  state: string;
+  supported_by: string;
+}
+
+export interface TaxPayment {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  paid_on: string;
+  penalty_and_interest: Generated<NumericColumn>;
+  period_end: string;
+  period_start: string;
+  reference: string | null;
+  state: string;
+  tax: NumericColumn;
+}
+
 export interface TaxPiece {
   area_id: string;
   code: string | null;
@@ -681,18 +715,17 @@ export interface TaxRegistration {
   state: string;
 }
 
-export interface TaxRemittance {
-  amount: NumericColumn;
+export interface TaxReturn {
+  amends: string | null;
   created_at: Generated<Timestamp>;
-  created_by: string;
-  filed_on: string | null;
+  filed_on: string;
   id: Generated<string>;
-  note: string | null;
-  paid_on: string | null;
+  kept: Generated<NumericColumn>;
   period_end: string;
   period_start: string;
   reference: string | null;
   state: string;
+  tax: NumericColumn;
 }
 
 export interface TimeEntry {
@@ -721,9 +754,11 @@ export interface TimeEntryCrew {
 }
 
 export interface Trip {
+  arrived_at: Timestamp | null;
   client_uuid: string | null;
   created_at: Generated<Timestamp>;
   created_by: string;
+  departed_at: Timestamp | null;
   driven_by: string;
   end_address: string | null;
   id: Generated<string>;
@@ -733,18 +768,25 @@ export interface Trip {
   start_address: string | null;
   travelled_on: string;
   vehicle_id: string | null;
+  zone: string | null;
 }
 
 export interface TripLeg {
   entity_id: string | null;
   id: Generated<string>;
-  miles: NumericColumn;
+  miles: NumericColumn | null;
   rule: TripLegRule | null;
+  seconds: number | null;
   seq: number;
   service_id: string | null;
   site_id: string | null;
   to_stop_id: string | null;
   trip_id: string;
+}
+
+export interface TripRider {
+  trip_id: string;
+  user_id: string;
 }
 
 export interface TripStop {
@@ -793,6 +835,7 @@ export interface User {
 export interface Vehicle {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
+  mile_service_id: string | null;
   name: string;
   owner_id: string | null;
   retired_on: string | null;
@@ -820,6 +863,7 @@ export interface DB {
   email_message: EmailMessage;
   entity: Entity;
   entity_contact: EntityContact;
+  free_radius: FreeRadius;
   integration: Integration;
   invoice: Invoice;
   invoice_line: InvoiceLine;
@@ -855,14 +899,17 @@ export interface DB {
   stock_receipt: StockReceipt;
   stock_take: StockTake;
   tax_area: TaxArea;
+  tax_exemption: TaxExemption;
+  tax_payment: TaxPayment;
   tax_piece: TaxPiece;
   tax_registration: TaxRegistration;
-  tax_remittance: TaxRemittance;
+  tax_return: TaxReturn;
   taxability: Taxability;
   time_entry: TimeEntry;
   time_entry_crew: TimeEntryCrew;
   trip: Trip;
   trip_leg: TripLeg;
+  trip_rider: TripRider;
   trip_stop: TripStop;
   trip_stop_client: TripStopClient;
   unit: Unit;

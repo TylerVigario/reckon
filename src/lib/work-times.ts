@@ -59,9 +59,36 @@ export function endingAt(
 	return { ended, seconds: start.until(ended).total('seconds'), nextDay };
 }
 
+/**
+ * Clock readings in the order they happened, from `day` on, as moments: each on
+ * the day of the one before it, or the next when it reads earlier -- a trip
+ * that ran past midnight. One not read is null, and passed over.
+ */
+export function inOrder(
+	day: string,
+	clocks: readonly (string | null)[],
+	zone: string
+): (Temporal.ZonedDateTime | null)[] {
+	let last: Temporal.ZonedDateTime | null = null;
+	return clocks.map((c) => {
+		if (!c) return null;
+		const t: Temporal.ZonedDateTime = last ? endingAt(last, c).ended : at(day, c, zone);
+		last = t;
+		return t;
+	});
+}
+
 /** A clock's reading as a time field holds it: "09:05". */
 export const clockOf = (t: Temporal.ZonedDateTime) =>
 	t.toPlainTime().toString({ smallestUnit: 'minute' });
+
+/**
+ * A clock's reading to the second, where it has one: "09:05" for a time typed
+ * to the minute, "09:05:23" for one tapped as it happened (#lib/trip/driving),
+ * so a time read back into a field is the time recorded.
+ */
+export const readingOf = (t: Temporal.ZonedDateTime) =>
+	t.toPlainTime().toString({ smallestUnit: t.second ? 'second' : 'minute' });
 
 /**
  * A length as people type one, in seconds: "2:40" for hours and minutes, "4.5"
