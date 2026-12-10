@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.10.0](https://github.com/TylerVigario/reckon/compare/v0.9.1...v0.10.0) (2026-12-10)
+
+### Features
+
+* The server keeps every tax rate as CDTFA says it ([#199](https://github.com/TylerVigario/reckon/pull/199))
+* The business collects tax state by state ([#201](https://github.com/TylerVigario/reckon/pull/201))
+* A person types a state's tax areas and chooses a site's ([#202](https://github.com/TylerVigario/reckon/pull/202))
+* Each state the business collects in says which kinds of sale it taxes ([#205](https://github.com/TylerVigario/reckon/pull/205))
+* Someone with Full sets a draft line's tax by hand, saying why ([#206](https://github.com/TylerVigario/reckon/pull/206))
+* A typed area's piece can fall on one kind of sale alone ([#208](https://github.com/TylerVigario/reckon/pull/208))
+* [**breaking**] One reckon command, bin/reckon, for everything a host runs ([#209](https://github.com/TylerVigario/reckon/pull/209))
+* Mileage is reckon's own, and an hour of time can't bill as a mile ([#224](https://github.com/TylerVigario/reckon/pull/224))
+* A drive takes time, billed as Drive time and paid to whoever drove ([#225](https://github.com/TylerVigario/reckon/pull/225))
+* A trip is driven with each time tapped as it happens ([#226](https://github.com/TylerVigario/reckon/pull/226))
+* A trip names everyone in the vehicle, and its time bills and pays by the head ([#229](https://github.com/TylerVigario/reckon/pull/229))
+* Travel to a site near the base bills nothing, inside a free radius ([#230](https://github.com/TylerVigario/reckon/pull/230))
+* A vehicle bills its miles as a service of its own ([#237](https://github.com/TylerVigario/reckon/pull/237))
+
+### Bug Fixes
+
+* A day that never was, or an id that is not one, is refused before the database sees it ([#182](https://github.com/TylerVigario/reckon/pull/182))
+* The security log shows every event, those that share a moment with a page's last too ([#189](https://github.com/TylerVigario/reckon/pull/189))
+* Two agreements never tie for an hour, and the second is refused naming the first ([#191](https://github.com/TylerVigario/reckon/pull/191))
+* Every list a page shows comes in a fixed order, and a paid hour names everyone it paid ([#192](https://github.com/TylerVigario/reckon/pull/192))
+* Someone already at a site, added there again, stays answering first ([#193](https://github.com/TylerVigario/reckon/pull/193))
+* A client exempt in a state is not charged its sales tax ([#213](https://github.com/TylerVigario/reckon/pull/213))
+* What is filed and handed to each state brings its sales tax held down ([#214](https://github.com/TylerVigario/reckon/pull/214))
+* A refusal's type says which of three it was, and each goes with its status ([#215](https://github.com/TylerVigario/reckon/pull/215))
+* A line refused for a draft that has since gone out stays within reach ([#216](https://github.com/TylerVigario/reckon/pull/216))
+* Last month's pay by job counts every piece of work a rule pays ([#217](https://github.com/TylerVigario/reckon/pull/217))
+* A retainer is metered over its own period, not the calendar month ([#218](https://github.com/TylerVigario/reckon/pull/218))
+* A flat-rate service's cap counts how many, each covered or billed whole ([#219](https://github.com/TylerVigario/reckon/pull/219))
+* The demo counts its days from the business's today, not the database's ([#228](https://github.com/TylerVigario/reckon/pull/228))
+* A changed trip keeps the service its miles billed as, though retired since ([#239](https://github.com/TylerVigario/reckon/pull/239))
+* A page sends Google its origin, which the browser key's restriction is matched against ([#240](https://github.com/TylerVigario/reckon/pull/240))
+* The server closes its database connections as it stops, and stops at once ([#243](https://github.com/TylerVigario/reckon/pull/243))
+
+### Refactoring
+
+* [**breaking**] The schema is one Kysely migration, and every query is checked against it ([#181](https://github.com/TylerVigario/reckon/pull/181))
+* A rate belongs to a tax area, and a site points at the area it is in ([#197](https://github.com/TylerVigario/reckon/pull/197))
+* A line keeps who levied its tax, and a site keeps where it was placed ([#198](https://github.com/TylerVigario/reckon/pull/198))
+
+### Build & Packaging
+
+* Bump minimatch from 11.0.8 to 11.0.10 ([#234](https://github.com/TylerVigario/reckon/pull/234))
+* Bump cross-spawn from 7.0.6 to 7.1.2 ([#235](https://github.com/TylerVigario/reckon/pull/235))
+
 ## [0.9.1](https://github.com/TylerVigario/reckon/compare/v0.9.0...v0.9.1) (2026-11-16)
 
 ### Build & Packaging
