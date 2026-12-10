@@ -639,7 +639,7 @@ server and the commands stop and say which, in development too.
 | `SITE_URL`                       | unset             | where reckon is reached, https://reckon.example.com: the links it emails, and the site each passkey is made for. https except to this machine. Unset, nobody can make a passkey                                          |
 
 **Two keys, because a Google API key carries exactly one application
-restriction.** It can be restricted to HTTP referrers _or_ to IP addresses,
+restriction.** It can be restricted to websites _or_ to IP addresses,
 never both — so the key a browser uses and the key this server uses cannot be
 the same key without one of them being unrestricted.
 
@@ -649,8 +649,10 @@ would put the browser-to-server leg in front of every keystroke — over whateve
 uplink the host has, from a phone, in the places this is used. Direct is one hop
 to an edge that is near everybody.
 
-Restrict it to **HTTP referrers** for this deployment's origin, and to two APIs:
-**Maps JavaScript API** and **Places API (New)**.
+Restrict it to two APIs, **Maps JavaScript API** and **Places API (New)**, and
+to **Websites**: this deployment's origin, `https://reckon.example.com/*`.
+Google matches that against the `Referer` each request carries, and reckon's
+pages send another site their origin and nothing more, never a path.
 
 The JavaScript one is not optional, and it is why the lookup goes through the
 SDK rather than `fetch`. Google applies referrer restrictions to the JavaScript

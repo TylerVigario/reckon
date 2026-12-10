@@ -2632,6 +2632,29 @@ else failures.push('could not find the Corolla on /settings/vehicles');
 	});
 }
 
+// What a page tells another site about itself: its origin, and no more. The
+// browser's Google key is restricted to this deployment's website, matched
+// against that Referer, so a page that sent none would have every address
+// lookup refused (#5). The page an emailed link opens tells nobody anything.
+{
+	const page = await fetch(`${base}/clients/harbor-light-dental/sites/new`, {
+		headers: { cookie, ...PROXY }
+	});
+	const link = await fetch(`${base}/link`, { headers: PROXY });
+	const ok =
+		page.status === 200 &&
+		page.headers.get('referrer-policy') === 'strict-origin-when-cross-origin' &&
+		link.headers.get('referrer-policy') === 'no-referrer';
+	if (ok) passed++;
+	else
+		failures.push(
+			`a page with an address field sends Google its origin, and the link page nothing: ${page.status} ${page.headers.get('referrer-policy')}, ${link.status} ${link.headers.get('referrer-policy')}`
+		);
+	console.log(
+		`  ${ok ? '✓' : '✗'} a page with an address field sends Google its origin, and the link page nothing`
+	);
+}
+
 /** What a detail of this name holds, as the server drew it (#lib/Detail). */
 const detailHeld = (/** @type {string} */ html, /** @type {string} */ name) =>
 	new RegExp(`data-detail="${name}" data-value="([^"]*)"`).exec(html)?.[1] ?? null;
