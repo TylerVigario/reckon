@@ -5,6 +5,7 @@
 	import { money } from '#lib/money.svelte.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
+	import { opens } from '#lib/access.ts';
 
 	let { data }: PageProps = $props();
 
@@ -29,7 +30,12 @@
 	/>
 
 	<section class="box" aria-labelledby="clients-h">
-		<div class="box-h"><h2 class="box-t" id="clients-h">Clients</h2></div>
+		<div class="box-h">
+			<h2 class="box-t" id="clients-h">Clients</h2>
+			{#if opens(data.user?.access, '/clients/new')}
+				<a class="btn sm" href={resolve('/clients/new')}>Add client</a>
+			{/if}
+		</div>
 		{#each data.clients as c (c.id)}
 			<a class="box-row" href={clientOpens(c.slug, data.user?.access)}>
 				<span class="what">

@@ -94,11 +94,12 @@ const VAN_MILEAGE = '019a0011-0000-7000-8000-000000000001';
 // What the app already has to work with.
 
 const seen = await (await fetch(`${base}/clients`, { headers: { cookie } })).text();
-// Not the first /clients/ link on the page -- that is Contacts, which is a
-// screen rather than a client and answers 404 to a client endpoint.
+// Not the first /clients/ links on the page -- those are Contacts and Add
+// client, screens rather than clients, which answer 404 to a client endpoint.
+const SCREENS = ['contacts', 'new'];
 const clientSlug = [...seen.matchAll(/\/clients\/([a-z0-9-]+)"/g)]
 	.map((m) => m[1])
-	.find((slug) => slug !== 'contacts');
+	.find((slug) => !SCREENS.includes(slug));
 if (!clientSlug) {
 	console.error('  no client to test against');
 	process.exit(2);
@@ -106,7 +107,7 @@ if (!clientSlug) {
 // A second client, to prove a site cannot be reached through the wrong one.
 const otherSlug = [...seen.matchAll(/\/clients\/([a-z0-9-]+)"/g)]
 	.map((m) => m[1])
-	.find((slug) => slug !== 'contacts' && slug !== clientSlug);
+	.find((slug) => !SCREENS.includes(slug) && slug !== clientSlug);
 
 /** The options of one named select, so a service id is not mistaken for a client's. */
 const optionsOf = (/** @type {string} */ html, /** @type {string} */ id) => {
@@ -563,6 +564,86 @@ await check(
 	if (ok) passed++;
 	else failures.push(`a client following the house default: ${terms || 'no terms row'}`);
 	console.log(`  ${ok ? '✓' : '✗'} a client following the house default reads it, naming it`);
+}
+
+// A client added: a name is all it needs, and its address is made from it.
+// Named for this run, so a second run against the same database reads its own.
+console.log('\n  clients — added by name, and opened at the address made from it');
+{
+	const run = Date.now().toString(36);
+	const name = `Write Check Client ${run}`;
+	const slug = `write-check-client-${run}`;
+	/** Refused, with the reason on the one field. */
+	const on = (/** @type {string} */ field) => /** @param {{ status: number; body: any }} r */ (r) =>
+		r.status === 400 && typeof r.body?.errors?.[field] === 'string';
+	const add = (/** @type {Record<string, string>} */ fields) =>
+		/** @type {const} */ (['POST', '/api/clients', { fields }]);
+
+	await check('a client with no name is refused', ...add({ name: ' ' }), on('name'));
+	await check('a client is not added inactive', ...add({ name, active: 'false' }), on('active'));
+	const made = await check(
+		'a client is added by its name alone',
+		...add({ name }),
+		(r) => r.status === 201 && r.body?.slug === slug
+	);
+	await check(
+		'a second by the same name is numbered',
+		...add({ name }),
+		(r) => r.status === 201 && r.body?.slug === `${slug}-2`
+	);
+	await check('an address another client has is refused', ...add({ name, slug }), on('slug'));
+	await check('an address that is a page is refused', ...add({ name, slug: 'new' }), on('slug'));
+	await check(
+		'a client called New is not made /clients/new',
+		...add({ name: 'New' }),
+		(r) => r.status === 201 && /^new-\d+$/.test(r.body?.slug ?? '')
+	);
+	const termed = await check(
+		'a client is added with its terms and how it pays',
+		...add({ name: `${name} Termed`, terms_days: '30', payment_method: 'card' }),
+		201
+	);
+	{
+		const db = new pg.Client(database());
+		await db.connect();
+		const rows = (
+			await db.query(
+				'select id, name, terms_days, payment_method, active from entity where id = any($1) order by name',
+				[[made.body?.id, termed.body?.id]]
+			)
+		).rows;
+		await db.end();
+		const ok = isDeepStrictEqual(rows, [
+			{ id: made.body?.id, name, terms_days: null, payment_method: null, active: true },
+			{
+				id: termed.body?.id,
+				name: `${name} Termed`,
+				terms_days: 30,
+				payment_method: 'card',
+				active: true
+			}
+		]);
+		if (ok) passed++;
+		else failures.push(`the clients as added: ${JSON.stringify(rows)}`);
+		console.log(`  ${ok ? '✓' : '✗'} each is written as added, active, and no more`);
+	}
+	{
+		const opened = await fetch(`${base}/clients/${slug}`, { headers: { cookie } });
+		const list = await (await fetch(`${base}/clients`, { headers: { cookie } })).text();
+		const page = await fetch(`${base}/clients/new`, { headers: { cookie } });
+		const ok =
+			opened.status === 200 &&
+			(await opened.text()).includes(name) &&
+			list.includes(`/clients/${slug}"`) &&
+			list.includes('/clients/new"') &&
+			page.status === 200 &&
+			(await page.text()).includes('Add client');
+		if (ok) passed++;
+		else failures.push(`a client added opens at its address: ${opened.status} ${page.status}`);
+		console.log(
+			`  ${ok ? '✓' : '✗'} it opens at its address and is listed, and Add client still opens`
+		);
+	}
 }
 
 // A client's people: added on the client, changed on their own page, and one

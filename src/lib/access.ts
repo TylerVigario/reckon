@@ -131,6 +131,8 @@ export const REACH = {
 	'/api/drafts': 'full',
 	'/api/invoices/[id]/send': 'full',
 	'/unbilled': 'full',
+	'/clients/new': 'full',
+	'/api/clients': 'full',
 	'/clients/[id]/details': 'full',
 	'/clients/[id]/sites/new': 'full',
 	'/api/clients/[id]': 'full',

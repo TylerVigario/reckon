@@ -45,6 +45,12 @@ describe('a slug is made from the name, and numbered when it is taken', () => {
 		const { insert } = holding();
 		expect(await insertNamed(named('!!!'), insert)).toBe('client');
 	});
+	it('passes over a page that sits where the slug would', async () => {
+		const { insert, tried } = holding();
+		const pages = ['contacts', 'new'];
+		expect(await insertNamed({ ...named('New'), pages }, insert)).toBe('new-2');
+		expect(tried).toEqual(['new-2']);
+	});
 	it('takes a slug that was given as it is, and lets its clash through', async () => {
 		const { insert, tried } = holding('woodland');
 		await expect(insertNamed(named('Anything', 'woodland'), insert)).rejects.toThrow(
