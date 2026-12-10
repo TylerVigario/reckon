@@ -5,7 +5,7 @@
 	import ActionMenu from '#lib/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
-	import { parseClientField } from '#lib/client-fields.ts';
+	import { parseClientField, PAYS_BY } from '#lib/client-fields.ts';
 	import { reasonSaid } from '#lib/exemption-fields.ts';
 	import { count, dated, names } from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
@@ -27,14 +27,6 @@
 	const c = $derived(data.details);
 	const endpoint = $derived(`/api/clients/${c.id}`);
 	const again = () => refreshAll();
-	const PAYS_BY = [
-		{ value: '', label: 'Not recorded' },
-		{ value: 'cheque', label: 'Cheque' },
-		{ value: 'card', label: 'Card' },
-		{ value: 'transfer', label: 'Transfer' },
-		{ value: 'cash', label: 'Cash' },
-		{ value: 'other', label: 'Something else' }
-	];
 
 	type Exemption = (typeof data.exemptions)[number];
 	/** What an exemption covers, by the business's names for its kinds. */
