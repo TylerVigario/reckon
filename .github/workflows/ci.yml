@@ -169,7 +169,7 @@ jobs:
       # Told to stop, adapter-node waits this long (30 seconds unless set) for
       # the browser's connections to close, and one the browser opened ahead
       # of a request it never sent holds the whole wait. Kept short, a server
-      # still running 20 seconds after SIGTERM is held by something of its own.
+      # still running 5 seconds after SIGTERM is held by something of its own.
       SHUTDOWN_TIMEOUT: '2'
 
     steps:
@@ -396,12 +396,13 @@ jobs:
           check() { node tests/offline-check.mjs "http://localhost:$PORT" avery@kestrel.example "$@"; }
           check online
           # And it stops when told to, as a service manager expects, rather
-          # than waiting to be killed: nothing it starts may keep it running.
+          # than waiting to be killed: nothing it starts may keep it running,
+          # a database connection no more than a timer.
           pid="$(cat /tmp/reckon.pid)"
           kill "$pid"
-          for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
           if kill -0 "$pid" 2>/dev/null; then
-            echo "::error::the server was still running 20 seconds after SIGTERM"; exit 1
+            echo "::error::the server was still running 5 seconds after SIGTERM"; exit 1
           fi
           check offline
           # While the phone is out of reach, the server moves on without it.
