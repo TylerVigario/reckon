@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bundleCommand, RELEASE_COMMAND, RELEASE_FILES } from './release-files.mjs';
+import { bundleCommand, RELEASE_COMMAND, RELEASE_FILES, writeVersion } from './release-files.mjs';
 
 /** The repository, whatever directory the tests run from. */
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -32,6 +32,10 @@ describe('a release', () => {
 				assert.ok(!fs.existsSync(path.join(dir, 'node_modules')), `${dir} has a node_modules`);
 			for (const p of RELEASE_FILES.filter((p) => p !== 'build'))
 				fs.cpSync(path.join(ROOT, p), path.join(staged, p), { recursive: true });
+			// A version the repository does not have, as a release's is until
+			// it is recorded on main after the build.
+			const version = '99.1.2';
+			writeVersion(staged, version);
 			await bundleCommand(staged);
 			assert.deepEqual(fs.readdirSync(path.join(staged, path.dirname(RELEASE_COMMAND))), [
 				path.basename(RELEASE_COMMAND)
@@ -46,10 +50,15 @@ describe('a release', () => {
 					encoding: 'utf8',
 					env: { PATH: process.env.PATH }
 				});
-			const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+			// It says it is the release, and so do its package.json and lockfile.
 			const which = run('--version');
 			assert.equal(which.stdout, `reckon ${version}\n`, which.stderr);
 			assert.equal(which.status, 0);
+			const read = (/** @type {string} */ name) =>
+				JSON.parse(fs.readFileSync(path.join(staged, name), 'utf8'));
+			assert.equal(read('package.json').version, version);
+			assert.equal(read('package-lock.json').version, version);
+			assert.equal(read('package-lock.json').packages[''].version, version);
 			// --help names every command, each of which loaded with it, every
 			// import found.
 			const help = run('--help');
