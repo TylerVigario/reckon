@@ -27,6 +27,30 @@ export const RELEASE_FILES = [
 	'LICENSE-NOTICE.md'
 ];
 
+/** The files a release's version is written into, as npm writes it there. */
+const VERSIONED = ['package.json', 'package-lock.json'];
+
+/**
+ * Writes `version` into the release's package.json and lockfile, copied there
+ * as they are here. The repository's carry the version before until the
+ * release is recorded on main, which is only once it is built
+ * (.github/workflows/release.yml), so as they are they would name the last
+ * release, not this one.
+ *
+ * @param {string} release the release's directory
+ * @param {string} version the release's version, as package.json gives one
+ */
+export function writeVersion(release, version) {
+	for (const name of VERSIONED) {
+		const file = path.join(release, name);
+		const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+		json.version = version;
+		// The lockfile names the package itself again, at the root of its tree.
+		if (json.packages?.['']) json.packages[''].version = version;
+		fs.writeFileSync(file, JSON.stringify(json, null, '\t') + '\n');
+	}
+}
+
 /**
  * The command a host runs from a release, at the path it has here: bin/reckon,
  * which brings the database up to date as its owner before the server starts,
@@ -42,11 +66,16 @@ export const RELEASE_COMMAND = 'bin/reckon';
  * application is, with none of the repository's own Vite settings and no .env
  * read into it, its first line kept so it runs as a program, and executable.
  *
+ * Its version is the release's: the package.json it bundles is the one in
+ * the release, which writeVersion has given the release's version, not the
+ * repository's.
+ *
  * @param {string} release the release's directory
  */
 export async function bundleCommand(release) {
 	const { build } = await import('vite');
 	const [dir, name] = [path.dirname(RELEASE_COMMAND), path.basename(RELEASE_COMMAND)];
+	const [here, there] = [path.join(ROOT, 'package.json'), path.join(release, 'package.json')];
 	await build({
 		configFile: false,
 		envDir: false,
@@ -55,6 +84,16 @@ export async function bundleCommand(release) {
 		logLevel: 'warn',
 		publicDir: false,
 		ssr: { noExternal: true },
+		plugins: [
+			{
+				name: 'the-release-package',
+				enforce: 'pre',
+				async resolveId(source, importer, options) {
+					const found = await this.resolve(source, importer, { ...options, skipSelf: true });
+					return found?.id === here ? there : null;
+				}
+			}
+		],
 		build: {
 			ssr: path.join(ROOT, RELEASE_COMMAND),
 			outDir: path.join(release, dir),

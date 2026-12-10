@@ -42,7 +42,8 @@ name: Release
 #
 # The tag names the commit the artifact was built from -- the one the gate
 # passed and the attestation names -- not the receipt that follows it. The
-# artifact carries its own version: its package.json is generated with it.
+# artifact carries its own version: its package.json and lockfile are
+# written with it, and bin/reckon --version gives it.
 #
 # WHY THIS WRITES TO main AT ALL. The receipt is the version in package.json
 # and the changelog, in the tree, so the project can be read from itself.
@@ -290,8 +291,8 @@ jobs:
         # unchanged main.
         #
         # The version is passed in rather than read from the tree. The
-        # artifact's package.json is generated, so the bump does not need
-        # to exist on disk for the tarball to carry the right number —
+        # artifact's package.json is written with it, so the bump does not
+        # need to exist on disk for the tarball to carry the right number —
         # which is what lets every write happen after this point instead
         # of before it.
         env:

@@ -9,7 +9,8 @@
  *                      its owner, adds the first person before anyone can sign in,
  *                      and keeps the tax rates in sync; bundled with everything it
  *                      imports (release-files.mjs bundleCommand)
- *   package.json       and package-lock.json, as they are here
+ *   package.json       and package-lock.json, as they are here but for the
+ *                      version, which is the release's
  *   .env.example       what the environment may set
  *   LICENSE, LICENSE-NOTICE.md, CHANGELOG.md
  *   RELEASE            which commit, on what, with which Node
@@ -36,7 +37,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { bundleCommand, RELEASE_COMMAND, RELEASE_FILES } from './release-files.mjs';
+import { bundleCommand, RELEASE_COMMAND, RELEASE_FILES, writeVersion } from './release-files.mjs';
 import { releaseVersion } from './release-version.mjs';
 
 /** @type {(name: string, fallback: string) => string} */
@@ -85,6 +86,7 @@ console.log('  vite build');
 run('npm', ['run', 'build'], { stdio: 'inherit' });
 
 for (const p of RELEASE_FILES) fs.cpSync(p, path.join(staging, p), { recursive: true });
+writeVersion(staging, version);
 
 console.log(`  ${RELEASE_COMMAND}, bundled`);
 await bundleCommand(staging);
