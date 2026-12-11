@@ -739,6 +739,256 @@ console.log('\n  clients — added by name, and opened at the address made from 
 	}
 }
 
+// A client's payment, entered by hand: a cheque placed on two sent invoices,
+// the oldest first, what is left of it their credit, placed later on a third;
+// one saved twice is one; one recorded by mistake taken off, its placements
+// with it. The invoices are a client of this run's own, sent here by hand, so
+// what each owes is known.
+console.log('\n  payments — entered by hand, placed on what is owed, and taken off');
+{
+	const run = Date.now().toString(36);
+	const payer = await call('POST', '/api/clients', {
+		fields: { name: `Write Check Payer ${run}` }
+	});
+	const slug = payer.body?.slug;
+	const db = new pg.Client(database());
+	await db.connect();
+	const idOf = async (/** @type {string} */ s) =>
+		(await db.query('select id from entity where slug = $1', [s])).rows[0].id;
+	const clientId = await idOf(slug);
+	const userId = (await db.query('select id from "user" where email = $1', [email])).rows[0].id;
+	/** An invoice of one line, sent `daysAgo` -- or left a draft. */
+	const invoice = async (
+		/** @type {string} */ entity,
+		/** @type {string} */ number,
+		/** @type {string} */ amount,
+		/** @type {number | null} */ daysAgo
+	) => {
+		const { id } = (
+			await db.query(
+				'insert into invoice (number, entity_id, created_by) values ($1, $2, $3) returning id',
+				[number, entity, userId]
+			)
+		).rows[0];
+		await db.query(
+			`insert into invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount)
+			 values ($1, 1, 'service', 'Write check work', 1, $2, $2)`,
+			[id, amount]
+		);
+		if (daysAgo !== null)
+			await db.query(
+				`update invoice set status = 'sent', issued_on = current_date - $2::int,
+				        due_on = current_date - $2::int + 30, sent_at = now() - make_interval(days => $2::int),
+				        public_token = $3
+				  where id = $1`,
+				[id, daysAgo, `write-check-${number.toLowerCase()}`]
+			);
+		return id;
+	};
+	const older = await invoice(clientId, `PAY-${run}-1`, '300.00', 40);
+	const newer = await invoice(clientId, `PAY-${run}-2`, '150.00', 10);
+	const draft = await invoice(clientId, `PAY-${run}-3`, '80.00', null);
+	const theirs = await invoice(await idOf(clientSlug), `PAY-${run}-4`, '50.00', 5);
+	const owedOn = async (/** @type {string} */ id) =>
+		(
+			await db.query(
+				`select round(greatest((select sum(amount) from invoice_line where invoice_id = $1)
+				   - coalesce((select sum(amount) from payment_allocation where invoice_id = $1), 0), 0), 2)::text as owed`,
+				[id]
+			)
+		).rows[0].owed;
+
+	const path = `/api/clients/${slug}/payments`;
+	const cheque = {
+		client_uuid: crypto.randomUUID(),
+		received_on: new Date(Date.now() - 2 * 86400e3).toISOString().slice(0, 10),
+		gross: '500.00',
+		method: 'cheque',
+		reference: '1042',
+		note: 'For October and November',
+		placements: [
+			{ invoice_id: older, amount: '300.00' },
+			{ invoice_id: newer, amount: '150.00' }
+		]
+	};
+	/** Refused, with the reason on the one field. */
+	const on = (/** @type {string} */ field) => /** @param {{ status: number; body: any }} r */ (r) =>
+		r.status === 400 && typeof r.body?.errors?.[field] === 'string';
+
+	await check(
+		'a payment without the id it was made with is refused',
+		'POST',
+		path,
+		{ ...cheque, client_uuid: undefined },
+		on('client_uuid')
+	);
+	await check(
+		'a payment of nothing is refused',
+		'POST',
+		path,
+		{ ...cheque, gross: '0' },
+		on('gross')
+	);
+	await check(
+		'a payment that has not come in yet is refused',
+		'POST',
+		path,
+		{ ...cheque, received_on: '2099-01-01' },
+		on('received_on')
+	);
+	await check(
+		'more on an invoice than it owes is refused, beside it',
+		'POST',
+		path,
+		{ ...cheque, placements: [{ invoice_id: newer, amount: '150.01' }] },
+		on(`placed.${newer}`)
+	);
+	await check(
+		'a part on a draft is refused',
+		'POST',
+		path,
+		{ ...cheque, placements: [{ invoice_id: draft, amount: '10.00' }] },
+		on('placed')
+	);
+	await check(
+		'a part on another client’s invoice is refused',
+		'POST',
+		path,
+		{ ...cheque, placements: [{ invoice_id: theirs, amount: '10.00' }] },
+		on('placed')
+	);
+	await check(
+		'parts that come to more than came in are refused',
+		'POST',
+		path,
+		{ ...cheque, gross: '400.00' },
+		on('placed')
+	);
+	const recorded = await check('a cheque is recorded, placed on both', 'POST', path, cheque, 201);
+	const paymentId = recorded.body?.id;
+	await check(
+		'the same save sent again is the one already there',
+		'POST',
+		path,
+		cheque,
+		(r) => r.status === 200 && r.body?.id === paymentId
+	);
+	{
+		const got = {
+			older: await owedOn(older),
+			newer: await owedOn(newer),
+			payments: (
+				await db.query('select count(*)::int as n from payment where entity_id = $1', [clientId])
+			).rows[0].n
+		};
+		const ok = isDeepStrictEqual(got, { older: '0.00', newer: '0.00', payments: 1 });
+		if (ok) passed++;
+		else failures.push(`both invoices paid off, one payment: ${JSON.stringify(got)}`);
+		console.log(`  ${ok ? '✓' : '✗'} both invoices are paid off, by one payment`);
+	}
+	{
+		const [overview, invoicePage, paymentPage] = await Promise.all(
+			[`/clients/${slug}`, `/invoices/${older}`, `/clients/${slug}/payments/${paymentId}`].map(
+				async (p) => (await fetch(base + p, { headers: { cookie } })).text()
+			)
+		);
+		const ok =
+			overview.includes('$50.00') &&
+			invoicePage.includes('Cheque 1042') &&
+			paymentPage.includes('Left as their credit') &&
+			paymentPage.includes(`PAY-${run}-2`);
+		if (ok) passed++;
+		else failures.push('the $50.00 left is their credit, on Overview and the payment’s page');
+		console.log(
+			`  ${ok ? '✓' : '✗'} the $50.00 left is their credit, and the invoice names the cheque`
+		);
+	}
+	const later = await invoice(clientId, `PAY-${run}-5`, '80.00', 1);
+	const rest = `${path}/${paymentId}/placements`;
+	await check(
+		'the rest placed on what a page no longer shows is refused',
+		'POST',
+		rest,
+		{ left: '40.00', placements: [{ invoice_id: later, amount: '40.00' }] },
+		refused(RACED)
+	);
+	await check(
+		'what is left is placed on a later invoice',
+		'POST',
+		rest,
+		{ left: '50.00', placements: [{ invoice_id: later, amount: '50.00' }] },
+		201
+	);
+	await check(
+		'and placing it again places nothing',
+		'POST',
+		rest,
+		{ left: '50.00', placements: [{ invoice_id: later, amount: '50.00' }] },
+		refused(RACED)
+	);
+	const cash = await check(
+		'cash with nothing owed to place it on is all their credit',
+		'POST',
+		path,
+		{
+			client_uuid: crypto.randomUUID(),
+			received_on: cheque.received_on,
+			gross: '20',
+			method: 'cash'
+		},
+		201
+	);
+	await check(
+		'a payment recorded by mistake is taken off',
+		'DELETE',
+		`${path}/${paymentId}`,
+		undefined,
+		204
+	);
+	await check(
+		'and is no longer there to take off',
+		'DELETE',
+		`${path}/${paymentId}`,
+		undefined,
+		404
+	);
+	await check(
+		'another client’s payment is not taken off through this one',
+		'DELETE',
+		`/api/clients/${clientSlug}/payments/${cash.body?.id}`,
+		undefined,
+		404
+	);
+	{
+		const got = {
+			older: await owedOn(older),
+			newer: await owedOn(newer),
+			later: await owedOn(later),
+			kept: (
+				await db.query(
+					`select count(*)::int as n from record_history
+					  where field = '(deleted)' and changed_by = $2
+					    and table_name in ('payment', 'payment_allocation')
+					    and (row_id = $1 or old_value::jsonb ->> 'payment_id' = $1::text)`,
+					[paymentId, userId]
+				)
+			).rows[0].n
+		};
+		const ok = isDeepStrictEqual(got, {
+			older: '300.00',
+			newer: '150.00',
+			later: '80.00',
+			kept: 4
+		});
+		if (ok) passed++;
+		else failures.push(`owed again, its history keeping all four: ${JSON.stringify(got)}`);
+		console.log(
+			`  ${ok ? '✓' : '✗'} each invoice is owed again, and the history keeps it and its three placements`
+		);
+	}
+	await db.end();
+}
+
 // A client's people: added on the client, changed on their own page, and one
 // of them sent the invoices. Who the client sent them to before is put back.
 console.log('\n  contacts — added to a client, changed on their own page, sent the invoices');

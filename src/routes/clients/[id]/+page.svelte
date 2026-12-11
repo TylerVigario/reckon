@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { dated, day } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
+	import { paymentSaid } from '#lib/payment-fields.ts';
 	import { PERIOD_WORD } from '#lib/agreement-periods.ts';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
@@ -8,8 +9,10 @@
 	/**
 	 * A client's Overview, Full's alone (#lib/access): each agreement running
 	 * for them, the client's own or a site's, with what its period under way
-	 * has used of what it covers (#lib/agreement-periods); their latest invoices; and the credit they have to spend
-	 * against the next -- each a box of its own.
+	 * has used of what it covers (#lib/agreement-periods); their latest
+	 * invoices, and recording a payment of them; and the credit they have to
+	 * spend against the next, with each payment that left some, opening on its
+	 * page to place it -- each a box of its own.
 	 */
 	let { data }: PageProps = $props();
 	const c = $derived(data.client);
@@ -45,7 +48,12 @@
 </section>
 
 <section class="box" aria-labelledby="inv-h">
-	<div class="box-h"><h2 class="box-t" id="inv-h">Latest invoices</h2></div>
+	<div class="box-h">
+		<h2 class="box-t" id="inv-h">Latest invoices</h2>
+		<a class="btn sm" href={resolve('/clients/[id]/payments/new', { id: c.slug })}
+			>Record a payment</a
+		>
+	</div>
 	{#each data.recent as i (i.id)}
 		<a class="box-row" href={resolve('/invoices/[id]', { id: i.id })}>
 			<span class="what">
@@ -61,7 +69,19 @@
 
 <section class="box" aria-labelledby="credit-h">
 	<div class="box-h"><h2 class="box-t" id="credit-h">Credit</h2></div>
-	<div class="box-row">
+	{#each data.credits as p (p.id)}
+		<a
+			class="box-row"
+			href={resolve('/clients/[id]/payments/[payment]', { id: c.slug, payment: p.id })}
+		>
+			<span class="what">
+				<span class="n">{paymentSaid(p.method, p.reference)}</span>
+				<span class="sub">Received {day(p.received_on)} · not all placed</span>
+			</span>
+			<span class="fig"><span class="v">{money(p.left)}</span></span>
+		</a>
+	{/each}
+	<div class="box-row" class:tot={data.credits.length > 0}>
 		<span class="what">
 			<span class="n">Unapplied credit</span>
 			<span class="sub">Theirs to spend against the next invoice</span>
@@ -110,5 +130,8 @@
 	}
 	.lab {
 		flex: 0 0 auto;
+	}
+	.tot {
+		background: var(--bgColor-muted);
 	}
 </style>
