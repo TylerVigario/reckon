@@ -644,6 +644,99 @@ console.log('\n  clients — added by name, and opened at the address made from 
 			`  ${ok ? '✓' : '✗'} it opens at its address and is listed, and Add client still opens`
 		);
 	}
+
+	// Renamed on Details, its address staying; marked inactive and active again;
+	// and taken off while nothing was recorded for it, with its site and its
+	// contact's link, the contact staying and the history keeping both.
+	console.log('\n  clients — renamed, marked inactive, and one added by mistake taken off');
+	await check(
+		'a client is renamed, its address staying',
+		'PATCH',
+		`/api/clients/${slug}`,
+		{ fields: { name: `${name} Renamed` } },
+		(r) => r.status === 200 && r.body?.saved?.name === `${name} Renamed`
+	);
+	{
+		const opened = await (await fetch(`${base}/clients/${slug}`, { headers: { cookie } })).text();
+		const ok = opened.includes(`${name} Renamed`);
+		if (ok) passed++;
+		else failures.push('a renamed client opens at the same address under its new name');
+		console.log(`  ${ok ? '✓' : '✗'} it opens at the same address, under its new name`);
+	}
+	await check(
+		'a rename to no name is refused',
+		'PATCH',
+		`/api/clients/${slug}`,
+		{ fields: { name: ' ' } },
+		on('name')
+	);
+	await check(
+		'a client is marked inactive',
+		'PATCH',
+		`/api/clients/${slug}`,
+		{ fields: { active: 'false' } },
+		(r) => r.status === 200 && r.body?.saved?.active === false
+	);
+	await check(
+		'and active again',
+		'PATCH',
+		`/api/clients/${slug}`,
+		{ fields: { active: 'true' } },
+		(r) => r.status === 200 && r.body?.saved?.active === true
+	);
+	await check(
+		'a client work was recorded for is not taken off',
+		'DELETE',
+		`/api/clients/${clientSlug}`,
+		undefined,
+		refused(AS_IT_STANDS)
+	);
+	{
+		const db = new pg.Client(database());
+		await db.connect();
+		const mistake = `${slug}-2`;
+		const { id } = (await db.query('select id from entity where slug = $1', [mistake])).rows[0];
+		const site = (
+			await db.query(
+				`insert into site (entity_id, label, slug, street, city, region, postcode)
+				 values ($1, 'Front office', 'front-office', '1 Main St', 'Auburn', 'CA', '95603') returning id`,
+				[id]
+			)
+		).rows[0].id;
+		const person = await call('POST', `/api/clients/${mistake}/contacts`, {
+			name: `Write Check Mistake ${run}`
+		});
+		await check(
+			'a client added by mistake is taken off',
+			'DELETE',
+			`/api/clients/${mistake}`,
+			undefined,
+			200
+		);
+		const gone = await fetch(`${base}/clients/${mistake}`, { headers: { cookie } });
+		const rows = await db.query(
+			`select (select count(*)::int from entity where id = $1) as client,
+			        (select count(*)::int from site where id = $2) as site,
+			        (select count(*)::int from contact where id = $3) as contact,
+			        (select count(*)::int from record_history
+			          where field = '(deleted)' and changed_by is not null
+			            and ((table_name = 'entity' and row_id = $1)
+			              or (table_name = 'site' and row_id = $2))) as kept`,
+			[id, site, person.body?.contact_id]
+		);
+		await db.end();
+		const got = rows.rows[0];
+		const ok =
+			gone.status === 404 && isDeepStrictEqual(got, { client: 0, site: 0, contact: 1, kept: 2 });
+		if (ok) passed++;
+		else
+			failures.push(
+				`taken off with its site, the contact staying: ${gone.status} ${JSON.stringify(got)}`
+			);
+		console.log(
+			`  ${ok ? '✓' : '✗'} with its site, the contact staying, and the history keeping who took both off`
+		);
+	}
 }
 
 // A client's people: added on the client, changed on their own page, and one

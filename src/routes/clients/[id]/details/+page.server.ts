@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ params }) => {
 		.selectFrom('entity as e')
 		.select((eb) => [
 			'e.id',
+			'e.name',
 			'e.slug',
 			// The entity's xmin: the operator's is inside its own subquery.
 			VERSION.as('version'),
