@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.0](https://github.com/TylerVigario/reckon/compare/v0.10.0...v0.11.0) (2026-12-10)
+
+### Features
+
+* A client is added from Clients, by its name ([#247](https://github.com/TylerVigario/reckon/pull/247))
+
+### Bug Fixes
+
+* A release carries its own version, in package.json and bin/reckon --version ([#246](https://github.com/TylerVigario/reckon/pull/246))
+
 ## [0.10.0](https://github.com/TylerVigario/reckon/compare/v0.9.1...v0.10.0) (2026-12-10)
 
 ### Features
