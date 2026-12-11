@@ -1,7 +1,7 @@
 import type { Updateable } from 'kysely';
 import { asUser } from '#lib/server/db/index.ts';
 import type { Entity } from '#lib/server/db/database.ts';
-import { refuse, refuseIfTheDatabaseSaidSo } from '#lib/server/field-errors.ts';
+import { refuse, refuseIfTheDatabaseSaidSo, stillReferenced } from '#lib/server/field-errors.ts';
 import { lookUpClient } from '#lib/server/find.ts';
 import { parseClientField } from '#lib/client-fields.ts';
 import type { RequestHandler } from './$types';
@@ -78,4 +78,32 @@ export const PATCH: RequestHandler = async (event) => {
 
 	if (!after) return staleRead('this client', event.url.pathname);
 	return withVersion(Response.json({ saved: row, version: after.version }), after.version);
+};
+
+/**
+ * Takes off a client added by mistake, with its sites, and its contacts' links
+ * to it, its own prices and pay rules, and where it is exempt; the contacts
+ * themselves stay. Its history keeps what it was, and who took it off.
+ *
+ * Not a client anything was recorded for: time, a trip, an agreement, an
+ * invoice, a credit note or a payment keeps it, as the database has it (ON
+ * DELETE RESTRICT), and it is marked inactive instead.
+ */
+export const DELETE: RequestHandler = async ({ params, locals }) => {
+	const found = await lookUpClient(params.id);
+	if (!found) return problem('notFound', 'No client by that name or id.');
+	try {
+		await asUser(locals.user!.id, async (tx) => {
+			await tx.deleteFrom('site').where('entity_id', '=', found.id).execute();
+			await tx.deleteFrom('entity').where('id', '=', found.id).execute();
+		});
+	} catch (e) {
+		if (stillReferenced(e))
+			return problem(
+				'notAsThingsStand',
+				'Work has been recorded for this client, so they stay with it. Mark them inactive instead.'
+			);
+		throw e;
+	}
+	return Response.json({ removed: found.id });
 };

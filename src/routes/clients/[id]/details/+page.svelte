@@ -77,6 +77,22 @@
 <section class="box" aria-labelledby="who-h">
 	<div class="box-h"><h2 class="box-t" id="who-h">Who they are</h2></div>
 	<Detail
+		name="name"
+		label="Name"
+		value={c.name}
+		required
+		{endpoint}
+		ifMatch={c.version}
+		onconflict={again}
+		validate={parseClientField}
+		onsaved={again}
+	>
+		{#snippet caption()}
+			How every screen and invoice names them, those already sent included. Their address below
+			stays as it is.
+		{/snippet}
+	</Detail>
+	<Detail
 		name="slug"
 		label="In the URL"
 		value={c.slug}

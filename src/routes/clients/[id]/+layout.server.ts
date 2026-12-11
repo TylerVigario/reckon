@@ -7,6 +7,17 @@ import { findClient } from '#lib/server/find.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import type { LayoutServerLoad } from './$types';
 
+/** What was recorded for a client, each of which keeps them (ON DELETE RESTRICT). */
+const RECORDED = [
+	'time_entry',
+	'trip_stop_client',
+	'trip_leg',
+	'agreement',
+	'invoice',
+	'credit_note',
+	'payment'
+] as const;
+
 /**
  * One client, as each of their tabs heads them (+layout): who they are,
  * whether they are still worked for, what they owe and on how many invoices,
@@ -38,7 +49,16 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 					'e.name',
 					'e.active',
 					sql<string>`round(coalesce(${owed}, 0), ${places}::int)::text`.as('owed'),
-					eb.cast<string>(out, 'text').as('out')
+					eb.cast<string>(out, 'text').as('out'),
+					// Whether anything was recorded for them, which keeps them: they
+					// are taken off only while nothing was (DELETE /api/clients/[id]).
+					eb
+						.or(
+							RECORDED.map((t) =>
+								eb.exists(eb.selectFrom(t).select('entity_id').whereRef('entity_id', '=', 'e.id'))
+							)
+						)
+						.as('recorded')
 				];
 			})
 			.where('e.id', '=', id)
@@ -57,7 +77,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 	]);
 
 	return {
-		client: field ? { ...client, owed: null, out: null } : client,
+		client: field ? { ...client, owed: null, out: null, recorded: null } : client,
 		counts: { sites: sites.n, contacts: contacts.n }
 	};
 };
