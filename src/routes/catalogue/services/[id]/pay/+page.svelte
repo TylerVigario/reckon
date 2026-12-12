@@ -57,9 +57,9 @@
 <section class="box" aria-labelledby="rules-h">
 	<div class="box-h">
 		<h2 class="box-t" id="rules-h">Who is paid, and how</h2>
-		<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}
-			>Add a rule</button
-		>
+		<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}>
+			Add a rule
+		</button>
 	</div>
 	{#each data.rules as r (r.id)}
 		{@const w = paysWhat(r, { money, unitPrice })}
@@ -71,16 +71,18 @@
 			{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
 			<span class="acts">
 				{#if r.state === 'current'}
-					<button type="button" class="btn sm" onclick={() => (editing = { preset: r })}
-						>Change</button
-					>
+					<button type="button" class="btn sm" onclick={() => (editing = { preset: r })}>
+						Change
+					</button>
 				{/if}
 				{#if takeable(r)}
 					<button
 						type="button"
 						class="btn sm"
-						onclick={() => (r.state === 'scheduled' ? takeBack(r) : (taking = r))}>Take back</button
+						onclick={() => (r.state === 'scheduled' ? takeBack(r) : (taking = r))}
 					>
+						Take back
+					</button>
 				{/if}
 			</span>
 		</div>

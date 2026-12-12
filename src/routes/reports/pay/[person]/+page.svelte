@@ -161,11 +161,9 @@
 		{#if !field && as && correcting && correctOf === as}
 			<div class="box-row line">
 				<span class="what">
-					<span class="n"
-						>A correction to {dated(
-							data.payments.find((p) => p.id === correctTo)?.paid_on ?? ''
-						)}</span
-					>
+					<span class="n">
+						A correction to {dated(data.payments.find((p) => p.id === correctTo)?.paid_on ?? '')}
+					</span>
 					<span class="sub">{correctWhy || 'Why, in the payment'}</span>
 				</span>
 				<span class="v">{correction ? money(correction) : '—'}</span>
@@ -173,10 +171,9 @@
 		{/if}
 		{#if !field && as}
 			<div class="box-row line tot">
-				<span class="what"
-					><span class="n">{as === 'reimbursement' ? 'Reimbursed' : PAID_AS_WORDS[as].heading}</span
-					></span
-				>
+				<span class="what">
+					<span class="n">{as === 'reimbursement' ? 'Reimbursed' : PAID_AS_WORDS[as].heading}</span>
+				</span>
 				<span class="v">{money(partOf(as).toString())}</span>
 			</div>
 		{:else if !as}

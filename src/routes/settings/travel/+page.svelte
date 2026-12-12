@@ -76,15 +76,15 @@
 		<div class="box-row kv">
 			<span class="kv-l">Trips start and end at</span>
 			<span class="kv-v">
-				<span
-					>{#if o?.address}{o.address}{:else}<span class="muted">No address yet</span>{/if}</span
-				>
+				<span>
+					{#if o?.address}{o.address}{:else}<span class="muted">No address yet</span>{/if}
+				</span>
 				<span class="kv-s">The business’s address</span>
 			</span>
 			<span class="kv-end">
-				<a class="ib" href={resolve('/settings/business')} aria-label="Change it on Business"
-					><Octicon name="pencil" /></a
-				>
+				<a class="ib" href={resolve('/settings/business')} aria-label="Change it on Business">
+					<Octicon name="pencil" />
+				</a>
 			</span>
 		</div>
 	</section>
@@ -92,9 +92,9 @@
 	<section class="box" aria-labelledby="radius-h">
 		<div class="box-h">
 			<h2 class="box-t" id="radius-h">Free radius</h2>
-			<button type="button" class="btn sm" onclick={() => (radiusing = true)}
-				>{data.radius.current || data.radius.scheduled.length ? 'Change' : 'Set a radius'}</button
-			>
+			<button type="button" class="btn sm" onclick={() => (radiusing = true)}>
+				{data.radius.current || data.radius.scheduled.length ? 'Change' : 'Set a radius'}
+			</button>
 		</div>
 		{#if data.radius.current}
 			<div class="box-row line">
@@ -102,18 +102,20 @@
 					<span class="n">Current</span>
 					<span class="sub">From <Day iso={data.radius.current.effective_from} /></span>
 				</span>
-				<span class="fig"
-					><span class="v">{reach(data.radius.current.miles)}</span><span class="sub"
-						>{data.radius.current.miles === null ? 'every trip bills' : 'one way'}</span
-					></span
-				>
+				<span class="fig">
+					<span class="v">{reach(data.radius.current.miles)}</span><span class="sub">
+						{data.radius.current.miles === null ? 'every trip bills' : 'one way'}
+					</span>
+				</span>
 				{#if data.radius.current.effective_from === data.today}
 					<span class="acts">
 						<button
 							type="button"
 							class="btn sm"
-							onclick={() => (takingRadius = data.radius.current)}>Take back</button
+							onclick={() => (takingRadius = data.radius.current)}
 						>
+							Take back
+						</button>
 					</span>
 				{/if}
 			</div>
@@ -125,15 +127,15 @@
 					<span class="sub">Takes over <Day iso={r.effective_from} /></span>
 				</span>
 				<span class="lab acc">Scheduled</span>
-				<span class="fig"
-					><span class="v">{reach(r.miles)}</span><span class="sub"
-						>{r.miles === null ? 'every trip bills' : 'one way'}</span
-					></span
-				>
+				<span class="fig">
+					<span class="v">{reach(r.miles)}</span><span class="sub">
+						{r.miles === null ? 'every trip bills' : 'one way'}
+					</span>
+				</span>
 				<span class="acts">
-					<button type="button" class="btn sm" disabled={takingBack} onclick={() => takeBack(r)}
-						>Take back</button
-					>
+					<button type="button" class="btn sm" disabled={takingBack} onclick={() => takeBack(r)}>
+						Take back
+					</button>
 				</span>
 			</div>
 		{/each}
@@ -154,9 +156,9 @@
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">Earlier</span>
-					<span class="sub"
-						>From <Day iso={r.effective_from} />, still on every trip driven under it</span
-					>
+					<span class="sub">
+						From <Day iso={r.effective_from} />, still on every trip driven under it
+					</span>
 				</span>
 				<span class="fig"><span class="v">{reach(r.miles)}</span></span>
 			</div>
@@ -203,34 +205,34 @@
 	<section class="box" aria-labelledby="rate-h">
 		<div class="box-h">
 			<h2 class="box-t" id="rate-h">{data.mileage.name}</h2>
-			<button type="button" class="btn sm" onclick={() => (pricing = 'mile')}
-				>{data.current ? 'Change' : 'Set a rate'}</button
-			>
+			<button type="button" class="btn sm" onclick={() => (pricing = 'mile')}>
+				{data.current ? 'Change' : 'Set a rate'}
+			</button>
 		</div>
 		{#each data.rates as r (r.id)}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">{r.state === 'scheduled' ? 'Scheduled' : 'Current'}</span>
-					<span class="sub"
-						>Every vehicle that names no service of its own · {r.state === 'scheduled'
+					<span class="sub">
+						Every vehicle that names no service of its own · {r.state === 'scheduled'
 							? 'takes over'
 							: 'from'}
-						<Day iso={r.effective_from} /></span
-					>
+						<Day iso={r.effective_from} />
+					</span>
 				</span>
 				{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
-				<span class="fig"
-					><span class="v">{unitPrice(r.rate)}</span><span class="sub">a mile</span></span
-				>
+				<span class="fig">
+					<span class="v">{unitPrice(r.rate)}</span><span class="sub">a mile</span>
+				</span>
 			</div>
 		{/each}
 		{#if !data.rates.length}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">Not priced</span>
-					<span class="sub"
-						>Trips are recorded all the same, and their miles bill once {data.mileage.name} has a rate.</span
-					>
+					<span class="sub">
+						Trips are recorded all the same, and their miles bill once {data.mileage.name} has a rate.
+					</span>
 				</span>
 				<span class="lab warn">No rate</span>
 			</div>
@@ -248,9 +250,9 @@
 			>
 				<span class="what">
 					<span class="n">Earlier rates</span>
-					<span class="sub"
-						>{data.earlier} no longer in force, still priced on every line billed under them</span
-					>
+					<span class="sub">
+						{data.earlier} no longer in force, still priced on every line billed under them
+					</span>
 				</span>
 			</a>
 		{/if}
@@ -263,20 +265,17 @@
 				<a class="box-row line" href={resolve('/catalogue/services/[id]', { id: o.id })}>
 					<span class="what">
 						<span class="n">{o.name}</span>
-						<span class="sub"
-							>{o.vehicles.length
+						<span class="sub">
+							{o.vehicles.length
 								? whose(o.vehicles)
 								: 'No vehicle names it: a trip bills as it when it is chosen'}{#if o.scheduled}
-								· {unitPrice(o.scheduled.rate)} from <Day
-									iso={o.scheduled.effective_from}
-								/>{/if}</span
-						>
+								· {unitPrice(o.scheduled.rate)} from <Day iso={o.scheduled.effective_from} />{/if}
+						</span>
 					</span>
 					{#if o.current}
-						<span class="fig"
-							><span class="v">{unitPrice(o.current.rate)}</span><span class="sub">a mile</span
-							></span
-						>
+						<span class="fig">
+							<span class="v">{unitPrice(o.current.rate)}</span><span class="sub">a mile</span>
+						</span>
 					{:else}
 						<span class="lab warn">No rate</span>
 					{/if}
@@ -294,34 +293,34 @@
 	<section class="box" aria-labelledby="drive-h">
 		<div class="box-h">
 			<h2 class="box-t" id="drive-h">Drive time</h2>
-			<button type="button" class="btn sm" onclick={() => (pricing = 'hour')}
-				>{data.drive.current ? 'Change' : 'Set a rate'}</button
-			>
+			<button type="button" class="btn sm" onclick={() => (pricing = 'hour')}>
+				{data.drive.current ? 'Change' : 'Set a rate'}
+			</button>
 		</div>
 		{#each data.drive.rates as r (r.id)}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">{r.state === 'scheduled' ? 'Scheduled' : 'Current'}</span>
-					<span class="sub"
-						>{data.drive.name} · {r.state === 'scheduled' ? 'takes over' : 'from'}
+					<span class="sub">
+						{data.drive.name} · {r.state === 'scheduled' ? 'takes over' : 'from'}
 						<Day iso={r.effective_from} />{Number(r.additional_rate) > 0
 							? ` · +${unitPrice(r.additional_rate)} for each other person`
-							: ''}</span
-					>
+							: ''}
+					</span>
 				</span>
 				{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
-				<span class="fig"
-					><span class="v">{unitPrice(r.rate)}</span><span class="sub">an hour</span></span
-				>
+				<span class="fig">
+					<span class="v">{unitPrice(r.rate)}</span><span class="sub">an hour</span>
+				</span>
 			</div>
 		{:else}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">Not priced</span>
-					<span class="sub"
-						>A trip’s recorded time is kept all the same, and pays everyone in it; it bills once {data
-							.drive.name} has a rate.</span
-					>
+					<span class="sub">
+						A trip’s recorded time is kept all the same, and pays everyone in it; it bills once {data
+							.drive.name} has a rate.
+					</span>
 				</span>
 				<span class="lab warn">No rate</span>
 			</div>
@@ -339,10 +338,10 @@
 			>
 				<span class="what">
 					<span class="n">Earlier rates</span>
-					<span class="sub"
-						>{data.drive.name} · {data.drive.earlier} no longer in force, still priced on every line billed
-						under them</span
-					>
+					<span class="sub">
+						{data.drive.name} · {data.drive.earlier} no longer in force, still priced on every line billed
+						under them
+					</span>
 				</span>
 			</a>
 		{/if}

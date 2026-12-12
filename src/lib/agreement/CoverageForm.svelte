@@ -125,11 +125,11 @@
 		</label>
 		<label class="rad">
 			<input type="radio" name="c-allotment" value="capped" bind:group={allotment} />
-			<span
-				><span class="rad-t">Capped</span><span class="rad-c"
-					>So many {times ? 'times' : 'hours'} a period.</span
-				></span
-			>
+			<span>
+				<span class="rad-t">Capped</span><span class="rad-c">
+					So many {times ? 'times' : 'hours'} a period.
+				</span>
+			</span>
 		</label>
 		{@render wrong('allotment')}
 	</fieldset>

@@ -233,8 +233,9 @@
 			<a
 				class="btn sm"
 				href={resolve('/invoices/[id]/lines/[line]/change', { id: l.invoice_id, line: l.id })}
-				>Change</a
 			>
+				Change
+			</a>
 		{/if}
 	{/snippet}
 </Top>
@@ -268,17 +269,17 @@
 				</div>
 				<div class="box-row line">
 					<span class="what">
-						<span class="n"
-							>{said(
+						<span class="n">
+							{said(
 								f,
 								side === 'phone' ? (mine.change.fields[f] ?? '') : (collided.server[f] ?? '')
-							)}</span
-						>
-						<span class="sub"
-							>{side === 'phone'
+							)}
+						</span>
+						<span class="sub">
+							{side === 'phone'
 								? 'Only you changed it, on this phone'
-								: `Only ${collided.by ?? 'they'} changed it`}</span
-						>
+								: `Only ${collided.by ?? 'they'} changed it`}
+						</span>
 					</span>
 				</div>
 			</section>
@@ -301,14 +302,14 @@
 							<span class="radio" aria-hidden="true"></span>
 							<span class="what">
 								<span class="n">{said(f, c.value)}</span>
-								<span class="sub"
-									>{c.mine
+								<span class="sub">
+									{c.mine
 										? 'You · on this phone'
 										: `${c.who ?? 'Someone'} · ${madeHere(c.made_at, c.at) ? `made ${when(c.made_at!)} on a phone · arrived ${when(c.at)}` : when(c.at)}`}{c.value ===
 									collided.fields[f as keyof typeof collided.fields]?.base
 										? ' · where both started'
-										: ''}</span
-								>
+										: ''}
+								</span>
 							</span>
 						</button>
 					{/each}
@@ -316,9 +317,9 @@
 			</section>
 		{/each}
 		<div class="acts">
-			<button class="btn pri" onclick={keepPicks} {@attach busy(deciding && 'Keeping these')}
-				>Keep these</button
-			>
+			<button class="btn pri" onclick={keepPicks} {@attach busy(deciding && 'Keeping these')}>
+				Keep these
+			</button>
 			<a class="btn" href={back}>Later</a>
 		</div>
 	{:else if conflict?.what === 'changed' && mine}
@@ -355,12 +356,9 @@
 			<div class="box-h"><h2 class="box-t" id="receipt-h">Receipt</h2></div>
 			<div class="box-row receipt">
 				{#if l.receipt_type.startsWith('image/')}
-					<a {href}
-						><img
-							src={href}
-							alt={`The receipt${l.bought_from ? ` from ${l.bought_from}` : ''}`}
-						/></a
-					>
+					<a {href}>
+						<img src={href} alt={`The receipt${l.bought_from ? ` from ${l.bought_from}` : ''}`} />
+					</a>
 				{:else}
 					<a class="btn" {href}>The receipt, a PDF</a>
 				{/if}
@@ -391,18 +389,17 @@
 			</div>
 			{#if l.kind !== 'paid_for'}
 				<div class="box-row kv">
-					<span class="kv-l">Tax paid</span><span class="kv-v"
-						><span>{money(l.tax_paid)}</span></span
-					>
+					<span class="kv-l">Tax paid</span><span class="kv-v">
+						<span>{money(l.tax_paid)}</span>
+					</span>
 				</div>
 			{/if}
 			{#if l.kind !== 'material'}
 				<div class="box-row kv">
 					<span class="kv-l">Paid by</span>
-					<span class="kv-v"
-						><span>{l.paid_by ? `${l.paid_by} — owed back ${money(owed)}` : 'The business'}</span
-						></span
-					>
+					<span class="kv-v">
+						<span>{l.paid_by ? `${l.paid_by} — owed back ${money(owed)}` : 'The business'}</span>
+					</span>
 				</div>
 			{/if}
 			{#if l.moved_from}
@@ -419,9 +416,9 @@
 			<span class="kv-l">Charged</span>
 			<span class="kv-v">
 				<span>{money(l.amount)}</span>
-				<span class="kv-s"
-					>{quantity(l.qty)}{l.unit ? ` ${l.unit}` : ''} × {unitPrice(l.unit_price)}</span
-				>
+				<span class="kv-s">
+					{quantity(l.qty)}{l.unit ? ` ${l.unit}` : ''} × {unitPrice(l.unit_price)}
+				</span>
 			</span>
 		</div>
 		<div class="box-row kv">
@@ -443,13 +440,13 @@
 			<div class="box-row kv">
 				<span class="kv-l">Set by hand</span>
 				<span class="kv-v">
-					<span
-						>{!l.taxable
+					<span>
+						{!l.taxable
 							? 'Not taxed'
 							: l.tax_source === 'override'
 								? 'At another rate than the site’s'
-								: 'At the site’s rate'}</span
-					>
+								: 'At the site’s rate'}
+					</span>
 					<span class="kv-s">{l.tax_override_reason}</span>
 				</span>
 			</div>

@@ -158,14 +158,14 @@
 		{/if}
 		<div class="box-row kv">
 			<span class="kv-l">Entered</span>
-			<span class="kv-v"
-				><span
-					>{p.entered_by} · {datedAt(p.entered_at, personalZone())}, {clock(
+			<span class="kv-v">
+				<span>
+					{p.entered_by} · {datedAt(p.entered_at, personalZone())}, {clock(
 						p.entered_at,
 						personalZone()
-					)}</span
-				></span
-			>
+					)}
+				</span>
+			</span>
 		</div>
 	</section>
 

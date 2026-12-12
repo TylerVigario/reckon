@@ -158,11 +158,12 @@
 					class="btn sm pri"
 					onclick={save}
 					{@attach busy(saving && (r ? 'Saving the role' : 'Adding the role'))}
-					>{r ? 'Save' : 'Add role'}</button
 				>
-				<button type="button" class="btn sm" onclick={() => (editing = null)} disabled={saving}
-					>Cancel</button
-				>
+					{r ? 'Save' : 'Add role'}
+				</button>
+				<button type="button" class="btn sm" onclick={() => (editing = null)} disabled={saving}>
+					Cancel
+				</button>
 			</div>
 		</td>
 	</tr>

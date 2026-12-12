@@ -60,19 +60,17 @@
 		</div>
 		<div class="box-row kv"><span>Tax</span><span class="v">{money(r.tax_paid)}</span></div>
 		<div class="box-row kv all">
-			<span>Total</span><span class="v"
-				>{money(goods.add(r.tax_paid).toFixed(currencyPlaces()))}</span
-			>
+			<span>Total</span><span class="v">
+				{money(goods.add(r.tax_paid).toFixed(currencyPlaces()))}
+			</span>
 		</div>
 	</section>
 
 	<p class="note">
 		{#if r.has_file}
-			<a href={resolve('/catalogue/receipts/[id]/file', { id: r.id })}
-				>The {r.file_type === 'application/pdf'
-					? 'invoice, as a PDF'
-					: 'receipt, as photographed'}</a
-			>. Its tax is split over what was on it by what each cost.
+			<a href={resolve('/catalogue/receipts/[id]/file', { id: r.id })}>
+				The {r.file_type === 'application/pdf' ? 'invoice, as a PDF' : 'receipt, as photographed'}
+			</a>. Its tax is split over what was on it by what each cost.
 		{:else}
 			No photo or file of it was kept. Its tax is split over what was on it by what each cost.
 		{/if}

@@ -68,9 +68,9 @@
 	</header>
 	<div class="body">{@render children()}</div>
 	<footer>
-		<button type="button" class="btn" data-cancel onclick={onclose} disabled={working}
-			>Cancel</button
-		>
+		<button type="button" class="btn" data-cancel onclick={onclose} disabled={working}>
+			Cancel
+		</button>
 		<button
 			type="button"
 			class="btn"
@@ -79,8 +79,10 @@
 			class:solid={tone === 'danger'}
 			data-go
 			onclick={ongo}
-			{@attach busy(working && going)}>{go}</button
+			{@attach busy(working && going)}
 		>
+			{go}
+		</button>
 	</footer>
 </dialog>
 

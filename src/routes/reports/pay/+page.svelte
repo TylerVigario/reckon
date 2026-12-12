@@ -173,11 +173,11 @@
 					<span class="what">
 						<span class="n">{r.job} · {day(r.worked_on)}</span>
 						{#if r.kind === 'job'}
-							<span class="sub"
-								>{[who(r), hours(r.hours), r.heads > 1 ? `${r.heads} on the job` : null]
+							<span class="sub">
+								{[who(r), hours(r.hours), r.heads > 1 ? `${r.heads} on the job` : null]
 									.filter(Boolean)
-									.join(' · ')}</span
-							>
+									.join(' · ')}
+							</span>
 						{:else}
 							<span class="sub">{drove(r)}</span>
 						{/if}

@@ -131,9 +131,9 @@
 			</label>
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the contact')}
-				>Add contact</button
-			>
+			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the contact')}>
+				Add contact
+			</button>
 			<a class="btn" href={back}>Cancel</a>
 			{#if problem}
 				<p class="fc-e"><Octicon name="alert" />{problem}</p>

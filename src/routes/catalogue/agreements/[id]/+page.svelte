@@ -64,31 +64,31 @@
 	<div class="box-h">
 		<h2 class="box-t" id="covers-h">What it covers</h2>
 		{#if data.services.length}
-			<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}
-				>Cover a service</button
-			>
+			<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}>
+				Cover a service
+			</button>
 		{/if}
 	</div>
 	{#each data.covers as c (c.service_id)}
 		<div class="box-row line">
 			<span class="what">
 				<span class="n">{c.service}</span>
-				<span class="sub"
-					>{allotment(c)}{c.used === null
+				<span class="sub">
+					{allotment(c)}{c.used === null
 						? ''
-						: ` · ${allotted(c.used, c.unit)} used this ${period}`}</span
-				>
+						: ` · ${allotted(c.used, c.unit)} used this ${period}`}
+				</span>
 			</span>
 			<span class="fig">
 				<span class="v">{c.allotment === 'unlimited' ? 'Unlimited' : c.pooled}</span>
-				{#if c.allotment !== 'unlimited'}<span class="sub"
-						>{c.unit !== 'each' ? 'hours' : c.pooled === '1' ? 'time' : 'times'}</span
-					>{/if}
+				{#if c.allotment !== 'unlimited'}<span class="sub">
+						{c.unit !== 'each' ? 'hours' : c.pooled === '1' ? 'time' : 'times'}
+					</span>{/if}
 			</span>
 			<span class="acts">
-				<button type="button" class="btn sm" onclick={() => (editing = { preset: c })}
-					>Change</button
-				>
+				<button type="button" class="btn sm" onclick={() => (editing = { preset: c })}>
+					Change
+				</button>
 				<button type="button" class="btn sm" onclick={() => (uncovering = c)}>Stop covering</button>
 			</span>
 		</div>

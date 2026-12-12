@@ -146,11 +146,9 @@
 			<div class="box-row ev">
 				{#if e.added}
 					<span class="t">Added</span>
-					<span class="sub"
-						>{[text(e.added.name), UNIT_WORDS[text(e.added.unit) ?? '']]
-							.filter(Boolean)
-							.join(' · ')}</span
-					>
+					<span class="sub">
+						{[text(e.added.name), UNIT_WORDS[text(e.added.unit) ?? '']].filter(Boolean).join(' · ')}
+					</span>
 				{/if}
 				{#if e.removed}<span class="t">Deleted</span>{/if}
 				{#if e.offered === false}<span class="t">Retired</span>{/if}

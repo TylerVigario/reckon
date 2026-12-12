@@ -71,9 +71,9 @@
 					<p class="fc-c" id="logo-c">PNG, JPEG, SVG or WebP, under 512 KB.</p>
 				{/if}
 			</div>
-			<button class="btn" type="submit" {@attach busy(uploading && 'Uploading the logo')}
-				>Upload</button
-			>
+			<button class="btn" type="submit" {@attach busy(uploading && 'Uploading the logo')}>
+				Upload
+			</button>
 		</form>
 	</section>
 

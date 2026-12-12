@@ -118,9 +118,9 @@
 						<span class="n">{r.title}{r.aside ? ` · ${r.aside}` : ''}</span>
 						<span class="sub">{r.detail}</span>
 						{#if r.days > data.alertDays}
-							<span class="labs"
-								><span class="lab warn">Past {count(data.alertDays, 'day')}</span></span
-							>
+							<span class="labs">
+								<span class="lab warn">Past {count(data.alertDays, 'day')}</span>
+							</span>
 						{/if}
 					</span>
 					<span class="fig">

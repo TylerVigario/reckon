@@ -104,9 +104,9 @@
 >
 	{#snippet actions()}
 		{#if draft && !draft.refused}
-			<a class="btn sm" href={resolve(`/invoices/on-phone/add?draft=${encodeURIComponent(uuid)}`)}
-				>Add a line</a
-			>
+			<a class="btn sm" href={resolve(`/invoices/on-phone/add?draft=${encodeURIComponent(uuid)}`)}>
+				Add a line
+			</a>
 		{/if}
 	{/snippet}
 </Top>

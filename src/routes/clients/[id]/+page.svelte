@@ -21,20 +21,21 @@
 <section class="box" aria-labelledby="ret-h">
 	<div class="box-h">
 		<h2 class="box-t" id="ret-h">Retainers</h2>
-		<a class="btn sm" href="{resolve('/catalogue/agreements/new')}?client={c.slug}">New agreement</a
-		>
+		<a class="btn sm" href="{resolve('/catalogue/agreements/new')}?client={c.slug}">
+			New agreement
+		</a>
 	</div>
 	{#each data.agreements as ag (ag.id)}
 		<a class="box-row" href={resolve('/catalogue/agreements/[id]', { id: ag.id })}>
 			<span class="what">
 				<span class="n">{ag.site ?? 'The whole client'}</span>
-				<span class="sub"
-					>{!ag.covers
+				<span class="sub">
+					{!ag.covers
 						? 'Covers no service yet'
 						: ag.started
 							? `This ${PERIOD_WORD[ag.interval]}: ${ag.covers}`
-							: `From ${dated(ag.starts_on)}: ${ag.covers}`}</span
-				>
+							: `From ${dated(ag.starts_on)}: ${ag.covers}`}
+				</span>
 			</span>
 			{#if ag.given}<span class="lab good">Given freely this {PERIOD_WORD[ag.interval]}</span>{/if}
 			<span class="fig">
@@ -50,9 +51,9 @@
 <section class="box" aria-labelledby="inv-h">
 	<div class="box-h">
 		<h2 class="box-t" id="inv-h">Latest invoices</h2>
-		<a class="btn sm" href={resolve('/clients/[id]/payments/new', { id: c.slug })}
-			>Record a payment</a
-		>
+		<a class="btn sm" href={resolve('/clients/[id]/payments/new', { id: c.slug })}>
+			Record a payment
+		</a>
 	</div>
 	{#each data.recent as i (i.id)}
 		<a class="box-row" href={resolve('/invoices/[id]', { id: i.id })}>
@@ -86,9 +87,9 @@
 			<span class="n">Unapplied credit</span>
 			<span class="sub">Theirs to spend against the next invoice</span>
 		</span>
-		<span class="fig"
-			><span class="v" class:muted={Number(c.credit) === 0}>{money(c.credit)}</span></span
-		>
+		<span class="fig">
+			<span class="v" class:muted={Number(c.credit) === 0}>{money(c.credit)}</span>
+		</span>
 	</div>
 </section>
 

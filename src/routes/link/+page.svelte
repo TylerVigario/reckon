@@ -189,8 +189,9 @@
 				type="button"
 				onclick={make}
 				{@attach busy(making && 'Making your passkey')}
-				>{view.purpose === 'invite' ? 'Make your passkey' : 'Make a new passkey'}</button
 			>
+				{view.purpose === 'invite' ? 'Make your passkey' : 'Make a new passkey'}
+			</button>
 		{/if}
 	</Authentication>
 {:else if view.at === 'made'}
@@ -211,18 +212,18 @@
 {:else if view.at === 'confirmed'}
 	<Authentication title="Email confirmed" role="status">
 		<p>{view.email} is confirmed as yours.</p>
-		<a class="btn pri" href={data.signedInAs ? resolve('/profile') : resolve('/login')}
-			>{data.signedInAs ? 'Back to your profile' : 'Sign in'}</a
-		>
+		<a class="btn pri" href={data.signedInAs ? resolve('/profile') : resolve('/login')}>
+			{data.signedInAs ? 'Back to your profile' : 'Sign in'}
+		</a>
 	</Authentication>
 {:else if view.at === 'change'}
 	{@const who = view.name}
 	<Authentication title="Confirm your new email">
 		<form onsubmit={change}>
 			<p>For {view.name}. You’ll sign in to {business} as {view.email} from now on.</p>
-			<button class="btn pri" type="submit" {@attach busy(saving && 'Confirming your email')}
-				>Confirm email</button
-			>
+			<button class="btn pri" type="submit" {@attach busy(saving && 'Confirming your email')}>
+				Confirm email
+			</button>
 		</form>
 		{#snippet footer()}
 			<p>If you aren’t {who}, close this page. Nothing changes unless you confirm.</p>
@@ -231,9 +232,9 @@
 {:else if view.at === 'changed'}
 	<Authentication title="Email changed" role="status">
 		<p>Sign in with {view.email} from now on. It’s confirmed as yours.</p>
-		<a class="btn pri" href={data.signedInAs ? resolve('/profile') : resolve('/login')}
-			>{data.signedInAs ? 'Back to your profile' : 'Sign in'}</a
-		>
+		<a class="btn pri" href={data.signedInAs ? resolve('/profile') : resolve('/login')}>
+			{data.signedInAs ? 'Back to your profile' : 'Sign in'}
+		</a>
 	</Authentication>
 {:else if view.at === 'taken'}
 	<Authentication title="That email is taken" role="alert" footer={signIn}>

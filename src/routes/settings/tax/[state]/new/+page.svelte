@@ -143,8 +143,9 @@
 				{/if}
 			</div>
 			<div class="fc">
-				<label class="fc-l" for="a-from">Rate in force from<span aria-hidden="true"> *</span></label
-				>
+				<label class="fc-l" for="a-from">
+					Rate in force from<span aria-hidden="true"> *</span>
+				</label>
 				<input
 					id="a-from"
 					class="ti"
@@ -166,9 +167,9 @@
 			<PiecesField bind:pieces state={data.state} kinds={data.kinds} {errors} id="a-p" />
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the area')}
-				>Add area</button
-			>
+			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the area')}>
+				Add area
+			</button>
 			<a class="btn" href={site ?? back}>Cancel</a>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>

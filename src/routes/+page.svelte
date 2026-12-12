@@ -91,13 +91,13 @@
 				<span class="n">Driving</span>
 				<span class="sub">{doingOf(trip)}</span>
 			</span>
-			<span class="fig"
-				><span class="v"
-					>{trip.back === undefined
+			<span class="fig">
+				<span class="v">
+					{trip.back === undefined
 						? elapsed(Math.max(0, Math.floor((now - lastTap(trip)) / 1000)))
-						: '—'}</span
-				></span
-			>
+						: '—'}
+				</span>
+			</span>
 		</a>
 	{/if}
 {/snippet}
@@ -107,11 +107,11 @@
 	<a class="box-row line" href={resolve('/timesheet')}>
 		<span class="what">
 			<span class="n">Running</span>
-			<span class="sub"
-				>{live
+			<span class="sub">
+				{live
 					? `${label || 'Timing'}${timers.length > 1 ? `, and ${timers.length - 1} more` : ''}`
-					: 'Nothing running'}</span
-			>
+					: 'Nothing running'}
+			</span>
 		</span>
 		<span class="fig"><span class="v" class:mut={!live}>{live ? clock(live) : '—'}</span></span>
 	</a>
@@ -136,9 +136,9 @@
 				<a class="box-row line" href={resolve('/reports/pay/[person]', { person: data.user.id })}>
 					<span class="what">
 						<span class="n">Owed to you</span>
-						<span class="sub"
-							>{m.pay.last_paid ? `Last paid ${dated(m.pay.last_paid)}` : 'Nothing paid yet'}</span
-						>
+						<span class="sub">
+							{m.pay.last_paid ? `Last paid ${dated(m.pay.last_paid)}` : 'Nothing paid yet'}
+						</span>
 					</span>
 					{#if m.pay.unpriced}<span class="lab warn">Some unpriced</span>{/if}
 					<span class="fig"><span class="v">{money(m.pay.owed)}</span></span>
@@ -155,9 +155,9 @@
 				<a class="box-row line" href={resolve('/timesheet/[id]', { id: w.id })}>
 					<span class="what">
 						<span class="n">{w.site ?? w.entity ?? 'No client'}</span>
-						<span class="sub"
-							>{w.crew === 'team' ? listed(w.crew_names) : (w.worked_by ?? '')} · {w.service}</span
-						>
+						<span class="sub">
+							{w.crew === 'team' ? listed(w.crew_names) : (w.worked_by ?? '')} · {w.service}
+						</span>
 					</span>
 					{#if w.crew === 'team'}<span class="lab">Team</span>{/if}
 					<span class="fig"><span class="v">{elapsed(w.seconds, false)}</span></span>
@@ -205,10 +205,10 @@
 			<a class="box-row line" href={resolve('/invoices')}>
 				<span class="what">
 					<span class="n">Owed to {who}</span>
-					<span class="sub"
-						>{data.totals?.owed_count ?? 0}
-						{Number(data.totals?.owed_count) === 1 ? 'invoice' : 'invoices'} out</span
-					>
+					<span class="sub">
+						{data.totals?.owed_count ?? 0}
+						{Number(data.totals?.owed_count) === 1 ? 'invoice' : 'invoices'} out
+					</span>
 				</span>
 				<span class="fig"><span class="v">{money(data.totals?.owed)}</span></span>
 			</a>
@@ -234,26 +234,26 @@
 						<span class="what">
 							<span class="n">{d.title}</span>
 							<span class="sub">{d.detail}</span>
-							<span class="labs"
-								><span class="lab {d.kind === 'invoice' ? 'crit' : 'warn'}">{d.chip}</span></span
-							>
+							<span class="labs">
+								<span class="lab {d.kind === 'invoice' ? 'crit' : 'warn'}">{d.chip}</span>
+							</span>
 						</span>
 						{#if d.amount}<span class="fig"><span class="v">{money(d.amount)}</span></span>{/if}
 					{/snippet}
 					<!-- An overdue invoice opens itself; an old rate opens its site, where
 					     CDTFA is asked again, or its typed area, where it is confirmed. -->
 					{#if d.invoice}
-						<a class="box-row line" href={resolve('/invoices/[id]', { id: d.invoice })}
-							>{@render decision()}</a
-						>
+						<a class="box-row line" href={resolve('/invoices/[id]', { id: d.invoice })}>
+							{@render decision()}
+						</a>
 					{:else if d.area}
-						<a class="box-row line" href={resolve('/settings/tax/[state]/[area]', d.area)}
-							>{@render decision()}</a
-						>
+						<a class="box-row line" href={resolve('/settings/tax/[state]/[area]', d.area)}>
+							{@render decision()}
+						</a>
 					{:else if d.site}
-						<a class="box-row line" href={resolve('/clients/[id]/sites/[site]', d.site)}
-							>{@render decision()}</a
-						>
+						<a class="box-row line" href={resolve('/clients/[id]/sites/[site]', d.site)}>
+							{@render decision()}
+						</a>
 					{:else}
 						<div class="box-row line">{@render decision()}</div>
 					{/if}
@@ -270,9 +270,10 @@
 				<a class="box-row line" href={resolve('/invoices/[id]', { id: d.id })}>
 					<span class="what">
 						<span class="n">{d.who}</span>
-						<span class="sub"
-							>Draft {d.number} · {d.lines} {Number(d.lines) === 1 ? 'line' : 'lines'}</span
-						>
+						<span class="sub">
+							Draft {d.number} · {d.lines}
+							{Number(d.lines) === 1 ? 'line' : 'lines'}
+						</span>
 					</span>
 					<span class="fig"><span class="v">{money(d.gross)}</span></span>
 				</a>

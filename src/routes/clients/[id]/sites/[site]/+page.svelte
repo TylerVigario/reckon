@@ -154,8 +154,10 @@
 						type="button"
 						class="btn sm"
 						disabled={moved === 'saving'}
-						onclick={() => ((moving = false), (moved = ''))}>Cancel</button
+						onclick={() => ((moving = false), (moved = ''))}
 					>
+						Cancel
+					</button>
 				</div>
 				{#if moved === 'saving'}
 					<p class="fc-c">
@@ -182,9 +184,9 @@
 		{:else}
 			<span class="kv-l">Address</span>
 			<span class="kv-v">
-				<span
-					>{#if addressLine}{addressLine}{:else}<span class="muted">None</span>{/if}</span
-				>
+				<span>
+					{#if addressLine}{addressLine}{:else}<span class="muted">None</span>{/if}
+				</span>
 				{#if unmeasured}<span class="kv-s warn">{unmeasured}</span>{/if}
 			</span>
 			<span class="kv-end">
@@ -194,8 +196,10 @@
 						class="ib"
 						data-edit="address"
 						aria-label="Change address"
-						onclick={() => (moving = true)}><Octicon name="pencil" /></button
+						onclick={() => (moving = true)}
 					>
+						<Octicon name="pencil" />
+					</button>
 				{/if}
 			</span>
 		{/if}
@@ -240,19 +244,19 @@
 			<span class="kv-l">Travel</span>
 			<span class="kv-v">
 				<span>{data.travel.free ? 'Free' : 'Billed'}</span>
-				<span class="kv-s"
-					>{data.travel.free
+				<span class="kv-s">
+					{data.travel.free
 						? `Inside the free radius: ${radius(data.travel.radius)} one way from the base`
 						: data.travel.known
 							? `Beyond the free radius: ${radius(data.travel.radius)} one way from the base`
-							: `Its drive isn’t known, so it can’t be inside the free radius of ${radius(data.travel.radius)}`}</span
-				>
+							: `Its drive isn’t known, so it can’t be inside the free radius of ${radius(data.travel.radius)}`}
+				</span>
 			</span>
 			<span class="kv-end">
 				{#if !field}
-					<a class="ib" href={resolve('/settings/travel')} aria-label="Change it on Travel"
-						><Octicon name="pencil" /></a
-					>
+					<a class="ib" href={resolve('/settings/travel')} aria-label="Change it on Travel">
+						<Octicon name="pencil" />
+					</a>
 				{/if}
 			</span>
 		</div>

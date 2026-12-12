@@ -33,9 +33,9 @@
 		{#each data.receipts as r (r.id)}
 			<a class="box-row line" href={resolve('/catalogue/receipts/[id]', { id: r.id })}>
 				<span class="what">
-					<span class="n"
-						>{[r.supplier ?? 'A receipt', r.reference].filter(Boolean).join(' · ')}</span
-					>
+					<span class="n">
+						{[r.supplier ?? 'A receipt', r.reference].filter(Boolean).join(' · ')}
+					</span>
 					<span class="sub">
 						{dated(r.received_on)} · {r.items}
 						{r.items === 1 ? 'item' : 'items'} · paid by {r.paid_by ?? 'the business'}

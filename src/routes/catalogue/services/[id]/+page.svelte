@@ -63,9 +63,9 @@
 <section class="box" aria-labelledby="prices-h">
 	<div class="box-h">
 		<h2 class="box-t" id="prices-h">What the client pays</h2>
-		<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}
-			>{data.prices.length ? 'Add a price' : 'Price it'}</button
-		>
+		<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}>
+			{data.prices.length ? 'Add a price' : 'Price it'}
+		</button>
 	</div>
 	{#each data.prices as p (p.id)}
 		<div class="box-row line">
@@ -86,16 +86,18 @@
 			</span>
 			<span class="acts">
 				{#if p.state === 'current'}
-					<button type="button" class="btn sm" onclick={() => (editing = { preset: p })}
-						>Change</button
-					>
+					<button type="button" class="btn sm" onclick={() => (editing = { preset: p })}>
+						Change
+					</button>
 				{/if}
 				{#if takeable(p)}
 					<button
 						type="button"
 						class="btn sm"
-						onclick={() => (p.state === 'scheduled' ? takeBack(p) : (taking = p))}>Take back</button
+						onclick={() => (p.state === 'scheduled' ? takeBack(p) : (taking = p))}
 					>
+						Take back
+					</button>
 				{/if}
 			</span>
 		</div>
@@ -104,24 +106,24 @@
 		<a class="box-row line" href={resolve('/catalogue/agreements/[id]', { id: c.agreement_id })}>
 			<span class="what">
 				<span class="n">{c.who} · {c.site ?? 'the whole client'}</span>
-				<span class="sub"
-					>Covered by their agreement: not billed {s.unit === 'hour'
+				<span class="sub">
+					Covered by their agreement: not billed {s.unit === 'hour'
 						? 'by the hour'
-						: 'at its flat rate'}</span
-				>
+						: 'at its flat rate'}
+				</span>
 			</span>
 			<span class="lab acc">Retainer</span>
 			<span class="fig">
-				<span class="v"
-					>{c.allotment === 'unlimited'
+				<span class="v">
+					{c.allotment === 'unlimited'
 						? 'Unlimited'
 						: s.unit === 'each'
 							? fixed(c.included, 0)
-							: c.included}</span
-				>
-				{#if c.allotment !== 'unlimited'}<span class="sub"
-						>{s.unit !== 'each' ? 'hours' : Number(c.included) === 1 ? 'time' : 'times'}</span
-					>{/if}
+							: c.included}
+				</span>
+				{#if c.allotment !== 'unlimited'}<span class="sub">
+						{s.unit !== 'each' ? 'hours' : Number(c.included) === 1 ? 'time' : 'times'}
+					</span>{/if}
 			</span>
 		</a>
 	{/each}

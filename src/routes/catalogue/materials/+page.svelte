@@ -97,8 +97,9 @@
 	<a class="box-row" href={resolve('/catalogue/materials/[id]', { id: m.id })}>
 		<span class="what">
 			<span class="n">{m.name}</span>
-			{#if m.brand || m.sku}<span class="sub">{[m.brand, m.sku].filter(Boolean).join(' · ')}</span
-				>{/if}
+			{#if m.brand || m.sku}<span class="sub">
+					{[m.brand, m.sku].filter(Boolean).join(' · ')}
+				</span>{/if}
 			{#if m.ex_tax}
 				<span class="sub">
 					Costs {unitPrice(m.ex_tax)}
@@ -120,8 +121,10 @@
 			type="button"
 			class="btn sm"
 			onclick={count}
-			{@attach busy(starting && 'Starting a count')}>Count</button
+			{@attach busy(starting && 'Starting a count')}
 		>
+			Count
+		</button>
 		<a class="btn sm pri" href={resolve('/catalogue/receipts/new')}>Receive stock</a>
 	{/snippet}
 </Top>

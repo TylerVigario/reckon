@@ -66,11 +66,11 @@
 				</div>
 			{/each}
 			<div class="box-row line tot">
-				<span class="what"
-					><span class="n"
-						>{x.as === 'reimbursement' ? 'Reimbursed' : PAID_AS_WORDS[x.as].heading}</span
-					></span
-				>
+				<span class="what">
+					<span class="n">
+						{x.as === 'reimbursement' ? 'Reimbursed' : PAID_AS_WORDS[x.as].heading}
+					</span>
+				</span>
 				<span class="v">{money(x.total)}</span>
 			</div>
 		</section>

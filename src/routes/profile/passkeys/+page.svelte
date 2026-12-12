@@ -60,10 +60,13 @@
 					type="button"
 					class="btn pri"
 					onclick={add}
-					{@attach busy(adding && 'Making a passkey')}>Make a passkey</button
+					{@attach busy(adding && 'Making a passkey')}
 				>
-				<button type="button" class="btn" onclick={() => location.assign(data.next)}>Not now</button
-				>
+					Make a passkey
+				</button>
+				<button type="button" class="btn" onclick={() => location.assign(data.next)}>
+					Not now
+				</button>
 			</div>
 		</div>
 	</div>
@@ -118,16 +121,16 @@
 			{:else}
 				<span class="who">
 					<span class="n">{p.label}</span>
-					<span class="e"
-						>{p.keeper && p.keeper !== p.label ? `${p.keeper} · ` : ''}{p.synced
+					<span class="e">
+						{p.keeper && p.keeper !== p.label ? `${p.keeper} · ` : ''}{p.synced
 							? 'Synced between your devices'
-							: 'On one device'}</span
-					>
-					<span class="e"
-						>Added {when(p.created)} · {p.lastUsed
+							: 'On one device'}
+					</span>
+					<span class="e">
+						Added {when(p.created)} · {p.lastUsed
 							? `Last used ${when(p.lastUsed)}${p.lastFrom ? `, from ${p.lastFrom}` : ''}`
-							: 'Not used to sign in yet'}</span
-					>
+							: 'Not used to sign in yet'}
+					</span>
 					{#if form?.message && form.id === p.id}
 						<span class="fc-e" role="alert"><Octicon name="alert" />{form.message}</span>
 					{/if}
@@ -166,9 +169,9 @@
 	</div>
 {:else if !data.offer}
 	<div class="add">
-		<button type="button" class="btn" onclick={add} {@attach busy(adding && 'Making a passkey')}
-			>Add a passkey</button
-		>
+		<button type="button" class="btn" onclick={add} {@attach busy(adding && 'Making a passkey')}>
+			Add a passkey
+		</button>
 		<p class="note">
 			{data.passkeys.length === 1
 				? 'It’s your only one. Add another, on another phone or computer or a security key, so losing it doesn’t lock you out.'

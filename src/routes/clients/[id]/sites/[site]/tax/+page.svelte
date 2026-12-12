@@ -137,19 +137,19 @@
 			<span class="kv-l">Rate</span>
 			<span class="kv-v">
 				<span>Not taxed</span>
-				<span class="kv-s"
-					>{NO_SALES_TAX.includes(s.region as State)
+				<span class="kv-s">
+					{NO_SALES_TAX.includes(s.region as State)
 						? `${stateName(s.region)} has no sales tax.`
-						: `The business doesn’t collect tax in ${stateName(s.region)}.`}</span
-				>
+						: `The business doesn’t collect tax in ${stateName(s.region)}.`}
+				</span>
 				<!-- Whether it should is the business's to know -- it is registered
 				     there or not -- so the switch is pointed to from where it is
 				     noticed, for whoever can turn it on. -->
 				{#if !NO_SALES_TAX.includes(s.region as State) && !field}
-					<span class="kv-s"
-						>If it is registered there, add {stateName(s.region)} in
-						<a href={resolve('/settings/tax')}>Settings → Tax</a>.</span
-					>
+					<span class="kv-s">
+						If it is registered there, add {stateName(s.region)} in
+						<a href={resolve('/settings/tax')}>Settings → Tax</a>.
+					</span>
 				{/if}
 			</span>
 		</div>
@@ -164,8 +164,9 @@
 					class="btn sm"
 					onclick={askAgain}
 					{@attach busy(asking && 'Asking CDTFA')}
-					>{placed ? 'Ask CDTFA again' : 'Ask CDTFA'}</button
 				>
+					{placed ? 'Ask CDTFA again' : 'Ask CDTFA'}
+				</button>
 			{/if}
 		</div>
 		{#if answered}
@@ -197,9 +198,9 @@
 				<span class="kv-l">Area</span>
 				<span class="kv-v">
 					<span>{s.area}</span>
-					<span class="kv-s"
-						>{s.area_code ? `Tax area ${s.area_code} · ` : ''}nothing here is ours to set</span
-					>
+					<span class="kv-s">
+						{s.area_code ? `Tax area ${s.area_code} · ` : ''}nothing here is ours to set
+					</span>
 				</span>
 			</div>
 			<div class="box-row kv">
@@ -208,10 +209,10 @@
 					<span>{dated(s.verified_on)}</span>
 					<span class="kv-s">Its area’s rate confirmed {dated(s.confirmed_on)}</span>
 					{#if s.stale}
-						<span class="im warn"
-							><Octicon name="alert" />Not since this quarter began, when a district can start or
-							end.</span
-						>
+						<span class="im warn">
+							<Octicon name="alert" />Not since this quarter began, when a district can start or
+							end.
+						</span>
 					{/if}
 				</span>
 			</div>
@@ -220,10 +221,10 @@
 				<span class="kv-l">Area</span>
 				<span class="kv-v">
 					<span>Not asked yet</span>
-					<span class="kv-s"
-						>Nothing billed here can be taxed until CDTFA says which area it is in. The server asks
-						as it keeps rates in sync.</span
-					>
+					<span class="kv-s">
+						Nothing billed here can be taxed until CDTFA says which area it is in. The server asks
+						as it keeps rates in sync.
+					</span>
 				</span>
 			</div>
 		{/if}
@@ -257,9 +258,9 @@
 				<span class="kv-l">Area</span>
 				<span class="kv-v">
 					<span>{s.area}</span>
-					<span class="kv-s"
-						>{s.area_code ? `Code ${s.area_code} · ` : ''}chosen {dated(s.verified_on)}</span
-					>
+					<span class="kv-s">
+						{s.area_code ? `Code ${s.area_code} · ` : ''}chosen {dated(s.verified_on)}
+					</span>
 				</span>
 			</div>
 			<div class="box-row kv">
@@ -268,17 +269,19 @@
 					<span>{dated(s.confirmed_on)}</span>
 					<span class="kv-s">Its area’s rate, against the state’s own table</span>
 					{#if s.stale}
-						<span class="im warn"
-							><Octicon name="alert" /><span
-								>Not since this quarter began, when rates and boundaries change.{#if s.area_id && !field}
+						<span class="im warn">
+							<Octicon name="alert" /><span>
+								Not since this quarter began, when rates and boundaries change.{#if s.area_id && !field}
 									<a
 										href={resolve('/settings/tax/[state]/[area]', {
 											state: s.region,
 											area: s.area_id
-										})}>Confirm it</a
-									>{/if}</span
-							></span
-						>
+										})}
+									>
+										Confirm it
+									</a>{/if}
+							</span>
+						</span>
 					{/if}
 				</span>
 			</div>
@@ -312,16 +315,16 @@
 							type="submit"
 							class="btn"
 							disabled={placed && choice === s.area_id}
-							{@attach busy(choosing && 'Saving')}>{placed ? 'Move it' : 'Choose'}</button
+							{@attach busy(choosing && 'Saving')}
 						>
+							{placed ? 'Move it' : 'Choose'}
+						</button>
 					</div>
 					{#if agency}
 						<p class="fc-c">
-							Find it with <Outside href={whereToLook(agency)}
-								>{agency.lookup
-									? `${agency.name}’s address lookup`
-									: `${agency.name}’s rates`}</Outside
-							>.
+							Find it with <Outside href={whereToLook(agency)}>
+								{agency.lookup ? `${agency.name}’s address lookup` : `${agency.name}’s rates`}
+							</Outside>.
 						</p>
 					{/if}
 				</form>
@@ -332,10 +335,11 @@
 						href="{resolve('/settings/tax/[state]/new', {
 							state: s.region
 						})}?for={encodeURIComponent(s.client_slug)}/{encodeURIComponent(s.slug)}"
-						>Type its area in</a
-					>{agency ? ' from ' : ''}{#if agency}<Outside href={agency.rates}
-							>{agency.name}’s table</Outside
-						>{/if}.
+					>
+						Type its area in
+					</a>{agency ? ' from ' : ''}{#if agency}<Outside href={agency.rates}>
+							{agency.name}’s table
+						</Outside>{/if}.
 				</p>
 			{/if}
 		{/if}

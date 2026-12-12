@@ -66,9 +66,9 @@
 				{/if}
 			</span>
 			<span class="kv-end">
-				<button type="button" class="ib" aria-label="Change who gets invoices" onclick={choose}
-					><Octicon name="pencil" /></button
-				>
+				<button type="button" class="ib" aria-label="Change who gets invoices" onclick={choose}>
+					<Octicon name="pencil" />
+				</button>
 			</span>
 		</div>
 	</section>
@@ -96,9 +96,9 @@
 			<p class="blank-t">No contacts yet</p>
 			{#if !field}
 				<p class="muted">Add someone to send this client’s invoices to.</p>
-				<a class="btn pri sm" href={resolve('/clients/[id]/contacts/new', { id: c.slug })}
-					>Add contact</a
-				>
+				<a class="btn pri sm" href={resolve('/clients/[id]/contacts/new', { id: c.slug })}>
+					Add contact
+				</a>
 			{/if}
 		</div>
 	{/if}

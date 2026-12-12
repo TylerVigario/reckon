@@ -89,8 +89,9 @@
 		<div class="box-row">
 			<span class="who">
 				<a class="n lk" href={resolve('/clients/contacts/[id]', { id: p.id })}>{p.name}</a>
-				<span class="sub">{[p.email, p.phone].filter(Boolean).join(' · ') || 'No details yet'}</span
-				>
+				<span class="sub">
+					{[p.email, p.phone].filter(Boolean).join(' · ') || 'No details yet'}
+				</span>
 			</span>
 			{#if p.is_primary}<span class="lab acc">Answers first</span>{/if}
 			{#if !field}

@@ -102,8 +102,10 @@
 					type="button"
 					class="btn sm"
 					onclick={takeBrowser}
-					{@attach busy(taking && `Using ${localeName(offer)}`)}>Use {localeName(offer)}</button
+					{@attach busy(taking && `Using ${localeName(offer)}`)}
 				>
+					Use {localeName(offer)}
+				</button>
 			</p>
 		</div>
 	</div>
@@ -169,10 +171,10 @@
 	<div class="box-row kv">
 		<span class="kv-l">Email</span>
 		<span class="kv-v">
-			<span
-				>{me.email}
-				{#if me.email_verified || form?.confirmed}<span class="lab good">Confirmed</span>{/if}</span
-			>
+			<span>
+				{me.email}
+				{#if me.email_verified || form?.confirmed}<span class="lab good">Confirmed</span>{/if}
+			</span>
 			{#if !(me.email_verified || form?.confirmed)}
 				<span class="kv-s">
 					{#if form?.confirm}
@@ -197,9 +199,9 @@
 		<span class="kv-end">
 			{#if !me.email_verified && !form?.confirmed && !changingNow}
 				<form method="POST" action="?/confirm" use:enhance>
-					<button type="submit" class="btn sm"
-						>{form?.sent || data.confirmation ? 'Send again' : 'Confirm email'}</button
-					>
+					<button type="submit" class="btn sm">
+						{form?.sent || data.confirmation ? 'Send again' : 'Confirm email'}
+					</button>
 				</form>
 			{/if}
 		</span>

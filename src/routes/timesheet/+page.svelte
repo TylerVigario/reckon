@@ -271,16 +271,16 @@
 					</span>
 					<div class="acts">
 						{#if c?.what === 'removed'}
-							<button class="btn sm pri" onclick={() => again(q)}
-								>Add it again, with your change</button
-							>
+							<button class="btn sm pri" onclick={() => again(q)}>
+								Add it again, with your change
+							</button>
 							<button class="btn sm" onclick={() => letGo(q.change.entry_id, true)}>
 								{confirming === q.change.entry_id ? 'Tap again to let it go' : 'Let the change go'}
 							</button>
 						{:else}
-							<a class="btn sm pri" href={resolve('/timesheet/[id]', { id: q.change.entry_id })}
-								>{c ? 'Decide' : 'Fix'}</a
-							>
+							<a class="btn sm pri" href={resolve('/timesheet/[id]', { id: q.change.entry_id })}>
+								{c ? 'Decide' : 'Fix'}
+							</a>
 						{/if}
 					</div>
 				</div>
@@ -307,8 +307,10 @@
 					<div class="acts">
 						<a
 							class="btn sm pri"
-							href={resolve(`/timesheet/manual?fix=${encodeURIComponent(e.client_uuid)}`)}>Fix</a
+							href={resolve(`/timesheet/manual?fix=${encodeURIComponent(e.client_uuid)}`)}
 						>
+							Fix
+						</a>
 						<button class="btn sm danger" onclick={() => letGo(e.client_uuid)}>
 							{confirming === e.client_uuid ? 'Tap again to discard' : 'Discard'}
 						</button>
@@ -325,8 +327,10 @@
 			type="button"
 			class="since"
 			aria-label="Started {startedAt(t)}: change when it started"
-			onclick={() => beginMove(t)}>{startedAt(t)}</button
+			onclick={() => beginMove(t)}
 		>
+			{startedAt(t)}
+		</button>
 	{/snippet}
 	{#snippet move(t: Running)}
 		{#if moving === t.id}
@@ -344,9 +348,9 @@
 					<button class="btn pri" onclick={() => setStart(t)}>Set</button>
 					<button class="btn" onclick={() => (moving = null)}>Cancel</button>
 				</span>
-				{#if moveWhy}<span class="fc-e" id={`move-${t.id}-e`}
-						><Octicon name="alert" />{moveWhy}</span
-					>{/if}
+				{#if moveWhy}<span class="fc-e" id={`move-${t.id}-e`}>
+						<Octicon name="alert" />{moveWhy}
+					</span>{/if}
 			</span>
 		{/if}
 	{/snippet}
@@ -356,17 +360,17 @@
 		<section class="box" aria-labelledby="run-h">
 			<div class="box-h">
 				<h2 class="box-t" id="run-h">Running</h2>
-				<span class="lab {live.billable ? 'acc' : ''}"
-					>{live.billable ? 'Billable' : 'Not billable'}</span
-				>
+				<span class="lab {live.billable ? 'acc' : ''}">
+					{live.billable ? 'Billable' : 'Not billable'}
+				</span>
 			</div>
 			<div class="box-row clock">
 				<span class="big" role="timer">{c.hm}<small>:{c.ss}</small></span>
-				<span class="sub"
-					>Started {@render since(live)} · billed {svc?.bill_to_nearest_seconds
+				<span class="sub">
+					Started {@render since(live)} · billed {svc?.bill_to_nearest_seconds
 						? increment(svc.bill_to_nearest_seconds)
-						: 'to the second'}</span
-				>
+						: 'to the second'}
+				</span>
 				{@render move(live)}
 			</div>
 			<div class="box-row">
@@ -393,8 +397,10 @@
 					class="btn pri"
 					disabled={stopping && stoppingId !== live.id}
 					onclick={() => stop(live)}
-					{@attach busy(stopping && stoppingId === live.id && 'Stopping the timer')}>Stop</button
+					{@attach busy(stopping && stoppingId === live.id && 'Stopping the timer')}
 				>
+					Stop
+				</button>
 				<a class="btn" href={resolve('/timesheet/start')}>Start another</a>
 			</div>
 		</section>
@@ -437,8 +443,10 @@
 					class="btn sm"
 					disabled={stopping && stoppingId !== t.id}
 					onclick={() => stop(t)}
-					{@attach busy(stopping && stoppingId === t.id && 'Stopping the timer')}>Stop</button
+					{@attach busy(stopping && stoppingId === t.id && 'Stopping the timer')}
 				>
+					Stop
+				</button>
 			</div>
 		{/each}
 

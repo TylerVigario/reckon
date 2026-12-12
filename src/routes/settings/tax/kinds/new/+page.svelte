@@ -118,9 +118,9 @@
 			{/if}
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the kind')}
-				>Add kind</button
-			>
+			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the kind')}>
+				Add kind
+			</button>
 			<a class="btn" href={back}>Cancel</a>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>

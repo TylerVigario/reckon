@@ -114,8 +114,10 @@
 				onclick={() => {
 					problem = '';
 					applying = 'asking';
-				}}>Apply</button
+				}}
 			>
+				Apply
+			</button>
 			<ActionMenu
 				label="Actions for this count"
 				items={[
@@ -161,9 +163,10 @@
 					</span>
 					<span class="fig">
 						{#if a}
-							<span class="v" class:off={a.way === 'off'}
-								>{a.way === 'off' ? '−' : '+'}{quantity(a.qty)} {m.unit}</span
-							>
+							<span class="v" class:off={a.way === 'off'}>
+								{a.way === 'off' ? '−' : '+'}{quantity(a.qty)}
+								{m.unit}
+							</span>
 							<span class="sub">{money(a.worth)}</span>
 						{:else}
 							<span class="muted">Matched</span>
@@ -203,19 +206,19 @@
 			<legend class="fc-l">Keep</legend>
 			<label class="rad">
 				<input type="radio" name="c-keep" value="counted" bind:group={keep} />
-				<span
-					><span class="rad-t">What was counted</span><span class="rad-c"
-						>The shelf becomes what was counted.</span
-					></span
-				>
+				<span>
+					<span class="rad-t">What was counted</span><span class="rad-c">
+						The shelf becomes what was counted.
+					</span>
+				</span>
 			</label>
 			<label class="rad">
 				<input type="radio" name="c-keep" value="difference" bind:group={keep} />
-				<span
-					><span class="rad-t">The difference found</span><span class="rad-c"
-						>What the count found short or over is applied to what the shelf says now.</span
-					></span
-				>
+				<span>
+					<span class="rad-t">The difference found</span><span class="rad-c">
+						What the count found short or over is applied to what the shelf says now.
+					</span>
+				</span>
 			</label>
 		</fieldset>
 	{:else}

@@ -20,9 +20,9 @@
 	let { iso, class: klass = '' }: { iso: string | null | undefined; class?: string } = $props();
 </script>
 
-<span class={klass}
-	><span class="wide">{dated(iso)}</span><span class="tight">{day(iso)}</span></span
->
+<span class={klass}>
+	<span class="wide">{dated(iso)}</span><span class="tight">{day(iso)}</span>
+</span>
 
 <style>
 	.tight {
