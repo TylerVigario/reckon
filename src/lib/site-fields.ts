@@ -29,6 +29,14 @@ import { isState } from './us-states.ts';
 
 export type { Parsed };
 
+/**
+ * The pages that sit where a site's slug does, /clients/<client>/sites/<slug>:
+ * a site slugged as one of them could not be reached at its own address. Each
+ * is a folder of src/routes/clients/[id]/sites, and site-fields.test.ts holds
+ * the two lists together.
+ */
+export const SITE_PAGES: readonly string[] = ['new'];
+
 export const SITE_FIELDS = {
 	// What this client calls it. Unique per client, which the database says.
 	label: required('A name for the place is needed.', cap(120)),
@@ -40,6 +48,7 @@ export const SITE_FIELDS = {
 	slug: (raw: string): Parsed => {
 		const v = toSlug(raw.trim());
 		if (!v) return no('Letters or digits are needed -- that leaves nothing for a URL.');
+		if (SITE_PAGES.includes(v)) return no(`…/sites/${v} is a page of its own. Choose another.`);
 		return v.length > 80 ? no('At most 80 characters.') : ok(v);
 	},
 
