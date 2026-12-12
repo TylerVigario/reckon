@@ -1219,6 +1219,14 @@ console.log('\n  one save must not erase another');
 		(/** @type {{ status: number, body: any }} */ r) =>
 			r.status === 400 && /google/i.test(String(r.body?.errors?.google_place_id ?? ''))
 	);
+	await check(
+		'a new site given a page as its slug is refused',
+		'POST',
+		`/api/clients/${clientSlug}/sites`,
+		{ fields: { ...typed, slug: 'new', google_place_id: 'ChIJN1t_tDeuEmsRUsoyG83frY4' } },
+		(/** @type {{ status: number, body: any }} */ r) =>
+			r.status === 400 && typeof r.body?.errors?.slug === 'string'
+	);
 	const made = await call('POST', `/api/clients/${clientSlug}/sites`, {
 		fields: { ...typed, google_place_id: 'ChIJN1t_tDeuEmsRUsoyG83frY4' }
 	});
@@ -1316,6 +1324,16 @@ console.log('\n  one save must not erase another');
 			at,
 			{ fields: { slug: '!!!' } },
 			400
+		);
+		// /clients/<client>/sites/new is New site, so a site there could not be
+		// opened: refused when typed, as when it is given to a new site.
+		await check(
+			'a slug that is a page is refused',
+			'PATCH',
+			at,
+			{ fields: { slug: 'New' } },
+			(/** @type {{ status: number, body: any }} */ r) =>
+				r.status === 400 && typeof r.body?.errors?.slug === 'string'
 		);
 		await check(
 			'part of an address on its own is refused: an address moves whole',

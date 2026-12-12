@@ -3,7 +3,7 @@ import { businessToday } from '#lib/server/calendar.ts';
 import { insertNamed } from '#lib/server/slugs.ts';
 import { refuse, refuseIfTheDatabaseSaidSo } from '#lib/server/field-errors.ts';
 import { lookUpClient } from '#lib/server/find.ts';
-import { SITE_FIELDS, parseSiteField } from '#lib/site-fields.ts';
+import { SITE_FIELDS, SITE_PAGES, parseSiteField } from '#lib/site-fields.ts';
 import { priceAddress, NoAnswer } from '#lib/server/cdtfa.ts';
 import { placeSite, recordCdtfaArea } from '#lib/server/tax-areas.ts';
 import { asksCdtfa } from '#lib/server/tax-registrations.ts';
@@ -130,7 +130,12 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			// the one chosen.
 			const area = priced ? await recordCdtfaArea(tx, priced, areaVerifiedOn) : chosen;
 			const made = await insertNamed(
-				{ given: optional(row.slug, String), from: String(row.label), fallback: 'site' },
+				{
+					given: optional(row.slug, String),
+					from: String(row.label),
+					fallback: 'site',
+					pages: SITE_PAGES
+				},
 				(slug, madeHere) =>
 					tx
 						.insertInto('site')
