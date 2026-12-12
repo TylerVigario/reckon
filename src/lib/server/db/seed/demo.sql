@@ -518,8 +518,10 @@ UPDATE invoice i SET status = 'sent', issued_on = d.issued, due_on = d.issued + 
        ) AS d(id, issued)
  WHERE i.id = d.id;
 
--- Valley Oak paid INV-0204 by bank transfer eleven days ago.
-INSERT INTO payment (id, entity_id, received_on, gross, method)
-VALUES ('97e46191-166c-49db-b1b1-fbe13b838270','46b1aaa1-0ade-4002-bfb5-9a80b547c2ed', current_date - 11, 137.23, 'transfer');
+-- Valley Oak paid INV-0204 by bank transfer eleven days ago, and Avery entered
+-- it with the bank's reference.
+INSERT INTO payment (id, entity_id, received_on, gross, method, reference, client_uuid, created_by)
+VALUES ('97e46191-166c-49db-b1b1-fbe13b838270','46b1aaa1-0ade-4002-bfb5-9a80b547c2ed', current_date - 11, 137.23, 'transfer',
+        'ACH 40417', gen_random_uuid(), 'c41b2fab-5b71-4954-bb86-1bc803daf7ee');
 INSERT INTO payment_allocation (payment_id, invoice_id, amount)
 VALUES ('97e46191-166c-49db-b1b1-fbe13b838270','ed02bc4d-1612-4a45-865a-2b5891620943', 137.23);

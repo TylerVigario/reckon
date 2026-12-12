@@ -48,6 +48,7 @@ const { UNIT_FIELDS } = await import('../src/lib/unit-fields.ts');
 const { RECEIPT_FIELDS, NEW_MATERIAL_FIELDS } = await import('../src/lib/stock-fields.ts');
 const { ADJUST_FIELDS } = await import('../src/lib/adjust-fields.ts');
 const { MATERIAL_FIELDS } = await import('../src/lib/material-fields.ts');
+const { PAYMENT_FIELDS } = await import('../src/lib/payment-fields.ts');
 const { COUNT_LINE_FIELDS } = await import('../src/lib/count-fields.ts');
 const { PASSED_ON, PASSED_ON_FIELDS, FROM_STOCK_FIELDS } =
 	await import('../src/lib/line-fields.ts');
@@ -78,7 +79,8 @@ const registries = [
 	['stock_count_line', COUNT_LINE_FIELDS],
 	['invoice_line', PASSED_ON_FIELDS, { kind: PASSED_ON }],
 	['invoice_line', FROM_STOCK_FIELDS],
-	['user', PERSON_FIELDS]
+	['user', PERSON_FIELDS],
+	['payment', PAYMENT_FIELDS]
 ];
 
 const columns = await q(`

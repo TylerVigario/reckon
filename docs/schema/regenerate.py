@@ -374,8 +374,11 @@ T["credit_application"] = [("PK","id","uuid"),("FK","credit_note_id","uuid"),("F
 
 T["payment"] = [("PK","id","uuid"),("FK","entity_id","uuid"),("","received_on","date"),
     ("","gross","numeric"),("","method","card|transfer|cheque|cash|other"),
-    ("","processor_ref","text"),("FK","payout_id","uuid · null until it lands"),("","created_at","timestamptz")]
-T["payment_allocation"] = [("PK","id","uuid"),("FK","payment_id","uuid"),("FK","invoice_id","uuid"),
+    ("","reference","text · cheque number, bank's"),("","note","text"),
+    ("","processor_ref","text"),("FK","payout_id","uuid · null until it lands"),
+    ("UK","client_uuid","uuid · made where it was entered"),("FK","created_by","uuid · who entered it"),
+    ("","created_at","timestamptz")]
+T["payment_allocation"] = [("PK","id","uuid"),("FK","payment_id","uuid"),("FK","invoice_id","uuid · its client's, sent"),
     ("","amount","numeric")]
 T["refund"] = [("PK","id","uuid"),("FK","payment_id","uuid"),("","amount","numeric"),
     ("","refunded_on","date"),("","reason","text")]
@@ -893,7 +896,7 @@ files.append(write("07-money-out.drawio", "Money out", c, 1600, 1400))
 
 # 08 -- money in
 c = at("payment",40,60) + at("payment_allocation",440,60) + at("refund",440,220) \
-  + at("payout",40,300) + at("invoice",840,60)
+  + at("payout",40,380) + at("invoice",840,60)
 c += [edge("e70","payment","payment_allocation","is split across"),
       edge("e71","payment","refund","may be reversed by"),
       edge("e72","payout","payment","arrives as",
@@ -901,14 +904,19 @@ c += [edge("e70","payment","payment_allocation","is split across"),
                  .replace("entryX=0;entryY=0.5","entryX=0.5;entryY=1")),
       edge("e73","invoice","payment_allocation","is settled by",
            S_EDGE.replace("exitX=1","exitX=0").replace("entryX=0","entryX=1"))]
-c += [note("n8", "Stripe pays one deposit covering several invoices, net of "
+c += [note("n8", "A cheque, cash or a transfer is entered by hand: who entered it, "
+                 "client_uuid so a save sent twice is one payment, and its reference and "
+                 "a note. It is placed on its own client's sent invoices, a part on each, "
+                 "never for more than it was; what is not placed is the client's credit, "
+                 "placed on a later invoice the same way. Each stands as recorded: one "
+                 "recorded by mistake is taken off with its placements, and its history "
+                 "keeps them.\n\n"
+                 "Stripe pays one deposit covering several invoices, net of "
                  "fees, so a payment knows which payout carried it and the payout knows "
-                 "what the bank shows.\n\n"
-                 "payment_allocation carries partial payments, and it is why a "
-                 "refund never makes an invoice look unpaid: the refund reverses the "
-                 "payment, and the invoice is closed by a credit note against the entity.",
-           440, 420, 660, 170)]
-files.append(write("08-money-in.drawio", "Money in", c, 1260, 620))
+                 "what the bank shows. Payment through Stripe, its payouts and refunds "
+                 "are planned.",
+           440, 420, 660, 200)]
+files.append(write("08-money-in.drawio", "Money in", c, 1260, 660))
 
 # 09 -- pay, as it was paid
 c = at("person_payment",40,60) + at("person_payment_item",480,60) + at("user",40,330) \

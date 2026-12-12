@@ -185,6 +185,18 @@ from. Nothing of how the work was done is on it. Paid is not a status: an
 invoice is paid when what is owed on it, less payments and credit notes, comes
 to nothing.
 
+**A client's payment is entered by hand** — a cheque, cash or a transfer — from
+a sent invoice that is owed, or from the client's Overview for one that pays
+several. As its amount is typed it is spread over their invoices that are owed,
+the oldest first and the one it was entered from before them, and any part can
+be changed. What is not placed is their credit, listed on their Overview and
+placed on a later invoice from the payment's own page. The database holds a
+payment to its own client's sent invoices and to no more than came in; whether
+a part is more than its invoice owes is said by the server, the invoices held
+while it is. A payment stands as recorded: one recorded by mistake is taken
+off, with where it was placed, and its history keeps it. A save sent twice is
+one payment. One made online through Stripe is planned.
+
 Timers run in `localStorage`, several at once — one person can be on a job
 while another is on something else, and one phone tracks both. They survive a
 refresh, because a timer a reload silently ends is worse than no timer: you find

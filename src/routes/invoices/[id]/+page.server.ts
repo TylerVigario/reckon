@@ -44,6 +44,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 			'i.number',
 			'i.status',
 			'e.name as who',
+			// Whose it is, to record a payment from them.
+			'e.slug as client',
 			eb.fn
 				.coalesce('e.terms_days', eb.selectFrom('operator').select('operator.default_terms_days'))
 				.$castTo<number | null>()
@@ -86,7 +88,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 		places
 	);
 
-	const [lines, totals, rates, kinds, movedIn, takenOff, movedOut] = await Promise.all([
+	const [lines, totals, rates, kinds, movedIn, takenOff, movedOut, payments] = await Promise.all([
 		db
 			.selectFrom('invoice_line as il')
 			.leftJoin('time_entry as te', 'te.id', 'il.time_entry_id')
@@ -287,6 +289,25 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 			.groupBy(['dst.id', 'dst.number', 'dst.created_at'])
 			.orderBy('dst.created_at')
 			.orderBy('dst.id')
+			.execute(),
+		// What payments placed on it, each once with all it placed here, in the
+		// order they came in (#lib/server/client-payments).
+		db
+			.selectFrom('payment_allocation as pa')
+			.innerJoin('payment as p', 'p.id', 'pa.payment_id')
+			.innerJoin('user as u', 'u.id', 'p.created_by')
+			.select((eb) => [
+				'p.id',
+				'p.method',
+				'p.reference',
+				'p.received_on',
+				'u.name as entered_by',
+				sql<string>`round(${eb.fn.sum('pa.amount')}, ${places}::int)::text`.as('amount')
+			])
+			.where('pa.invoice_id', '=', params.id)
+			.groupBy(['p.id', 'u.name'])
+			.orderBy('p.received_on')
+			.orderBy('p.created_at')
 			.execute()
 	]);
 
@@ -342,6 +363,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 		movedIn,
 		movedOut,
 		takenOff: field ? [] : takenOff,
+		payments: field ? [] : payments,
 		// For a draft opened on a phone, whose lines on the phone join the total
 		// by the same rounding the server's own lines had.
 		rounding: TAX_ROUNDING,

@@ -390,14 +390,18 @@ export interface Passkey {
 }
 
 export interface Payment {
+  client_uuid: string;
   created_at: Generated<Timestamp>;
+  created_by: string;
   entity_id: string;
   gross: NumericColumn;
   id: Generated<string>;
   method: PaymentMethod;
+  note: string | null;
   payout_id: string | null;
   processor_ref: string | null;
   received_on: string;
+  reference: string | null;
 }
 
 export interface PaymentAllocation {
