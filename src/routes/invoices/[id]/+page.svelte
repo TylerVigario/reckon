@@ -28,6 +28,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { opens } from '#lib/access.ts';
+	import { paymentSaid } from '#lib/payment-fields.ts';
 
 	let { data }: PageProps = $props();
 
@@ -227,6 +228,12 @@
 			{#if opens(data.user?.access, '/invoices/[id]/send')}
 				<a class="btn pri sm" href={resolve('/invoices/[id]/send', { id: i.id })}>Send</a>
 			{/if}
+		{:else if i.status === 'sent' && Number(data.totals.owed) > 0 && opens(data.user?.access, '/clients/[id]/payments/new')}
+			<a
+				class="btn pri sm"
+				href="{resolve('/clients/[id]/payments/new', { id: i.client })}?invoice={i.id}"
+				>Record a payment</a
+			>
 		{/if}
 	{/snippet}
 </Top>
@@ -496,6 +503,28 @@
 			<span class="v">{money(t.due)}</span>
 		</div>
 	</section>
+
+	{#if data.payments.length}
+		<section class="box" aria-labelledby="paid-h">
+			<div class="box-h"><h2 class="box-t" id="paid-h">Payments</h2></div>
+			{#each data.payments as x (x.id)}
+				<a
+					class="box-row line"
+					href={resolve('/clients/[id]/payments/[payment]', { id: i.client, payment: x.id })}
+				>
+					<span class="what">
+						<span class="n">{paymentSaid(x.method, x.reference)}</span>
+						<span class="sub">{day(x.received_on)} · entered by {x.entered_by}</span>
+					</span>
+					<span class="v">{money(x.amount)}</span>
+				</a>
+			{/each}
+			<div class="box-row line tot">
+				<span class="what"><span class="n">Owed</span></span>
+				<span class="v">{money(data.totals.owed)}</span>
+			</div>
+		</section>
+	{/if}
 
 	{#if Number(r.taxable_measure) > 0 && r.due_on_return !== null}
 		<section class="box" aria-labelledby="return-h">

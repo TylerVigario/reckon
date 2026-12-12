@@ -4805,4 +4805,139 @@ DELETE FROM vehicle WHERE id = 'b6500000-0000-4000-8000-0000000000a1';
 DELETE FROM service WHERE id IN ('b6500000-0000-4000-8000-000000000001',
   'b6500000-0000-4000-8000-000000000002', 'b6500000-0000-4000-8000-000000000003');
 
+\echo ''
+\echo '=== 66. a client''s payment is placed on its own sent invoices, never for more than it was, and stands ==='
+
+-- Alder Street Clinic has two sent invoices and a draft; Bluegill one sent.
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('b6600000-0000-4000-8000-0000000000e1','INV-0660','44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('b6600000-0000-4000-8000-0000000000e2','INV-0661','44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('b6600000-0000-4000-8000-0000000000e3','INV-0662','44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('b6600000-0000-4000-8000-0000000000e4','INV-0663','44444444-0000-4000-8000-000000000002','a0a0a0a0-0000-4000-8000-0000000000a1');
+UPDATE invoice SET status = 'sent', issued_on = '2026-11-02', due_on = '2026-12-02', sent_at = now(),
+       public_token = 'the-link-to-' || number
+ WHERE id IN ('b6600000-0000-4000-8000-0000000000e1','b6600000-0000-4000-8000-0000000000e2',
+              'b6600000-0000-4000-8000-0000000000e4');
+
+SELECT must_fail($$
+  INSERT INTO payment (entity_id, received_on, gross, method, client_uuid)
+  VALUES ('44444444-4444-4444-4444-444444444444','2026-12-01', 500, 'cheque', gen_random_uuid())
+$$, 'a payment entered by nobody');
+
+SELECT must_fail($$
+  INSERT INTO payment (entity_id, received_on, gross, method, created_by)
+  VALUES ('44444444-4444-4444-4444-444444444444','2026-12-01', 500, 'cheque',
+          'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'a payment without the id it was made with');
+
+SELECT refused_by($$
+  INSERT INTO payment (entity_id, received_on, gross, method, reference, client_uuid, created_by)
+  VALUES ('44444444-4444-4444-4444-444444444444','2026-12-01', 500, 'cheque', '  ',
+          gen_random_uuid(), 'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'payment_reference_check', 'a cheque number of nothing');
+
+SELECT refused_by($$
+  INSERT INTO payment (entity_id, received_on, gross, method, note, client_uuid, created_by)
+  VALUES ('44444444-4444-4444-4444-444444444444','2026-12-01', 500, 'cheque', repeat('x', 501),
+          gen_random_uuid(), 'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'payment_note_check', 'a note longer than a note');
+
+SELECT must_pass($$
+  INSERT INTO payment (id, entity_id, received_on, gross, method, reference, note, client_uuid, created_by)
+  VALUES ('b6600000-0000-4000-8000-0000000000a1','44444444-4444-4444-4444-444444444444','2026-12-01',
+          500, 'cheque', '1042', 'For November', 'b6600000-0000-4000-8000-0000000000c1',
+          'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'a cheque entered by hand, with its number and a note');
+
+SELECT refused_by($$
+  INSERT INTO payment (entity_id, received_on, gross, method, client_uuid, created_by)
+  VALUES ('44444444-4444-4444-4444-444444444444','2026-12-01', 500, 'cheque',
+          'b6600000-0000-4000-8000-0000000000c1', 'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'payment_created_by_client_uuid_key', 'the same payment saved twice');
+
+SELECT must_pass($$
+  INSERT INTO payment (id, entity_id, received_on, gross, method, client_uuid, created_by)
+  VALUES ('b6600000-0000-4000-8000-0000000000a2','44444444-4444-4444-4444-444444444444','2026-12-01',
+          80, 'cash', 'b6600000-0000-4000-8000-0000000000c1', 'a0a0a0a0-0000-4000-8000-0000000000a2')
+$$, 'one made with the same id by someone else');
+
+SELECT refused_by($$
+  INSERT INTO payment_allocation (payment_id, invoice_id, amount)
+  VALUES ('b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e4', 100)
+$$, 'a_payment_is_placed_on_its_client_s_invoices', 'a payment placed on another client''s invoice');
+
+SELECT refused_by($$
+  INSERT INTO payment_allocation (payment_id, invoice_id, amount)
+  VALUES ('b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e3', 100)
+$$, 'a_payment_is_placed_on_a_sent_invoice', 'a payment placed on a draft');
+
+SELECT refused_by($$
+  INSERT INTO payment_allocation (payment_id, invoice_id, amount)
+  VALUES ('b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e1', 500.01)
+$$, 'a_payment_places_no_more_than_it_was', 'a payment placed for more than it was');
+
+SELECT refused_by($$
+  INSERT INTO payment_allocation (payment_id, invoice_id, amount)
+  VALUES ('b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e1', 300),
+         ('b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e2', 250)
+$$, 'a_payment_places_no_more_than_it_was', 'two parts placed at once that come to more than it was');
+
+SELECT must_pass($$
+  INSERT INTO payment_allocation (id, payment_id, invoice_id, amount)
+  VALUES ('b6600000-0000-4000-8000-0000000000b1','b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e1', 300),
+         ('b6600000-0000-4000-8000-0000000000b2','b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e2', 150)
+$$, 'a part placed on each of two sent invoices, the rest left as credit');
+
+SELECT must_pass($$
+  INSERT INTO payment_allocation (payment_id, invoice_id, amount)
+  VALUES ('b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e2', 50)
+$$, 'the rest placed later, on an invoice it is already on');
+
+SELECT refused_by($$
+  INSERT INTO payment_allocation (payment_id, invoice_id, amount)
+  VALUES ('b6600000-0000-4000-8000-0000000000a1','b6600000-0000-4000-8000-0000000000e1', 0.01)
+$$, 'a_payment_places_no_more_than_it_was', 'a cent more, once it is all placed');
+
+SELECT refused_by($$
+  UPDATE payment SET gross = 600 WHERE id = 'b6600000-0000-4000-8000-0000000000a1'
+$$, 'a_client_s_payment_stands', 'a payment changed once recorded');
+
+SELECT refused_by($$
+  UPDATE payment_allocation SET amount = 200 WHERE id = 'b6600000-0000-4000-8000-0000000000b1'
+$$, 'a_placement_stands', 'a placement changed once recorded');
+
+SELECT refused_by($$
+  DELETE FROM payment_allocation WHERE id = 'b6600000-0000-4000-8000-0000000000b1'
+$$, 'a_placement_goes_with_its_payment', 'a placement taken off on its own');
+
+SELECT must_fail($$
+  DELETE FROM invoice WHERE id = 'b6600000-0000-4000-8000-0000000000e1'
+$$, 'an invoice taken away from under a payment placed on it');
+
+-- Taken off by mistake, a payment goes with its placements, against whoever
+-- took it off, and its history keeps each.
+DO $$
+BEGIN
+  PERFORM set_config('reckon.user_id', 'a0a0a0a0-0000-4000-8000-0000000000a1', true);
+  DELETE FROM payment WHERE id = 'b6600000-0000-4000-8000-0000000000a1';
+  IF EXISTS (SELECT 1 FROM payment_allocation WHERE payment_id = 'b6600000-0000-4000-8000-0000000000a1') THEN
+    RAISE EXCEPTION 'GUARD MISSING: a payment taken off left its placements';
+  END IF;
+  IF (SELECT count(*) FROM record_history
+       WHERE table_name IN ('payment', 'payment_allocation') AND field = '(deleted)'
+         AND changed_by = 'a0a0a0a0-0000-4000-8000-0000000000a1' AND old_value IS NOT NULL
+         AND old_value::jsonb ->> 'id' IN ('b6600000-0000-4000-8000-0000000000a1',
+           'b6600000-0000-4000-8000-0000000000b1', 'b6600000-0000-4000-8000-0000000000b2')) <> 3 THEN
+    RAISE EXCEPTION 'GUARD MISSING: a payment taken off left no history of it and its placements';
+  END IF;
+  IF (SELECT count(*) FROM record_history
+       WHERE table_name = 'payment_allocation' AND field = '(deleted)'
+         AND old_value::jsonb ->> 'payment_id' = 'b6600000-0000-4000-8000-0000000000a1') <> 3 THEN
+    RAISE EXCEPTION 'GUARD MISSING: a placement made later left no history when its payment went';
+  END IF;
+  PERFORM set_config('reckon.user_id', '', true);
+  RAISE NOTICE '  recorded  a payment taken off with its placements, against whoever did it';
+END $$;
+DELETE FROM payment WHERE id = 'b6600000-0000-4000-8000-0000000000a2';
+
 \echo 'All guards hold.'

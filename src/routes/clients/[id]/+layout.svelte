@@ -15,9 +15,9 @@
 	/**
 	 * One client, as a record: their name heading it, whether they are worked
 	 * for and what they owe under it, then their tabs, each its own address --
-	 * Overview, what they have agreed to and been invoiced; Sites, where the
-	 * work is; Contacts, whom to ask for and send the invoices to; Details, how
-	 * they pay and are taxed. Someone with Field has Sites and Contacts, and
+	 * Overview, what they have agreed to, been invoiced and paid; Sites, where
+	 * the work is; Contacts, whom to ask for and send the invoices to; Details,
+	 * how they pay and are taxed. Someone with Field has Sites and Contacts, and
 	 * nothing of what a client owes (#lib/access).
 	 *
 	 * A site, and the forms that add one or a contact, are screens of their

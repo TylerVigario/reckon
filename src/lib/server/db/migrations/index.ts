@@ -33,6 +33,7 @@ import * as everyoneInTheVehicle from './20261201T0600Z_everyone_in_the_vehicle.
 import * as aFreeRadius from './20261201T1500Z_a_free_radius.ts';
 import * as aVehicleSOwnMileage from './20261209T0417Z_a_vehicle_s_own_mileage.ts';
 import * as aClientAddedByMistakeIsTakenOff from './20261211T2044Z_a_client_added_by_mistake_is_taken_off.ts';
+import * as aClientSPaymentIsRecorded from './20261211T2211Z_a_client_s_payment_is_recorded.ts';
 
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261117T1405Z_the_schema_as_it_stands': theSchemaAsItStands,
@@ -55,5 +56,6 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261201T0600Z_everyone_in_the_vehicle': everyoneInTheVehicle,
 	'20261201T1500Z_a_free_radius': aFreeRadius,
 	'20261209T0417Z_a_vehicle_s_own_mileage': aVehicleSOwnMileage,
-	'20261211T2044Z_a_client_added_by_mistake_is_taken_off': aClientAddedByMistakeIsTakenOff
+	'20261211T2044Z_a_client_added_by_mistake_is_taken_off': aClientAddedByMistakeIsTakenOff,
+	'20261211T2211Z_a_client_s_payment_is_recorded': aClientSPaymentIsRecorded
 };

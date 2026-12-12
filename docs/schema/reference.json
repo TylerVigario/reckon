@@ -2081,6 +2081,16 @@
       ],
       [
        "",
+       "reference",
+       "text · cheque number, bank's"
+      ],
+      [
+       "",
+       "note",
+       "text"
+      ],
+      [
+       "",
        "processor_ref",
        "text"
       ],
@@ -2088,6 +2098,16 @@
        "FK",
        "payout_id",
        "uuid · null until it lands"
+      ],
+      [
+       "UK",
+       "client_uuid",
+       "uuid · made where it was entered"
+      ],
+      [
+       "FK",
+       "created_by",
+       "uuid · who entered it"
       ],
       [
        "",
@@ -2112,7 +2132,7 @@
       [
        "FK",
        "invoice_id",
-       "uuid"
+       "uuid · its client's, sent"
       ],
       [
        "",
@@ -2193,7 +2213,7 @@
     }
    ],
    "notes": [
-    "Stripe pays one deposit covering several invoices, net of fees, so a payment knows which payout carried it and the payout knows what the bank shows.  payment_allocation carries partial payments, and it is why a refund never makes an invoice look unpaid: the refund reverses the payment, and the invoice is closed by a credit note against the entity."
+    "A cheque, cash or a transfer is entered by hand: who entered it, client_uuid so a save sent twice is one payment, and its reference and a note. It is placed on its own client's sent invoices, a part on each, never for more than it was; what is not placed is the client's credit, placed on a later invoice the same way. Each stands as recorded: one recorded by mistake is taken off with its placements, and its history keeps them.  Stripe pays one deposit covering several invoices, net of fees, so a payment knows which payout carried it and the payout knows what the bank shows. Payment through Stripe, its payouts and refunds are planned."
    ]
   },
   {
