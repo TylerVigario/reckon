@@ -455,11 +455,11 @@
 						<span class="what">
 							<span class="n">{nameOf(it)}</span>
 							{#if shelf}
-								<span class="sub"
-									>{quantity(shelf.qty)}
+								<span class="sub">
+									{quantity(shelf.qty)}
 									{written(it)} · {money(shelf.cost)} · {unitPrice(shelf.each)}
-									{per(it)}</span
-								>
+									{per(it)}
+								</span>
 							{/if}
 							{#if bad}<span class="fc-e"><Octicon name="alert" />{bad}</span>{/if}
 						</span>
@@ -490,8 +490,9 @@
 					class="btn pri"
 					disabled={items.length === 0}
 					{@attach busy(saving && 'Receiving the stock')}
-					>{items.length > 1 ? `Receive ${items.length} items` : 'Receive'}</button
 				>
+					{items.length > 1 ? `Receive ${items.length} items` : 'Receive'}
+				</button>
 				<a class="btn" href={resolve('/catalogue/receipts')}>Cancel</a>
 			</div>
 		</div>
@@ -591,11 +592,11 @@
 			</label>
 			<label class="rad">
 				<input type="radio" name="d-for" value="each" bind:group={draft.priceIs} />
-				<span
-					><span class="rad-t">Each {draft.per ? 'pack' : 'one'}</span><span class="rad-c"
-						>As a receipt prints “2 @ 12.97”.</span
-					></span
-				>
+				<span>
+					<span class="rad-t">Each {draft.per ? 'pack' : 'one'}</span><span class="rad-c">
+						As a receipt prints “2 @ 12.97”.
+					</span>
+				</span>
 			</label>
 		</fieldset>
 		{#if shelf}

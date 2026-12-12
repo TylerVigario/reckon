@@ -164,8 +164,10 @@
 				type="button"
 				class="btn sm"
 				onclick={confirm}
-				{@attach busy(confirming && 'Confirming')}>Confirm</button
+				{@attach busy(confirming && 'Confirming')}
 			>
+				Confirm
+			</button>
 		</div>
 		<div class="box-row kv">
 			<span class="kv-l">Rate</span>
@@ -188,14 +190,14 @@
 			<span class="kv-v">
 				<span>{dated(a.confirmed_on)}, by {a.confirmed_by}</span>
 				{#if a.stale}
-					<span class="im warn"
-						><Octicon name="alert" />Not since this quarter began, when rates and boundaries change.</span
-					>
+					<span class="im warn">
+						<Octicon name="alert" />Not since this quarter began, when rates and boundaries change.
+					</span>
 				{/if}
 				{#if agency}
-					<span class="kv-s"
-						>Against <Outside href={agency.rates}>{agency.name}’s table</Outside></span
-					>
+					<span class="kv-s">
+						Against <Outside href={agency.rates}>{agency.name}’s table</Outside>
+					</span>
 				{/if}
 			</span>
 		</div>
@@ -265,9 +267,9 @@
 				</div>
 				<PiecesField bind:pieces state={data.state} kinds={data.kinds} {errors} id="r-p" />
 				<div class="keep">
-					<button type="submit" class="btn pri" {@attach busy(saving && 'Saving the rate')}
-						>Save rate</button
-					>
+					<button type="submit" class="btn pri" {@attach busy(saving && 'Saving the rate')}>
+						Save rate
+					</button>
 					<button type="button" class="btn" onclick={() => (typing = false)}>Cancel</button>
 				</div>
 			</form>
@@ -275,13 +277,13 @@
 		{#each data.rates as r (r.from)}
 			<div class="box-row set">
 				<span class="what">
-					<span class="n"
-						>From {dated(r.from)}
-						<span class="lab" class:acc={r.when === 'coming'}>{WHEN[r.when]}</span></span
-					>
-					<span class="sub"
-						>{levied(r.pieces, names)}{r.typed_by ? ` · typed by ${r.typed_by}` : ''}</span
-					>
+					<span class="n">
+						From {dated(r.from)}
+						<span class="lab" class:acc={r.when === 'coming'}>{WHEN[r.when]}</span>
+					</span>
+					<span class="sub">
+						{levied(r.pieces, names)}{r.typed_by ? ` · typed by ${r.typed_by}` : ''}
+					</span>
 				</span>
 				<span class="num">{pct(total(r.pieces))}</span>
 				{#if r.removable}
@@ -289,8 +291,10 @@
 						type="button"
 						class="btn gho sm"
 						aria-label="Take away the rate from {dated(r.from)}"
-						onclick={() => (dropping = r.from)}><Octicon name="x" /></button
+						onclick={() => (dropping = r.from)}
 					>
+						<Octicon name="x" />
+					</button>
 				{/if}
 			</div>
 		{/each}

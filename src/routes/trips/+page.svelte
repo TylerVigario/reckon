@@ -121,10 +121,9 @@
 					<span class="sub">Left {clock(trip.left, trip.zone)}</span>
 				</span>
 				{#if trip.back === undefined}
-					<span class="fig"
-						><span class="v">{elapsed(Math.max(0, Math.floor((now - lastTap(trip)) / 1000)))}</span
-						></span
-					>
+					<span class="fig">
+						<span class="v">{elapsed(Math.max(0, Math.floor((now - lastTap(trip)) / 1000)))}</span>
+					</span>
 				{/if}
 			</a>
 		</section>
@@ -160,9 +159,9 @@
 					{#if q.refused}
 						<span class="acts">
 							<a class="btn sm pri" href={fix(q.trip.key)}>Fix</a>
-							<button type="button" class="btn sm danger" onclick={() => letGo(q.trip.key)}
-								>{confirming === q.trip.key ? 'Tap again to discard' : 'Discard'}</button
-							>
+							<button type="button" class="btn sm danger" onclick={() => letGo(q.trip.key)}>
+								{confirming === q.trip.key ? 'Tap again to discard' : 'Discard'}
+							</button>
 						</span>
 					{:else}
 						<span class="lab acc">Waiting to send</span>
@@ -179,9 +178,9 @@
 					<!-- The price opens the service it is the price of, for whoever may open it. -->
 					{#if group.key === 'unbilled' && data.totals?.rate}
 						{#if data.totals.rate_of && data.user?.access === 'full'}
-							<a class="lk" href={resolve('/catalogue/services/[id]', { id: data.totals.rate_of })}
-								>{unitPrice(data.totals.rate)} a mile</a
-							>
+							<a class="lk" href={resolve('/catalogue/services/[id]', { id: data.totals.rate_of })}>
+								{unitPrice(data.totals.rate)} a mile
+							</a>
 						{:else}
 							<span class="sub">{unitPrice(data.totals.rate)} a mile</span>
 						{/if}

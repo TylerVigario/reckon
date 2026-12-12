@@ -119,9 +119,9 @@
 <div class="pad">
 	<RecordHead label="This agreement" {tabs}>
 		{#snippet state()}
-			{#if a.ended}<span class="lab">Ended</span>{:else if data.now?.given}<span class="lab good"
-					>This {period} given freely</span
-				>{/if}
+			{#if a.ended}<span class="lab">Ended</span>{:else if data.now?.given}<span class="lab good">
+					This {period} given freely
+				</span>{/if}
 			<span class="muted">
 				{money(a.price)} a {period}, in advance · {a.ended
 					? `ended ${dated(a.ends_on)}`

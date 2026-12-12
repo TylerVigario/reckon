@@ -27,9 +27,9 @@
 	<div class="box-h">
 		<h2 class="box-t" id="sites-h">Sites</h2>
 		{#if opens(data.user?.access, '/clients/[id]/sites/new')}
-			<a class="btn sm" href={resolve('/clients/[id]/sites/new', { id: data.client.slug })}
-				>New site</a
-			>
+			<a class="btn sm" href={resolve('/clients/[id]/sites/new', { id: data.client.slug })}>
+				New site
+			</a>
 		{/if}
 	</div>
 	{#each data.sites as s (s.id)}

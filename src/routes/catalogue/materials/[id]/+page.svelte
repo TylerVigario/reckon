@@ -27,11 +27,11 @@
 				: resolve('/catalogue/materials/[id]/adjustments', { id: m.id })}
 		>
 			<span class="what">
-				<span class="n"
-					>{dated(l.received_on)}{l.receipt_id
+				<span class="n">
+					{dated(l.received_on)}{l.receipt_id
 						? `${l.supplier ? ` · ${l.supplier}` : ''}${l.reference ? ` · ${l.reference}` : ''}`
-						: ' · found'}</span
-				>
+						: ' · found'}
+				</span>
 				<span class="sub">
 					{quantity(l.qty_received)}
 					{m.unit}{l.ex_tax_cost !== null

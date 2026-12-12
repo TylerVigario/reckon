@@ -87,16 +87,16 @@
 		<div class="box-row">
 			<span class="who">
 				<span class="n">{k.label}</span>
-				<span class="e"
-					>{k.keeper && k.keeper !== k.label ? `${k.keeper} · ` : ''}{k.synced
+				<span class="e">
+					{k.keeper && k.keeper !== k.label ? `${k.keeper} · ` : ''}{k.synced
 						? 'Synced between their devices'
-						: 'On one device'}</span
-				>
-				<span class="e"
-					>Added {when(k.created)} · {k.lastUsed
+						: 'On one device'}
+				</span>
+				<span class="e">
+					Added {when(k.created)} · {k.lastUsed
 						? `Last used ${when(k.lastUsed)}${k.lastFrom ? `, from ${k.lastFrom}` : ''}`
-						: 'Not used to sign in yet'}</span
-				>
+						: 'Not used to sign in yet'}
+				</span>
 			</span>
 			{#if !isMe}
 				<button type="button" class="btn sm danger" onclick={() => ask(k)}>End</button>

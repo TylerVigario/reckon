@@ -199,8 +199,10 @@
 					type="button"
 					class="since"
 					aria-label="{label} {at(t)}: change it"
-					onclick={() => beginMove(k, t)}>{at(t)}</button
+					onclick={() => beginMove(k, t)}
 				>
+					{at(t)}
+				</button>
 			{:else}
 				{at(t)}
 			{/if}
@@ -220,8 +222,9 @@
 					<button type="button" class="btn pri" onclick={() => setMove(k)}>Set</button>
 					<button type="button" class="btn" onclick={() => (moving = null)}>Cancel</button>
 				</span>
-				{#if moveWhy}<span class="fc-e" id="move-{k}-e"><Octicon name="alert" />{moveWhy}</span
-					>{/if}
+				{#if moveWhy}<span class="fc-e" id="move-{k}-e">
+						<Octicon name="alert" />{moveWhy}
+					</span>{/if}
 			</span>
 		{/if}
 	{/if}
@@ -234,8 +237,9 @@
 			<span class="tl-b" aria-hidden="true"></span>
 			<span class="tl-m">
 				<span class="n">{d.startAddress ?? 'Base'}</span>
-				{#if d.startAddress === null}<span class="sub">{data.base ?? 'Where trips start'}</span
-					>{/if}
+				{#if d.startAddress === null}<span class="sub">
+						{data.base ?? 'Where trips start'}
+					</span>{/if}
 				{@render time(0, 'Left', d.left, d)}
 			</span>
 		</li>
@@ -254,8 +258,10 @@
 								type="button"
 								class="lk-b"
 								aria-label="Take {placeName(s)} off"
-								onclick={() => off(s.key)}>Take it off</button
+								onclick={() => off(s.key)}
 							>
+								Take it off
+							</button>
 						</span>
 					{/if}
 				</span>
@@ -375,9 +381,9 @@
 							<select id="d-vehicle" class="ti" bind:value={vehicleId}>
 								<option value={null}>Not recorded</option>
 								{#each data.vehicles as v (v.id)}
-									<option value={v.id}
-										>{v.name} · {v.owner ? `${v.owner}’s` : 'the business’s'}</option
-									>
+									<option value={v.id}>
+										{v.name} · {v.owner ? `${v.owner}’s` : 'the business’s'}
+									</option>
 								{/each}
 							</select>
 						</div>
@@ -387,9 +393,9 @@
 							<span class="fc-l">From</span>
 							<span class="n">Base</span>
 							<span class="sub">{data.base ?? 'Where trips start'}</span>
-							<button type="button" class="lk-b" onclick={() => (startAddress = '')}
-								>Leaving from somewhere else</button
-							>
+							<button type="button" class="lk-b" onclick={() => (startAddress = '')}>
+								Leaving from somewhere else
+							</button>
 						{:else}
 							<label class="fc-l" for="d-from">From</label>
 							<input
@@ -399,9 +405,9 @@
 								placeholder="Where it starts"
 								bind:value={startAddress}
 							/>
-							<button type="button" class="lk-b" onclick={() => (startAddress = null)}
-								>From the base</button
-							>
+							<button type="button" class="lk-b" onclick={() => (startAddress = null)}>
+								From the base
+							</button>
 						{/if}
 					</div>
 					<div class="fc">
@@ -416,13 +422,15 @@
 									type="button"
 									class="lk-b"
 									aria-label="Take {placeName(s)} off"
-									onclick={() => off(s.key)}>Take it off</button
+									onclick={() => off(s.key)}
 								>
+									Take it off
+								</button>
 							</span>
 						{/each}
-						<button type="button" class="btn add" onclick={() => (picking = true)}
-							>{planned.length ? 'Add another stop' : 'Add a stop'}</button
-						>
+						<button type="button" class="btn add" onclick={() => (picking = true)}>
+							{planned.length ? 'Add another stop' : 'Add a stop'}
+						</button>
 						<p class="fc-c">Now, or on the way.</p>
 					</div>
 				</div>
@@ -433,9 +441,9 @@
 			</form>
 			<p class="note">
 				Kept on this phone, so it works with no signal and survives a reload. Nothing is written
-				down until you get back and save it. Already driven? <a href={resolve('/trips/new')}
-					>Record a past trip</a
-				>.
+				down until you get back and save it. Already driven? <a href={resolve('/trips/new')}>
+					Record a past trip
+				</a>.
 			</p>
 		{:else if trip.back !== undefined}
 			<section class="box" aria-label="The trip">
@@ -462,8 +470,10 @@
 							class="btn pri"
 							disabled={resting}
 							aria-describedby="d-doing"
-							onclick={tapNext}>{TAP[next.what]}</button
+							onclick={tapNext}
 						>
+							{TAP[next.what]}
+						</button>
 					{/if}
 					<button type="button" class="btn" onclick={() => (picking = true)}>Add a stop</button>
 				</div>

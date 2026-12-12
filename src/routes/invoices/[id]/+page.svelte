@@ -232,8 +232,9 @@
 			<a
 				class="btn pri sm"
 				href="{resolve('/clients/[id]/payments/new', { id: i.client })}?invoice={i.id}"
-				>Record a payment</a
 			>
+				Record a payment
+			</a>
 		{/if}
 	{/snippet}
 </Top>
@@ -321,9 +322,9 @@
 							: ''}. Your change to it waits on this phone.
 					</p>
 					<div class="acts">
-						<button class="btn sm pri" onclick={() => restore(q)}
-							>Put it back, with your change</button
-						>
+						<button class="btn sm pri" onclick={() => restore(q)}>
+							Put it back, with your change
+						</button>
 						<button class="btn sm" onclick={() => letChangeGo(q)}>Let your change go</button>
 					</div>
 				</div>
@@ -423,9 +424,9 @@
 					</span>
 					<span class="fig">
 						<span class="v">{money(l.amount)}</span>
-						<span class="sub"
-							>{quantity(l.qty)}{l.unit ? ` ${l.unit}` : ''} × {quantity(l.unit_price)}</span
-						>
+						<span class="sub">
+							{quantity(l.qty)}{l.unit ? ` ${l.unit}` : ''} × {quantity(l.unit_price)}
+						</span>
 					</span>
 				</a>
 			{:else}
@@ -436,9 +437,9 @@
 					</span>
 					<span class="fig">
 						<span class="v">{money(l.amount)}</span>
-						<span class="sub"
-							>{quantity(l.qty)}{l.unit ? ` ${l.unit}` : ''} × {quantity(l.unit_price)}</span
-						>
+						<span class="sub">
+							{quantity(l.qty)}{l.unit ? ` ${l.unit}` : ''} × {quantity(l.unit_price)}
+						</span>
 					</span>
 				</div>
 			{/if}
@@ -465,9 +466,9 @@
 
 		{#if Number(t.untaxed) > 0}
 			<div class="box-row line">
-				<span class="what"
-					><span class="sub">{listed(t.untaxed_kinds) || 'Untaxed'}, not taxable</span></span
-				>
+				<span class="what">
+					<span class="sub">{listed(t.untaxed_kinds) || 'Untaxed'}, not taxable</span>
+				</span>
 				<span class="v muted">{money(t.untaxed)}</span>
 			</div>
 		{/if}

@@ -30,8 +30,9 @@
 								<a
 									href={resolve(p.route)}
 									aria-current={page.route.id?.startsWith(p.route) ? 'page' : undefined}
-									>{p.title}</a
 								>
+									{p.title}
+								</a>
 							</li>
 						{/each}
 					</ul>

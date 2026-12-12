@@ -27,17 +27,18 @@
 			<span class="sub">{dated(a.made_on)} · {a.by}{a.note ? ` · ${a.note}` : ''}</span>
 		</span>
 		<span class="fig">
-			<span class="v" class:off={a.way === 'off'}
-				>{a.way === 'off' ? '−' : '+'}{quantity(a.qty)} {m.unit}</span
-			>
+			<span class="v" class:off={a.way === 'off'}>
+				{a.way === 'off' ? '−' : '+'}{quantity(a.qty)}
+				{m.unit}
+			</span>
 			<span class="sub">{money(sum([a.ex_tax_cost, a.tax_paid]).toString())}</span>
 		</span>
 	{/snippet}
 	{#each data.adjustments as a (a.id)}
 		{#if a.count_id}
-			<a class="box-row line" href={resolve('/catalogue/counts/[id]', { id: a.count_id })}
-				>{@render row(a)}</a
-			>
+			<a class="box-row line" href={resolve('/catalogue/counts/[id]', { id: a.count_id })}>
+				{@render row(a)}
+			</a>
 		{:else}
 			<div class="box-row line">{@render row(a)}</div>
 		{/if}

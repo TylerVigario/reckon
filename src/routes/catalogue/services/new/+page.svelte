@@ -206,9 +206,9 @@
 				</div>
 			</div>
 			<div class="box-row keep">
-				<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the service')}
-					>Add the service</button
-				>
+				<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the service')}>
+					Add the service
+				</button>
 				<a class="btn" href={resolve('/catalogue/services')}>Cancel</a>
 				{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 			</div>

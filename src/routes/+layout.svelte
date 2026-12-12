@@ -286,8 +286,10 @@
 								aria-current={here(('at' in r && r.at) || r.href) ? 'page' : undefined}
 							>
 								<Octicon name={r.ic} />{r.label}{#if n !== null && n !== undefined}<span
-										class="count">{n}</span
-									>{/if}
+										class="count"
+									>
+										{n}
+									</span>{/if}
 							</a>
 						</li>
 					{/each}
@@ -296,8 +298,9 @@
 							<a
 								href={resolve('/reports/pay/[person]', { person: data.user.id })}
 								aria-current={page.url.pathname.startsWith('/reports/pay') ? 'page' : undefined}
-								><Octicon name="creditCard" />Your pay</a
 							>
+								<Octicon name="creditCard" />Your pay
+							</a>
 						</li>
 					{/if}
 				</ul>
@@ -310,9 +313,9 @@
 							aria-current={page.url.pathname.startsWith('/profile') ? 'page' : undefined}
 						>
 							<span class="ava" aria-hidden="true">{initials}</span>
-							<span class="navlist-m"
-								><span>{data.user?.name}</span><span class="navlist-b">Your profile</span></span
-							>
+							<span class="navlist-m">
+								<span>{data.user?.name}</span><span class="navlist-b">Your profile</span>
+							</span>
 						</a>
 					</li>
 				</ul>
@@ -329,9 +332,9 @@
 							<p class="banner-t">This device is on {zoneName(elsewhere)}</p>
 							<p class="banner-d">Your clock is {zoneName(data.user.timezone)}.</p>
 							<div class="acts">
-								<button type="button" class="btn sm pri" onclick={useHere}
-									>Use {zoneName(elsewhere)}</button
-								>
+								<button type="button" class="btn sm pri" onclick={useHere}>
+									Use {zoneName(elsewhere)}
+								</button>
 								<button type="button" class="btn sm" onclick={keepZone}>Keep mine</button>
 							</div>
 						</div>
@@ -348,9 +351,9 @@
 						<div class="banner-m">
 							<p class="banner-t">reckon has been updated</p>
 							<div class="acts">
-								<button type="button" class="btn sm pri" onclick={() => location.reload()}
-									>Reload</button
-								>
+								<button type="button" class="btn sm pri" onclick={() => location.reload()}>
+									Reload
+								</button>
 							</div>
 						</div>
 					</div>

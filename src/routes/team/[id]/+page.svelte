@@ -248,16 +248,19 @@
 				class="btn sm"
 				onclick={() => changeAgain('POST')}
 				disabled={!!unsent || !p.active || (working && again !== 'POST')}
-				{@attach busy(working && again === 'POST' && 'Sending the link again')}>Send again</button
+				{@attach busy(working && again === 'POST' && 'Sending the link again')}
 			>
+				Send again
+			</button>
 			<button
 				type="button"
 				class="btn sm"
 				onclick={() => changeAgain('DELETE')}
 				disabled={working && again !== 'DELETE'}
 				{@attach busy(working && again === 'DELETE' && 'Cancelling the change')}
-				>Cancel change</button
 			>
+				Cancel change
+			</button>
 		</span>
 	{/if}
 {/snippet}
@@ -283,8 +286,10 @@
 						type="button"
 						class="btn sm pri"
 						onclick={save}
-						{@attach busy(saving && `Saving ${label.toLowerCase()}`)}>Save</button
+						{@attach busy(saving && `Saving ${label.toLowerCase()}`)}
 					>
+						Save
+					</button>
 					<button type="button" class="btn sm" onclick={leave} disabled={saving}>Cancel</button>
 				</div>
 				{#if error}
@@ -295,10 +300,10 @@
 			</div>
 		{:else}
 			<span class="kv-l">{label}</span>
-			<span class="kv-v"
-				><span>{p[key]} {@render savedMark(key)}</span>
-				{#if key === 'email'}{@render confirmed()}{@render changeWaiting()}{/if}</span
-			>
+			<span class="kv-v">
+				<span>{p[key]} {@render savedMark(key)}</span>
+				{#if key === 'email'}{@render confirmed()}{@render changeWaiting()}{/if}
+			</span>
 			<span class="end">
 				{#if editing === null}
 					<button
@@ -306,8 +311,10 @@
 						class="ib"
 						data-edit={key}
 						aria-label="Edit {label.toLowerCase()}"
-						onclick={() => edit(key)}><Octicon name="pencil" /></button
+						onclick={() => edit(key)}
 					>
+						<Octicon name="pencil" />
+					</button>
 				{/if}
 			</span>
 		{/if}
@@ -351,9 +358,9 @@
 		</span>
 		<span class="end">
 			{#if editing === null}
-				<button type="button" class="ib" aria-label="Change access" onclick={() => ask('access')}
-					><Octicon name="pencil" /></button
-				>
+				<button type="button" class="ib" aria-label="Change access" onclick={() => ask('access')}>
+					<Octicon name="pencil" />
+				</button>
 			{/if}
 		</span>
 	</div>
@@ -365,18 +372,18 @@
 		</span>
 		<span class="end">
 			{#if editing === null}
-				<button type="button" class="ib" aria-label="Change role" onclick={() => ask('role')}
-					><Octicon name="pencil" /></button
-				>
+				<button type="button" class="ib" aria-label="Change role" onclick={() => ask('role')}>
+					<Octicon name="pencil" />
+				</button>
 			{/if}
 		</span>
 	</div>
 	<div class="box-row kv">
 		<span class="kv-l">Pay</span>
 		<span class="kv-v"><span class="sub">What they’re owed, and what they’ve been paid</span></span>
-		<span class="end"
-			><a class="lk" href={resolve('/reports/pay/[person]', { person: p.id })}>View pay</a></span
-		>
+		<span class="end">
+			<a class="lk" href={resolve('/reports/pay/[person]', { person: p.id })}>View pay</a>
+		</span>
 	</div>
 </section>
 
@@ -444,9 +451,9 @@
 		<p class="fc-e"><Octicon name="alert" />{askError}</p>
 	{/if}
 	<p class="note">
-		What each role pays for each kind of work is set on <a href={resolve('/catalogue/services')}
-			>each service</a
-		>.
+		What each role pays for each kind of work is set on <a href={resolve('/catalogue/services')}>
+			each service
+		</a>.
 	</p>
 </Dialog>
 

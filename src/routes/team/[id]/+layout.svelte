@@ -275,9 +275,9 @@
 		{#snippet state()}
 			<span class="lab {STANDING[where].tone}">{STANDING[where].label}</span>
 			{#if where === 'invited' && p.waiting}
-				<span class="muted"
-					>Invitation sent at {at(p.waiting.sent_at)} · works until {at(p.waiting.until)}</span
-				>
+				<span class="muted">
+					Invitation sent at {at(p.waiting.sent_at)} · works until {at(p.waiting.until)}
+				</span>
 			{:else if where === 'uninvited'}
 				<span class="muted">Has no passkey, and has never been sent an invitation</span>
 				<button
@@ -285,8 +285,10 @@
 					class="btn sm"
 					onclick={resend}
 					disabled={!!unsent}
-					{@attach busy(working && 'Sending the invitation')}>Send invitation</button
+					{@attach busy(working && 'Sending the invitation')}
 				>
+					Send invitation
+				</button>
 			{:else if where === 'expired'}
 				<span class="muted">
 					{p.waiting
@@ -298,8 +300,10 @@
 					class="btn sm"
 					onclick={resend}
 					disabled={!!unsent}
-					{@attach busy(working && 'Sending the invitation')}>Resend invitation</button
+					{@attach busy(working && 'Sending the invitation')}
 				>
+					Resend invitation
+				</button>
 			{:else}
 				<span class="muted">
 					{p.last_signed_in_at
@@ -307,23 +311,24 @@
 						: 'No sign-in recorded'}
 				</span>
 				{#if p.active && p.waiting?.purpose === 'reset' && !p.waiting.lapsed}
-					<span class="muted"
-						>New link sent at {at(p.waiting.sent_at)} · works until {at(p.waiting.until)}</span
-					>
+					<span class="muted">
+						New link sent at {at(p.waiting.sent_at)} · works until {at(p.waiting.until)}
+					</span>
 				{:else if p.active && !p.has_passkey}
 					{@const lapsed = p.waiting?.purpose === 'reset'}
-					<span class="muted"
-						>{lapsed
+					<span class="muted">
+						{lapsed
 							? 'Has no passkey: their new link lapsed unused'
-							: 'Has no passkey, so can’t sign in'}</span
-					>
+							: 'Has no passkey, so can’t sign in'}
+					</span>
 					<button
 						type="button"
 						class="btn sm"
 						onclick={() => ask('reset')}
 						disabled={working || !!unsent || isMe}
-						>{lapsed ? 'Send another' : 'Send a new link'}</button
 					>
+						{lapsed ? 'Send another' : 'Send a new link'}
+					</button>
 				{/if}
 			{/if}
 		{/snippet}
@@ -359,9 +364,9 @@
 		</p>
 		{#if p.has_passkey}
 			<fieldset class="fc">
-				<legend class="fc-l"
-					>Is a phone or computer with one of their passkeys lost or stolen?</legend
-				>
+				<legend class="fc-l">
+					Is a phone or computer with one of their passkeys lost or stolen?
+				</legend>
 				<label class="rad">
 					<input
 						type="radio"
@@ -372,10 +377,10 @@
 					/>
 					<span>
 						<span class="rad-t">Yes, end their passkeys</span>
-						<span class="rad-c"
-							>Every passkey {first} has stops working, and they’re signed out everywhere, as the link
-							goes.</span
-						>
+						<span class="rad-c">
+							Every passkey {first} has stops working, and they’re signed out everywhere, as the link
+							goes.
+						</span>
 					</span>
 				</label>
 				<label class="rad">
@@ -388,10 +393,10 @@
 					/>
 					<span>
 						<span class="rad-t">No, keep their passkeys</span>
-						<span class="rad-c"
-							>They just can’t reach theirs: one left at home still signs them in once they’re back
-							to it.</span
-						>
+						<span class="rad-c">
+							They just can’t reach theirs: one left at home still signs them in once they’re back
+							to it.
+						</span>
 					</span>
 				</label>
 			</fieldset>

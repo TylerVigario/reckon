@@ -111,9 +111,9 @@
 				{/if}
 			</div>
 			<div class="fc">
-				<label class="fc-l" for="x-explanation"
-					>Explained{#if reason === 'other'}<span aria-hidden="true"> *</span>{/if}</label
-				>
+				<label class="fc-l" for="x-explanation">
+					Explained{#if reason === 'other'}<span aria-hidden="true"> *</span>{/if}
+				</label>
 				<input
 					id="x-explanation"
 					class="ti"
@@ -159,9 +159,9 @@
 					<input type="radio" name="covers" value="some" bind:group={every} />
 					<span>
 						<span class="rad-t">The kinds it describes</span>
-						<span class="rad-c"
-							>As a resale certificate covers the goods resold, and not the work.</span
-						>
+						<span class="rad-c">
+							As a resale certificate covers the goods resold, and not the work.
+						</span>
 					</span>
 				</label>
 				{#if every === 'some'}
@@ -173,9 +173,9 @@
 									checked={kinds.includes(k.id)}
 									onchange={() => toggle(k.id)}
 								/>
-								<span class="rad-t"
-									>{k.name}{#if !k.active}<span class="rad-c"> · retired</span>{/if}</span
-								>
+								<span class="rad-t">
+									{k.name}{#if !k.active}<span class="rad-c"> · retired</span>{/if}
+								</span>
 							</label>
 						{/each}
 					</div>
@@ -184,9 +184,9 @@
 			</fieldset>
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the exemption')}
-				>Add exemption</button
-			>
+			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the exemption')}>
+				Add exemption
+			</button>
 			<a class="btn" href={details}>Cancel</a>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>

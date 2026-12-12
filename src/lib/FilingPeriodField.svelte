@@ -54,8 +54,9 @@
 			aria-invalid={wrong && !other ? 'true' : undefined}
 			aria-describedby="{id}-period-{wrong && !other ? 'e' : 'c'}"
 		>
-			{#each periods as p (periodKey(p))}<option value={periodKey(p)}>{periodSaid(p)}</option
-				>{/each}
+			{#each periods as p (periodKey(p))}<option value={periodKey(p)}>
+					{periodSaid(p)}
+				</option>{/each}
 			<option value="other">Other days</option>
 		</select>
 		{#if wrong && !other}

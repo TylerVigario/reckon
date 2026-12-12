@@ -132,8 +132,10 @@
 							type="button"
 							class="btn sm"
 							disabled={moved === 'saving'}
-							onclick={() => ((moving = false), (moved = ''))}>Cancel</button
+							onclick={() => ((moving = false), (moved = ''))}
 						>
+							Cancel
+						</button>
 					</div>
 					{#if moved === 'saving'}
 						<p class="fc-c">Saving, and measuring every site’s drive from here…</p>
@@ -146,9 +148,9 @@
 			{:else}
 				<span class="kv-l">Address</span>
 				<span class="kv-v">
-					<span
-						>{#if o?.address}{o.address}{:else}<span class="muted">None</span>{/if}</span
-					>
+					<span>
+						{#if o?.address}{o.address}{:else}<span class="muted">None</span>{/if}
+					</span>
 					{#if sites}<span class="kv-s">{sites}</span>{/if}
 				</span>
 				<span class="kv-end">
@@ -157,8 +159,10 @@
 						class="ib"
 						data-edit="address"
 						aria-label="Change address"
-						onclick={() => (moving = true)}><Octicon name="pencil" /></button
+						onclick={() => (moving = true)}
 					>
+						<Octicon name="pencil" />
+					</button>
 				</span>
 			{/if}
 		</div>

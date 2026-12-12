@@ -68,11 +68,11 @@
 {#if !reachable || waiting > 0}
 	<div class="offline" role="status">
 		<Octicon name={reachable ? 'upload' : 'cloudOffline'} />
-		<span
-			>{#if !reachable}Offline · as of {when}{waiting > 0
+		<span>
+			{#if !reachable}Offline · as of {when}{waiting > 0
 					? ` · ${changes}`
-					: ''}{:else}{changes}{/if}</span
-		>
+					: ''}{:else}{changes}{/if}
+		</span>
 	</div>
 {/if}
 

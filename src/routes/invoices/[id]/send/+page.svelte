@@ -102,12 +102,12 @@
 			<span class="kv-l">Due</span>
 			<span class="kv-v">
 				<span class="v">{money(i.due)}</span>
-				<span class="kv-s"
-					>{i.lines}
+				<span class="kv-s">
+					{i.lines}
 					{i.lines === 1 ? 'line' : 'lines'}{Number(i.tax) > 0
 						? `, ${money(i.tax)} tax`
-						: ', no tax'}</span
-				>
+						: ', no tax'}
+				</span>
 			</span>
 		</div>
 		<div class="box-row kv">
@@ -170,16 +170,18 @@
 			disabled={held > 0 || !online || i.lines === 0 || (sending && sendingBy !== 'share')}
 			onclick={() => send('share')}
 			{@attach busy(sending && sendingBy === 'share' && 'Sending the invoice')}
-			>Send — share the link</button
 		>
+			Send — share the link
+		</button>
 		<button
 			class="btn"
 			type="button"
 			disabled={held > 0 || !online || i.lines === 0 || (sending && sendingBy !== 'copy')}
 			onclick={() => send('copy')}
 			{@attach busy(sending && sendingBy === 'copy' && 'Sending the invoice')}
-			>Send — copy the link</button
 		>
+			Send — copy the link
+		</button>
 	</div>
 	<p class="note">
 		Sharing opens your phone’s share sheet: Messages, Mail. Once it is sent the invoice cannot

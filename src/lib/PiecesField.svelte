@@ -114,8 +114,10 @@
 					class="btn gho sm"
 					aria-label="Take away piece {i + 1}"
 					disabled={pieces.length === 1}
-					onclick={() => drop(i)}><Octicon name="x" /></button
+					onclick={() => drop(i)}
 				>
+					<Octicon name="x" />
+				</button>
 			</div>
 			<div class="on">
 				<label class="fc-l sr" for="{id}-{i}-k">What piece {i + 1} falls on</label>
@@ -138,9 +140,9 @@
 	{/each}
 	<div class="foot">
 		<button type="button" class="btn sm" onclick={add}>Add a piece</button>
-		<span class="sum"
-			>{total ? `${pct(total.toString())} ${byKind ? 'on every kind' : 'in all'}` : ''}</span
-		>
+		<span class="sum">
+			{total ? `${pct(total.toString())} ${byKind ? 'on every kind' : 'in all'}` : ''}
+		</span>
 	</div>
 	{#if errors.pieces}
 		<p class="fc-e"><Octicon name="alert" />{errors.pieces}</p>

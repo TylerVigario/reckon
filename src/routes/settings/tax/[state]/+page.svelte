@@ -110,9 +110,9 @@
 		<section class="box" aria-labelledby="areas-h">
 			<div class="box-h">
 				<h2 class="box-t" id="areas-h">Areas</h2>
-				<a class="btn sm" href={resolve('/settings/tax/[state]/new', { state: data.state })}
-					>New area</a
-				>
+				<a class="btn sm" href={resolve('/settings/tax/[state]/new', { state: data.state })}>
+					New area
+				</a>
 			</div>
 			{#if why}<p class="box-row im crit" role="alert"><Octicon name="alert" />{why}</p>{/if}
 			{#each data.areas as a (a.id)}
@@ -131,8 +131,10 @@
 								type="button"
 								class="btn sm"
 								onclick={() => confirm(a.id)}
-								{@attach busy(confirming === a.id && 'Confirming')}>Confirm</button
+								{@attach busy(confirming === a.id && 'Confirming')}
 							>
+								Confirm
+							</button>
 						</span>
 					{:else}
 						<span class="lab">Confirmed {dated(a.confirmed_on)}</span>

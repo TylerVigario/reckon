@@ -85,9 +85,9 @@
 			</div>
 		</div>
 		<div class="box-row keep">
-			<button class="btn pri" disabled={!client} {@attach busy(saving && 'Starting the draft')}
-				>Start the draft</button
-			>
+			<button class="btn pri" disabled={!client} {@attach busy(saving && 'Starting the draft')}>
+				Start the draft
+			</button>
 			<a class="btn" href={resolve('/invoices')}>Cancel</a>
 		</div>
 	</form>

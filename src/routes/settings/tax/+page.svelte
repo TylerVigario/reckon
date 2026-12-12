@@ -144,8 +144,9 @@
 					class="btn sm"
 					onclick={() => stop(r.state)}
 					{@attach busy(working === r.state && 'Stopping')}
-					>{stopping === r.state ? 'Tap again to stop' : 'Stop collecting'}</button
 				>
+					{stopping === r.state ? 'Tap again to stop' : 'Stop collecting'}
+				</button>
 			</div>
 			{#if stopping === r.state}
 				<p class="box-row im warn" role="status">
@@ -214,15 +215,15 @@
 					<span class="kv-v">
 						<span>{r.areas ? `${r.areas} typed` : 'None typed yet'}</span>
 						{#if r.unconfirmed}
-							<span class="im warn"
-								><Octicon name="alert" />{r.unconfirmed === 1
+							<span class="im warn">
+								<Octicon name="alert" />{r.unconfirmed === 1
 									? 'One not confirmed this quarter'
-									: `${r.unconfirmed} not confirmed this quarter`}</span
-							>
+									: `${r.unconfirmed} not confirmed this quarter`}
+							</span>
 						{:else}
-							<span class="kv-s"
-								>As {AGENCY[r.state as State]?.short ?? 'the state'}’s table has them</span
-							>
+							<span class="kv-s">
+								As {AGENCY[r.state as State]?.short ?? 'the state'}’s table has them
+							</span>
 						{/if}
 					</span>
 				</a>
@@ -261,9 +262,9 @@
 						{#each data.kinds as k (k.id)}
 							{@const e = wrong[`taxed.${k.id}`]}
 							<div class="answer">
-								<label class="fc-l" for="ans-{k.id}"
-									>{k.name}{#if !k.active}<span class="kv-s"> · retired</span>{/if}</label
-								>
+								<label class="fc-l" for="ans-{k.id}">
+									{k.name}{#if !k.active}<span class="kv-s"> · retired</span>{/if}
+								</label>
 								<select
 									id="ans-{k.id}"
 									class="ti"
@@ -284,8 +285,9 @@
 							type="submit"
 							class="btn"
 							{@attach busy(working !== null && working === adding && 'Saving')}
-							>Collect tax there</button
 						>
+							Collect tax there
+						</button>
 					</div>
 				</form>
 			{/if}

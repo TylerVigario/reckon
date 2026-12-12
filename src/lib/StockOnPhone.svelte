@@ -208,10 +208,10 @@
 			{@const r = q.receipt.shown}
 			<div class="box-row held" class:bad={q.refused}>
 				<span class="what">
-					<span class="n"
-						>Received{r.supplier ? ` from ${r.supplier}` : ''} · {r.items.length}
-						{r.items.length === 1 ? 'item' : 'items'}</span
-					>
+					<span class="n">
+						Received{r.supplier ? ` from ${r.supplier}` : ''} · {r.items.length}
+						{r.items.length === 1 ? 'item' : 'items'}
+					</span>
 					<span class="sub">{r.items.map((i) => i.name).join(', ')} · {money(r.total)}</span>
 					{#if q.refused}
 						<span class="why"><Octicon name="alert" />Refused: {q.refused.detail}</span>
@@ -223,8 +223,10 @@
 							class="btn sm pri"
 							href={resolve(
 								`/catalogue/receipts/new?fix=${encodeURIComponent(q.receipt.client_uuid)}`
-							)}>Fix</a
+							)}
 						>
+							Fix
+						</a>
 						{@render discard(q.receipt.client_uuid, () => discardReceipt(q.receipt.client_uuid))}
 					</span>
 				{/if}
@@ -234,12 +236,12 @@
 			{@const a = q.adjust.shown}
 			<div class="box-row held" class:bad={q.refused}>
 				<span class="what">
-					<span class="n"
-						>{a.way === 'off' ? 'Take' : 'Put'}
+					<span class="n">
+						{a.way === 'off' ? 'Take' : 'Put'}
 						{quantity(a.qty)}
 						{a.unit}
-						{a.way === 'off' ? 'off' : 'on'}{material ? '' : ` ${a.name}`}</span
-					>
+						{a.way === 'off' ? 'off' : 'on'}{material ? '' : ` ${a.name}`}
+					</span>
 					<span class="sub">{REASON_WORDS[a.reason as AdjustReason] ?? a.reason}</span>
 					{#if q.refused}
 						<span class="why"><Octicon name="alert" />Refused: {q.refused.detail}</span>
@@ -255,8 +257,10 @@
 								href={resolve(
 									`/catalogue/materials/[id]?fix=${encodeURIComponent(q.adjust.client_uuid)}`,
 									{ id: q.adjust.material_id }
-								)}>Fix</a
+								)}
 							>
+								Fix
+							</a>
 						{/if}
 						{@render discard(q.adjust.client_uuid, () => discardAdjust(q.adjust.client_uuid))}
 					</span>
@@ -269,17 +273,17 @@
 				<span class="what">
 					<span class="n">{changeWords(q)} of {q.change.shown.name}</span>
 					{#if c}
-						<span class="sub"
-							>Yours: {q.change.kind === 'price'
+						<span class="sub">
+							Yours: {q.change.kind === 'price'
 								? 'another price'
-								: said(c.field, q.change.fields[c.field])} · theirs: {said(c.field, c.theirs)}</span
-						>
+								: said(c.field, q.change.fields[c.field])} · theirs: {said(c.field, c.theirs)}
+						</span>
 					{/if}
-					<span class="why"
-						><Octicon name="alert" />{c
+					<span class="why">
+						<Octicon name="alert" />{c
 							? `${c.by ?? 'Someone'} changed it meanwhile.`
-							: `Refused: ${q.refused?.detail}`}</span
-					>
+							: `Refused: ${q.refused?.detail}`}
+					</span>
 				</span>
 				<span class="acts">
 					{#if c}
@@ -293,8 +297,9 @@
 						<a
 							class="btn sm pri"
 							href={resolve('/catalogue/materials/[id]/details', { id: q.change.material_id })}
-							>Fix</a
 						>
+							Fix
+						</a>
 						{@render discard(q.change.key, () => discardMaterialChange(q.change.key))}
 					{/if}
 				</span>
@@ -311,8 +316,10 @@
 						class="btn sm pri"
 						href={resolve(
 							`/catalogue/services/new?fix=${encodeURIComponent(q.service.client_uuid)}`
-						)}>Fix</a
+						)}
 					>
+						Fix
+					</a>
 					{@render discard(q.service.client_uuid, () => discardService(q.service.client_uuid))}
 				</span>
 			</div>
@@ -321,17 +328,17 @@
 			<div class="box-row held bad">
 				<span class="what">
 					<span class="n">{refusedCounted.length} counted, not taken</span>
-					<span class="sub"
-						>{refusedCounted
+					<span class="sub">
+						{refusedCounted
 							.map(
 								(q) =>
 									`${q.counted.shown.name}: ${quantity(q.counted.fields.counted || '0')} ${q.counted.shown.unit}`
 							)
-							.join(' · ')}</span
-					>
-					<span class="why"
-						><Octicon name="alert" />Refused: {refusedCounted[0].refused?.detail}</span
-					>
+							.join(' · ')}
+					</span>
+					<span class="why">
+						<Octicon name="alert" />Refused: {refusedCounted[0].refused?.detail}
+					</span>
 				</span>
 				<span class="acts">
 					<button type="button" class="btn sm pri" onclick={countAgain}>Put on a new count</button>

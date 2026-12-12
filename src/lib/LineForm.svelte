@@ -651,13 +651,13 @@
 	{:else if sale && taxChoice !== 'kind'}
 		<div class="fc">
 			<span class="fc-l">Tax</span>
-			<span
-				>{taxChoice === 'none'
+			<span>
+				{taxChoice === 'none'
 					? 'Not taxed'
 					: taxChoice === 'site'
 						? 'Taxed at the site’s rate'
-						: `Taxed at ${pct(otherRate)}`}, set by hand</span
-			>
+						: `Taxed at ${pct(otherRate)}`}, set by hand
+			</span>
 			<p class="fc-c">{reason}</p>
 			<p class="fc-c">Someone with Full changes it.</p>
 			{@render wrong('taxable')}
@@ -771,9 +771,10 @@
 						<div class="picked">
 							<span class="what">
 								<span class="n">{item.name}</span>
-								<span class="sub"
-									>{quantity(onHand(item).toString())} {item.short} on the shelf</span
-								>
+								<span class="sub">
+									{quantity(onHand(item).toString())}
+									{item.short} on the shelf
+								</span>
 							</span>
 							<button type="button" class="btn sm" onclick={() => (choosing = true)}>Change</button>
 						</div>
@@ -902,9 +903,9 @@
 				</div>
 
 				<div class="fc">
-					<label class="fc-l" for="l-cost"
-						>{bought ? 'Cost before tax, all of it' : 'What was paid'}</label
-					>
+					<label class="fc-l" for="l-cost">
+						{bought ? 'Cost before tax, all of it' : 'What was paid'}
+					</label>
 					<input
 						id="l-cost"
 						name="ex_tax_cost"
@@ -995,8 +996,9 @@
 			<button
 				class="btn pri"
 				{@attach busy(saving && (editing ? 'Saving the change' : 'Adding the line'))}
-				>{editing ? 'Save the change' : 'Add the line'}</button
 			>
+				{editing ? 'Save the change' : 'Add the line'}
+			</button>
 			<a class="btn" href={back}>Cancel</a>
 		</div>
 	</form>

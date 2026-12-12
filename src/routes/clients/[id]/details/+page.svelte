@@ -150,9 +150,9 @@
 	<div class="box-h">
 		<h2 class="box-t" id="tax-h">Sales tax</h2>
 		{#if data.collects.length}
-			<a class="btn sm" href={resolve('/clients/[id]/exemptions/new', { id: c.slug })}
-				>Add exemption</a
-			>
+			<a class="btn sm" href={resolve('/clients/[id]/exemptions/new', { id: c.slug })}>
+				Add exemption
+			</a>
 		{/if}
 	</div>
 	{#if problem}<p class="box-row im crit" role="alert"><Octicon name="alert" />{problem}</p>{/if}
@@ -160,9 +160,9 @@
 		<div class="box-row exemption">
 			<span class="what">
 				<span class="n">{stateName(x.state)} · {reasonSaid(x.reason)}</span>
-				<span class="sub"
-					>{[x.explanation, x.supported_by, covers(x)].filter(Boolean).join(' · ')}</span
-				>
+				<span class="sub">
+					{[x.explanation, x.supported_by, covers(x)].filter(Boolean).join(' · ')}
+				</span>
 				{#if x.ended_on}<span class="sub">Ended {dated(x.ended_on)}</span>{/if}
 			</span>
 			{#if !x.ended_on || !x.billed}

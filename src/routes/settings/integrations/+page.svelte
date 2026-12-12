@@ -58,9 +58,9 @@
 							};
 						}}
 					>
-						<button class="btn sm" type="submit" {@attach busy(testing && 'Sending a test email')}
-							>Send a test email</button
-						>
+						<button class="btn sm" type="submit" {@attach busy(testing && 'Sending a test email')}>
+							Send a test email
+						</button>
 						{#if form?.tested}
 							<p class="said" role="status">
 								{form.tested.sent

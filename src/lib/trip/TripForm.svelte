@@ -671,9 +671,9 @@
 						>
 							<option value={null}>Not recorded</option>
 							{#each data.vehicles as v (v.id)}
-								<option value={v.id}
-									>{v.name} · {v.owner ? `${v.owner}’s` : 'the business’s'}</option
-								>
+								<option value={v.id}>
+									{v.name} · {v.owner ? `${v.owner}’s` : 'the business’s'}
+								</option>
 							{/each}
 						</select>
 						{#if lastOf}<p class="fc-c" id="t-vehicle-c">What they drove last.</p>{/if}
@@ -698,9 +698,9 @@
 							bind:value={serviceId}
 							aria-describedby={ownService || retired ? 't-service-c' : undefined}
 						>
-							{#each data.services as sv (sv.id)}<option value={sv.id}
-									>{sv.active ? sv.name : `${sv.name} (retired)`}</option
-								>{/each}
+							{#each data.services as sv (sv.id)}<option value={sv.id}>
+									{sv.active ? sv.name : `${sv.name} (retired)`}
+								</option>{/each}
 						</select>
 						{#if ownService && vehicle}<p class="fc-c" id="t-service-c">
 								{vehicle.name}’s own.
@@ -722,9 +722,9 @@
 							{#if startAddress === null}
 								<span class="n">Base</span>
 								<span class="sub">{data.base ?? 'Where trips start'}</span>
-								<button type="button" class="lk-b" onclick={() => (startAddress = '')}
-									>Started somewhere else</button
-								>
+								<button type="button" class="lk-b" onclick={() => (startAddress = '')}>
+									Started somewhere else
+								</button>
 							{:else}
 								<label class="n" for="t-from">Started at</label>
 								<input
@@ -734,9 +734,9 @@
 									placeholder="Where it started"
 									bind:value={startAddress}
 								/>
-								<button type="button" class="lk-b" onclick={() => (startAddress = null)}
-									>From the base</button
-								>
+								<button type="button" class="lk-b" onclick={() => (startAddress = null)}>
+									From the base
+								</button>
 							{/if}
 							<span class="at">
 								<label class="fc-l" for="t-left-at">Left at</label>
@@ -761,17 +761,17 @@
 										<span class="sub">{nameOf(v.entityId)} · {siteOf(v.siteId)?.label}</span>
 									{/each}
 								{:else if st.siteId}
-									<span class="n"
-										>{nameOf(st.visits[0]?.entityId ?? '')} · {siteOf(st.siteId)?.label}</span
-									>
+									<span class="n">
+										{nameOf(st.visits[0]?.entityId ?? '')} · {siteOf(st.siteId)?.label}
+									</span>
 									<span class="sub">{street(siteOf(st.siteId) ?? { street: '', city: '' })}</span>
 								{:else}
 									<span class="n">{st.address}</span>
-									<span class="sub"
-										>{st.visits.length
+									<span class="sub">
+										{st.visits.length
 											? `For ${nameOf(st.visits[0].entityId)}`
-											: 'The business’s own errand'}</span
-									>
+											: 'The business’s own errand'}
+									</span>
 								{/if}
 								{#if st.visits.length === 2}
 									{@const second = st.visits[1]}
@@ -793,9 +793,9 @@
 												checked={second.askedThere}
 												onchange={() => askedThere(st, second.entityId, true)}
 											/>
-											<span class="rad-t"
-												>{nameOf(second.entityId).split(' ')[0]} asked once there</span
-											>
+											<span class="rad-t">
+												{nameOf(second.entityId).split(' ')[0]} asked once there
+											</span>
 										</label>
 									</fieldset>
 								{:else if st.visits.length > 2}
@@ -843,8 +843,10 @@
 									type="button"
 									class="lk-b"
 									aria-label="Take the {nth(i)} stop off"
-									onclick={() => removeStop(st.key)}>Take it off</button
+									onclick={() => removeStop(st.key)}
 								>
+									Take it off
+								</button>
 							</span>
 						</li>
 					{/each}
@@ -853,9 +855,9 @@
 						<span class="tl-m">
 							{#if endAddress === null}
 								<span class="n">Back to base</span>
-								<button type="button" class="lk-b" onclick={() => (endAddress = '')}
-									>Ended somewhere else</button
-								>
+								<button type="button" class="lk-b" onclick={() => (endAddress = '')}>
+									Ended somewhere else
+								</button>
 							{:else}
 								<label class="n" for="t-to">Ended at</label>
 								<input
@@ -865,9 +867,9 @@
 									placeholder="Where it ended"
 									bind:value={endAddress}
 								/>
-								<button type="button" class="lk-b" onclick={() => (endAddress = null)}
-									>Back to base</button
-								>
+								<button type="button" class="lk-b" onclick={() => (endAddress = null)}>
+									Back to base
+								</button>
 							{/if}
 							<span class="at">
 								<label class="fc-l" for="t-back-at">Got back</label>
@@ -896,8 +898,10 @@
 					class="btn"
 					onclick={startAdding}
 					data-invalid={errors.stops ? '' : undefined}
-					aria-describedby={errors.stops ? 't-stops-e' : undefined}>Add a stop</button
+					aria-describedby={errors.stops ? 't-stops-e' : undefined}
 				>
+					Add a stop
+				</button>
 			</div>
 		</section>
 
@@ -914,13 +918,13 @@
 							<span class="what">
 								<span class="n">{w.who}</span>
 								<span class="sub">{d.from} → {d.to}{w.why ? `, ${w.why}` : ''}</span>
-								{#if free}<span class="sub"
-										>Free{free.only ? ` for ${free.only}` : ''}: within {radiusOf(free.miles)}</span
-									>{/if}
+								{#if free}<span class="sub">
+										Free{free.only ? ` for ${free.only}` : ''}: within {radiusOf(free.miles)}
+									</span>{/if}
 							</span>
-							<span class="fig"
-								><span class="v" class:mut={billed === null}>{money(billed)}</span></span
-							>
+							<span class="fig">
+								<span class="v" class:mut={billed === null}>{money(billed)}</span>
+							</span>
 						</span>
 						<span class="mi" class:give={clients.length > 0}>
 							<input
@@ -946,9 +950,9 @@
 								</select>
 							{/if}
 						</span>
-						<span class="sub" id="t-mi-{i}-c"
-							>{['Miles', guessed(d.guess)].filter(Boolean).join(', ')}</span
-						>
+						<span class="sub" id="t-mi-{i}-c">
+							{['Miles', guessed(d.guess)].filter(Boolean).join(', ')}
+						</span>
 						<span class="sub took">
 							{d.seconds === null ? 'Time not recorded' : took(d.seconds)}{d.google !== null
 								? ` · Google’s road ${took(d.google * 60)}`
@@ -997,15 +1001,15 @@
 					{:else if odometer}
 						<span class="labs">
 							{#if odometer.agrees}
-								<span class="lab good"
-									>{milesOf(String(odometer.read), 'distance')}, as the legs say</span
-								>
+								<span class="lab good">
+									{milesOf(String(odometer.read), 'distance')}, as the legs say
+								</span>
 							{:else}
-								<span class="lab warn"
-									>It says {milesOf(String(odometer.read), 'distance')}; the legs come to {driven
+								<span class="lab warn">
+									It says {milesOf(String(odometer.read), 'distance')}; the legs come to {driven
 										? milesOf(driven.toString())
-										: 'nothing yet'}</span
-								>
+										: 'nothing yet'}
+								</span>
 							{/if}
 						</span>
 					{/if}
@@ -1017,15 +1021,15 @@
 				<div class="box-row line">
 					<span class="what">
 						<span class="n">Billed</span>
-						<span class="sub"
-							>{driven ? milesOf(driven.toString()) : '—'} of {serviceName}{worth?.rate
+						<span class="sub">
+							{driven ? milesOf(driven.toString()) : '—'} of {serviceName}{worth?.rate
 								? ` at ${unitPrice(worth.rate)}`
 								: ''}{freed?.miles
 								? freed.miles.eq(driven ?? 0)
 									? `, all of it free within ${radiusOf(freed.radius)}`
 									: `, ${milesOf(freed.miles.toString())} of it free within ${radiusOf(freed.radius)}`
-								: ''}</span
-						>
+								: ''}
+						</span>
 					</span>
 					<span class="fig"><span class="v">{money(worth?.billed ?? null)}</span></span>
 				</div>
@@ -1033,15 +1037,15 @@
 					<div class="box-row line">
 						<span class="what">
 							<span class="n">Drive time</span>
-							<span class="sub"
-								>{secondsAsHours(drove, 'allotted')}{worth?.time?.rate
+							<span class="sub">
+								{secondsAsHours(drove, 'allotted')}{worth?.time?.rate
 									? ` at ${unitPrice(worth.time.rate)} an hour`
 									: ''}{riders.length ? `, for ${riders.length + 1}` : ''}{freed?.seconds
 									? freed.seconds === drove
 										? `, all of it free`
 										: `, ${secondsAsHours(freed.seconds, 'allotted')} of it free`
-									: ''}</span
-							>
+									: ''}
+							</span>
 						</span>
 						<span class="fig"><span class="v">{money(worth?.time?.billed ?? null)}</span></span>
 					</div>
@@ -1050,9 +1054,9 @@
 						{@const theirs = !data.field || id === data.me}
 						<div class="box-row line">
 							<span class="what">
-								<span class="n"
-									>{nameIn(id) || 'Whoever drove'}, for {k === 0 ? 'driving' : 'riding along'}</span
-								>
+								<span class="n">
+									{nameIn(id) || 'Whoever drove'}, for {k === 0 ? 'driving' : 'riding along'}
+								</span>
 								<span class="sub">
 									{#if !theirs}
 										What it pays them is theirs to see
@@ -1068,10 +1072,9 @@
 								</span>
 							</span>
 							{#if theirs && p && p.paid === null}<span class="lab warn">No rule</span>{/if}
-							<span class="fig"
-								><span class="v" class:mut={!theirs}>{theirs ? money(p?.paid ?? null) : '—'}</span
-								></span
-							>
+							<span class="fig">
+								<span class="v" class:mut={!theirs}>{theirs ? money(p?.paid ?? null) : '—'}</span>
+							</span>
 						</div>
 					{/each}
 				{:else if stops.length}
@@ -1103,12 +1106,14 @@
 							</span>
 						</span>
 						{#if vehicle.owner && worth && worth.paid === null && !worth.withheld}<span
-								class="lab warn">No rule</span
-							>{/if}
-						<span class="fig">
-							<span class="v" class:mut={!vehicle.owner || worth?.withheld}
-								>{vehicle.owner && !worth?.withheld ? money(worth?.paid ?? null) : '—'}</span
+								class="lab warn"
 							>
+								No rule
+							</span>{/if}
+						<span class="fig">
+							<span class="v" class:mut={!vehicle.owner || worth?.withheld}>
+								{vehicle.owner && !worth?.withheld ? money(worth?.paid ?? null) : '—'}
+							</span>
 						</span>
 					</div>
 				{/if}
@@ -1142,9 +1147,9 @@
 			</div>
 			<div class="box-row keep">
 				<button class="btn pri" {@attach busy(saving && 'Saving the trip')}>Save the trip</button>
-				<a class="btn" href={tripId ? resolve('/trips/[id]', { id: tripId }) : resolve('/trips')}
-					>Cancel</a
-				>
+				<a class="btn" href={tripId ? resolve('/trips/[id]', { id: tripId }) : resolve('/trips')}>
+					Cancel
+				</a>
 			</div>
 		</section>
 	</form>

@@ -265,12 +265,10 @@
 					{:else}
 						<p class="fc-c" id="n-area-c">
 							{#if typed.length}
-								{#if agency}Find it with <Outside href={whereToLook(agency)}
-										>{agency.lookup
-											? `${agency.name}’s address lookup`
-											: `${agency.name}’s rates`}</Outside
-									>, or choose it later.{:else}Choose it now, or later.{/if} Nothing billed there is taxed
-								until it is in one.
+								{#if agency}Find it with <Outside href={whereToLook(agency)}>
+										{agency.lookup ? `${agency.name}’s address lookup` : `${agency.name}’s rates`}
+									</Outside>, or choose it later.{:else}Choose it now, or later.{/if} Nothing billed there
+								is taxed until it is in one.
 							{:else}
 								No area of {stateName(region)} is typed in yet. Type one in under Settings → Tax, then
 								choose it on the site’s Tax tab.
@@ -322,8 +320,9 @@
 				type="submit"
 				class="btn pri"
 				{@attach busy(saving && (asksCdtfa ? 'Asking CDTFA' : 'Saving'))}
-				>{asksCdtfa ? 'Create and price it' : 'Create it'}</button
 			>
+				{asksCdtfa ? 'Create and price it' : 'Create it'}
+			</button>
 			<a class="btn" href={resolve('/clients/[id]/sites', { id: data.client.slug })}>Cancel</a>
 			{#if asksCdtfa}<p class="fc-c">CDTFA prices it as it is made.</p>{/if}
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}

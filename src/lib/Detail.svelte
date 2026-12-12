@@ -185,9 +185,9 @@
 
 <div class="box-row kv" data-detail={name} data-value={value ?? ''}>
 	{#if editing}
-		<label class="kv-l" for="{id}-f"
-			>{label}{#if required}<span aria-hidden="true"> *</span>{/if}</label
-		>
+		<label class="kv-l" for="{id}-f">
+			{label}{#if required}<span aria-hidden="true"> *</span>{/if}
+		</label>
 		<div class="kv-edit">
 			<div class="kv-ie">
 				{#if options}
@@ -231,8 +231,10 @@
 					type="button"
 					class="btn sm pri"
 					onclick={save}
-					{@attach busy(saving && `Saving ${label.toLowerCase()}`)}>Save</button
+					{@attach busy(saving && `Saving ${label.toLowerCase()}`)}
 				>
+					Save
+				</button>
 				<button type="button" class="btn sm" onclick={leave} disabled={saving}>Cancel</button>
 			</div>
 			{#if error}
@@ -260,8 +262,10 @@
 					class="ib"
 					data-edit={name}
 					aria-label="Change {label.toLowerCase()}"
-					onclick={edit}><Octicon name="pencil" /></button
+					onclick={edit}
 				>
+					<Octicon name="pencil" />
+				</button>
 			{/if}
 		</span>
 	{/if}

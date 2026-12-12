@@ -50,13 +50,13 @@
 					<span class="n">{d.number} · {d.who}</span>
 					{#each lines(d) as l, i (i)}<span class="sub">{l}</span>{/each}
 					{#if d.aged}
-						<span class="labs"
-							><span class="lab warn"
-								>Worked {day(d.oldest_worked_on)}{d.days_waiting === null
+						<span class="labs">
+							<span class="lab warn">
+								Worked {day(d.oldest_worked_on)}{d.days_waiting === null
 									? ''
-									: `, ${daysAgo(d.days_waiting)}`}</span
-							></span
-						>
+									: `, ${daysAgo(d.days_waiting)}`}
+							</span>
+						</span>
 					{/if}
 				</span>
 				<span class="fig">
@@ -74,12 +74,12 @@
 		{/each}
 		{#if data.drafts.length}
 			<div class="box-row line tot">
-				<span class="what"
-					><span class="n"
-						>{data.drafts.length}
-						{data.drafts.length === 1 ? 'draft' : 'drafts'}</span
-					></span
-				>
+				<span class="what">
+					<span class="n">
+						{data.drafts.length}
+						{data.drafts.length === 1 ? 'draft' : 'drafts'}
+					</span>
+				</span>
 				<span class="v">{money(data.total)}</span>
 			</div>
 		{/if}

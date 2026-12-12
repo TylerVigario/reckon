@@ -166,9 +166,9 @@
 			</div>
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Recording the payment')}
-				>Record payment</button
-			>
+			<button type="submit" class="btn pri" {@attach busy(saving && 'Recording the payment')}>
+				Record payment
+			</button>
 			<a class="btn" href={back}>Cancel</a>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>

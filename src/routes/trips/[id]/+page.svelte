@@ -192,9 +192,9 @@
 			</div>
 		</div>
 		<div class="acts">
-			<a class="btn pri" href={resolve(`/trips/new?fix=${encodeURIComponent(data.trip.id)}`)}
-				>Fix it</a
-			>
+			<a class="btn pri" href={resolve(`/trips/new?fix=${encodeURIComponent(data.trip.id)}`)}>
+				Fix it
+			</a>
 		</div>
 	{:else if changed}
 		<div class="banner" role="status">
@@ -209,9 +209,9 @@
 
 	{#if data.trip.billed !== null}
 		<div class="state">
-			<span class="lab {data.trip.invoiced ? 'good' : ''}"
-				>{data.trip.invoiced ? 'Invoiced' : 'Not yet billed'}</span
-			>
+			<span class="lab {data.trip.invoiced ? 'good' : ''}">
+				{data.trip.invoiced ? 'Invoiced' : 'Not yet billed'}
+			</span>
 			<span class="muted">
 				{money(data.trip.billed)} for {miles(data.trip.miles)}{data.trip.drive?.billed
 					? `, and ${money(data.trip.drive.billed)} for ${secondsAsHours(data.trip.drive.seconds, 'allotted')} of driving${data.trip.drive.heads > 1 ? `, for ${data.trip.drive.heads}` : ''}`
@@ -235,8 +235,9 @@
 					<span class="sub">{[whose, odometer].filter(Boolean).join(' · ')}</span>
 				{:else}
 					<span class="n">Not recorded</span>
-					<span class="sub">Recorded before trips named their vehicle, so its miles pay nobody</span
-					>
+					<span class="sub">
+						Recorded before trips named their vehicle, so its miles pay nobody
+					</span>
 				{/if}
 			</span>
 			{#if data.trip.vehicle_retired_on}<span class="lab">Retired</span>{/if}
@@ -245,9 +246,9 @@
 		<div class="box-row line">
 			<span class="what">
 				<span class="n">{data.trip.driver ?? 'Whoever drove'}, driving</span>
-				<span class="sub"
-					>{data.trip.riders.length ? `With ${names(data.trip.riders)}` : 'Nobody else in it'}</span
-				>
+				<span class="sub">
+					{data.trip.riders.length ? `With ${names(data.trip.riders)}` : 'Nobody else in it'}
+				</span>
 			</span>
 		</div>
 	</section>
@@ -260,8 +261,9 @@
 					<span class="tl-b" aria-hidden="true"></span>
 					<span class="tl-m">
 						<span class="n">{data.trip.start_address ?? 'Base'}</span>
-						{#if at(data.trip.departed_at)}<span class="sub">Left {at(data.trip.departed_at)}</span
-							>{/if}
+						{#if at(data.trip.departed_at)}<span class="sub">
+								Left {at(data.trip.departed_at)}
+							</span>{/if}
 					</span>
 				</li>
 				{#each data.stops as s (s.seq)}
@@ -279,9 +281,9 @@
 					<span class="tl-b" aria-hidden="true"></span>
 					<span class="tl-m">
 						<span class="n">{data.trip.end_address ?? 'Base'}</span>
-						{#if at(data.trip.arrived_at)}<span class="sub"
-								>Got back {at(data.trip.arrived_at)}</span
-							>{/if}
+						{#if at(data.trip.arrived_at)}<span class="sub">
+								Got back {at(data.trip.arrived_at)}
+							</span>{/if}
 					</span>
 				</li>
 			</ol>
@@ -297,11 +299,9 @@
 					<span class="sub">{l.rule ? RULE[l.rule] : 'no rule recorded'}</span>
 					{#if l.free}<span class="sub">Free: within {radius(l.free)}</span>{/if}
 					{#if l.seconds !== null && l.who && !data.offline}
-						<span class="sub"
-							>{money(l.value)} for {miles(l.miles)} · {money(l.timeValue)} for {took(
-								l.seconds
-							)}</span
-						>
+						<span class="sub">
+							{money(l.value)} for {miles(l.miles)} · {money(l.timeValue)} for {took(l.seconds)}
+						</span>
 					{/if}
 				</span>
 				{#if !l.who}<span class="lab warn">Unassigned</span>{/if}
@@ -309,8 +309,8 @@
 					{#if data.offline}
 						<span class="v">{miles(l.miles)}</span>
 					{:else}
-						<span class="v" class:mut={!l.who}
-							>{l.who
+						<span class="v" class:mut={!l.who}>
+							{l.who
 								? money(
 										l.value === null || (l.seconds !== null && l.timeValue === null)
 											? null
@@ -318,36 +318,34 @@
 													.add(l.timeValue ?? '0')
 													.toString()
 									)
-								: '—'}</span
-						>
+								: '—'}
+						</span>
 					{/if}
-					<span class="sub"
-						>{miles(l.miles)}{l.seconds !== null ? ` · ${took(l.seconds)}` : ''}</span
-					>
+					<span class="sub">
+						{miles(l.miles)}{l.seconds !== null ? ` · ${took(l.seconds)}` : ''}
+					</span>
 				</span>
 			</div>
 		{/each}
 		<div class="box-row line tot">
-			<span class="what"
-				><span class="n">{data.offline ? 'Driven' : 'Driven, and billed'}</span></span
-			>
+			<span class="what">
+				<span class="n">{data.offline ? 'Driven' : 'Driven, and billed'}</span>
+			</span>
 			<span class="fig">
 				{#if data.offline}
 					<span class="v">{miles(data.trip.miles)}</span>
 				{:else}
-					<span class="v"
-						>{money(
+					<span class="v">
+						{money(
 							Decimal.from(data.trip.billed ?? '0')
 								.add(data.trip.drive?.billed ?? '0')
 								.toString()
-						)}</span
-					>
+						)}
+					</span>
 				{/if}
-				<span class="sub"
-					>{miles(data.trip.miles)}{data.trip.drive
-						? ` · ${took(data.trip.drive.seconds)}`
-						: ''}</span
-				>
+				<span class="sub">
+					{miles(data.trip.miles)}{data.trip.drive ? ` · ${took(data.trip.drive.seconds)}` : ''}
+				</span>
 			</span>
 		</div>
 		{#if !data.trip.drive}
@@ -363,15 +361,15 @@
 			{#each data.trip.drive?.people ?? [] as p (p.id)}
 				<div class="box-row line">
 					<span class="what">
-						<span class="n"
-							>{p.name || 'Whoever drove'}, for {p.drove ? 'driving' : 'riding along'}</span
-						>
+						<span class="n">
+							{p.name || 'Whoever drove'}, for {p.drove ? 'driving' : 'riding along'}
+						</span>
 						<span class="sub">{drove(p)}</span>
 					</span>
 					{#if p.paid === null && !p.withheld}<span class="lab warn">No rule</span>{/if}
-					<span class="fig"
-						><span class="v" class:mut={p.withheld}>{p.withheld ? '—' : money(p.paid)}</span></span
-					>
+					<span class="fig">
+						<span class="v" class:mut={p.withheld}>{p.withheld ? '—' : money(p.paid)}</span>
+					</span>
 				</div>
 			{/each}
 			{#if data.trip.vehicle}
@@ -381,12 +379,14 @@
 						<span class="sub">{how}</span>
 					</span>
 					{#if data.trip.paid === null && !data.trip.withheld && data.trip.owner}<span
-							class="lab warn">No rule</span
-						>{/if}
-					<span class="fig">
-						<span class="v" class:mut={!data.trip.owner || data.trip.withheld}
-							>{data.trip.owner && !data.trip.withheld ? money(data.trip.paid) : '—'}</span
+							class="lab warn"
 						>
+							No rule
+						</span>{/if}
+					<span class="fig">
+						<span class="v" class:mut={!data.trip.owner || data.trip.withheld}>
+							{data.trip.owner && !data.trip.withheld ? money(data.trip.paid) : '—'}
+						</span>
 					</span>
 				</div>
 			{/if}
@@ -419,9 +419,9 @@
 	{:else if !data.offline}
 		<!-- Removing needs the server; a trip opened with no signal does not offer it. -->
 		<div class="acts">
-			<button type="button" class="btn danger" onclick={() => (removing = true)}
-				>Remove this trip</button
-			>
+			<button type="button" class="btn danger" onclick={() => (removing = true)}>
+				Remove this trip
+			</button>
 		</div>
 	{/if}
 </div>

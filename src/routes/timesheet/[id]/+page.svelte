@@ -344,9 +344,9 @@
 			<div class="banner-m">
 				<p class="banner-t">
 					This hour is on {data.used.draft ? 'draft' : 'invoice'}
-					<a href={resolve('/invoices/[id]', { id: data.used.invoice })}
-						>{data.used.number ?? 'a draft'}</a
-					>, so it stays as it was billed. {data.used.draft
+					<a href={resolve('/invoices/[id]', { id: data.used.invoice })}>
+						{data.used.number ?? 'a draft'}
+					</a>, so it stays as it was billed. {data.used.draft
 						? 'Take it off the draft to change it.'
 						: 'Credit the invoice to correct it.'}
 				</p>
@@ -385,14 +385,14 @@
 				</div>
 				<div class="box-row line">
 					<span class="what">
-						<span class="n"
-							>{said(part, side === 'phone' ? mine.change.fields : collided.server)}</span
-						>
-						<span class="sub"
-							>{side === 'phone'
+						<span class="n">
+							{said(part, side === 'phone' ? mine.change.fields : collided.server)}
+						</span>
+						<span class="sub">
+							{side === 'phone'
 								? 'Only you changed it, on this phone'
-								: `Only ${collided.by ?? 'they'} changed it`}</span
-						>
+								: `Only ${collided.by ?? 'they'} changed it`}
+						</span>
 					</span>
 				</div>
 			</section>
@@ -423,9 +423,9 @@
 			</section>
 		{/each}
 		<div class="acts">
-			<button class="btn pri" onclick={keepPicks} {@attach busy(deciding && 'Keeping these')}
-				>Keep these</button
-			>
+			<button class="btn pri" onclick={keepPicks} {@attach busy(deciding && 'Keeping these')}>
+				Keep these
+			</button>
 			<a class="btn" href={time}>Later</a>
 		</div>
 	{:else if conflict?.what === 'removed' && mine}
@@ -477,9 +477,9 @@
 						{#if mine}
 							<button class="btn" type="button" onclick={() => letGo()}>Let the change go</button>
 						{/if}
-						<button class="btn danger" type="button" onclick={() => (removing = true)}
-							>Remove this entry</button
-						>
+						<button class="btn danger" type="button" onclick={() => (removing = true)}>
+							Remove this entry
+						</button>
 					</div>
 				{/snippet}
 			</EntryForm>

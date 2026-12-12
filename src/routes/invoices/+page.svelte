@@ -192,8 +192,10 @@
 								class="btn sm pri"
 								href={resolve(
 									`/invoices/on-phone/add?fix=${encodeURIComponent(q.line.client_uuid)}`
-								)}>Fix</a
+								)}
 							>
+								Fix
+							</a>
 							<button class="btn sm" onclick={() => letGo(q.line.client_uuid)}>
 								{confirming === q.line.client_uuid ? 'Tap again to discard' : 'Discard'}
 							</button>
@@ -213,9 +215,9 @@
 							it waits on this phone. Put back, it goes on {q.change.draft.who}’s next draft.
 						</p>
 						<div class="acts">
-							<button class="btn sm pri" onclick={() => restore(q)}
-								>Put it back, with your change</button
-							>
+							<button class="btn sm pri" onclick={() => restore(q)}>
+								Put it back, with your change
+							</button>
 							<button class="btn sm" onclick={() => letChangeGo(q)}>Let your change go</button>
 						</div>
 					{:else}
@@ -252,10 +254,10 @@
 						<span class="labs">
 							<span class="lab acc">On this phone</span>
 							{#if onPhone[q.draft.client_uuid]}
-								<span class="lab"
-									>{onPhone[q.draft.client_uuid]}
-									{onPhone[q.draft.client_uuid] === 1 ? 'line' : 'lines'}</span
-								>
+								<span class="lab">
+									{onPhone[q.draft.client_uuid]}
+									{onPhone[q.draft.client_uuid] === 1 ? 'line' : 'lines'}
+								</span>
 							{/if}
 						</span>
 					</span>

@@ -249,15 +249,15 @@
 	<div class="box-row kv">
 		<span class="kv-l">Sells at</span>
 		<span class="kv-v">
-			<span
-				>{m.listed !== null
+			<span>
+				{m.listed !== null
 					? `${unitPrice(m.listed)} ${per}`
 					: m.price
 						? `${unitPrice(m.price)} ${per}`
 						: data.copy
 							? 'Worked out with a connection'
-							: 'Nothing yet: none on the shelf to cost it by'}</span
-			>
+							: 'Nothing yet: none on the shelf to cost it by'}
+			</span>
 			<span class="sub">
 				{by === 'price'
 					? 'A set price'
@@ -269,9 +269,9 @@
 			</span>
 		</span>
 		<span class="end">
-			<button type="button" class="ib" aria-label="Change what it sells at" onclick={openPricing}
-				><Octicon name="pencil" /></button
-			>
+			<button type="button" class="ib" aria-label="Change what it sells at" onclick={openPricing}>
+				<Octicon name="pencil" />
+			</button>
 		</span>
 	</div>
 </section>
@@ -289,11 +289,11 @@
 		<legend class="fc-l">Priced by</legend>
 		<label class="rad">
 			<input type="radio" name="p-by" value="business" bind:group={choice} />
-			<span
-				><span class="rad-t">The business’s markup</span><span class="rad-c"
-					>{percent(data.markup ?? '0')} over what one cost.</span
-				></span
-			>
+			<span>
+				<span class="rad-t">The business’s markup</span><span class="rad-c">
+					{percent(data.markup ?? '0')} over what one cost.
+				</span>
+			</span>
 		</label>
 		<label class="rad">
 			<input type="radio" name="p-by" value="markup" bind:group={choice} />

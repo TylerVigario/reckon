@@ -85,20 +85,20 @@
 				<li>
 					<a href={resolve(m.href)}>
 						<Octicon name={m.ic} />
-						<span class="navlist-m"
-							><span>{m.title}</span><span class="navlist-b">{m.sub}</span></span
-						>
+						<span class="navlist-m">
+							<span>{m.title}</span><span class="navlist-b">{m.sub}</span>
+						</span>
 					</a>
 				</li>
 				{#if field && m.href === '/clients' && page.data.user}
 					<li>
 						<a href={resolve('/reports/pay/[person]', { person: page.data.user.id })}>
 							<Octicon name="creditCard" />
-							<span class="navlist-m"
-								><span>Your pay</span><span class="navlist-b"
-									>What you are owed, and what you have been paid</span
-								></span
-							>
+							<span class="navlist-m">
+								<span>Your pay</span><span class="navlist-b">
+									What you are owed, and what you have been paid
+								</span>
+							</span>
 						</a>
 					</li>
 				{/if}

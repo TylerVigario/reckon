@@ -20,9 +20,9 @@
 
 <nav class="unav" aria-label={label}>
 	{#each items as it (it.href)}
-		<a href={it.href} aria-current={it.current ? 'page' : undefined}
-			>{it.label}
-			{#if it.count !== undefined}<span class="count">{it.count}</span>{/if}</a
-		>
+		<a href={it.href} aria-current={it.current ? 'page' : undefined}>
+			{it.label}
+			{#if it.count !== undefined}<span class="count">{it.count}</span>{/if}
+		</a>
 	{/each}
 </nav>

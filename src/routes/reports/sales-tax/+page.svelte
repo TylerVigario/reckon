@@ -112,9 +112,9 @@
 </script>
 
 {#snippet parts(said: string[])}
-	<span class="sub parts"
-		>{#each said as part, i (i)}<span class="part">{part}</span>{/each}</span
-	>
+	<span class="sub parts">
+		{#each said as part, i (i)}<span class="part">{part}</span>{/each}
+	</span>
 {/snippet}
 
 <Top title="Reports" back={resolve('/more')} backLabel="More" />
@@ -158,11 +158,11 @@
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">Handed over</span>
-					<span class="sub"
-						>{s.periods.length
+					<span class="sub">
+						{s.periods.length
 							? `For ${s.periods.length} ${s.periods.length === 1 ? 'period' : 'periods'}`
-							: 'Nothing filed or paid yet'}</span
-					>
+							: 'Nothing filed or paid yet'}
+					</span>
 				</span>
 				<span class="v muted">{Number(s.handedOver) > 0 ? '−' : ''}{money(s.handedOver)}</span>
 			</div>
@@ -170,9 +170,9 @@
 				{#if Number(s.held) < 0}
 					<span class="what">
 						<span class="n">Handed over beyond what was collected</span>
-						<span class="sub"
-							>Owed back by {stateName(s.state)}, or set against what is next due</span
-						>
+						<span class="sub">
+							Owed back by {stateName(s.state)}, or set against what is next due
+						</span>
 					</span>
 					<span class="v">{money(Decimal.from(s.held).neg().toString())}</span>
 				{:else}
@@ -224,13 +224,15 @@
 				<a
 					class="btn sm"
 					href={resolve('/reports/sales-tax/[state]/returns/new', { state: s.state })}
-					>Record a return</a
 				>
+					Record a return
+				</a>
 				<a
 					class="btn sm"
 					href={resolve('/reports/sales-tax/[state]/payments/new', { state: s.state })}
-					>Record a payment</a
 				>
+					Record a payment
+				</a>
 			</div>
 		</section>
 	{/each}

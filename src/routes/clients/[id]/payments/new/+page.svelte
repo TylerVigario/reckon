@@ -156,9 +156,9 @@
 						{@render wrong('method', 'r-how')}
 					</div>
 					<div class="fc">
-						<label class="fc-l" for="r-ref"
-							>{method === 'cheque' ? 'Cheque number' : 'Reference'}</label
-						>
+						<label class="fc-l" for="r-ref">
+							{method === 'cheque' ? 'Cheque number' : 'Reference'}
+						</label>
 						<input
 							id="r-ref"
 							class="ti"
@@ -228,9 +228,9 @@
 				<p class="box-row fc-e"><Octicon name="alert" />{errors.placed}</p>
 			{/if}
 			<div class="box-row keep">
-				<button type="submit" class="btn pri" {@attach busy(saving && 'Recording the payment')}
-					>Record payment</button
-				>
+				<button type="submit" class="btn pri" {@attach busy(saving && 'Recording the payment')}>
+					Record payment
+				</button>
 				<a class="btn" href={back}>Cancel</a>
 				{#if problem}<p class="fc-e"><Octicon name="alert" />{problem}</p>{/if}
 			</div>
