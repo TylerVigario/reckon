@@ -13,6 +13,11 @@ import type { PageServerLoad } from './$types';
  * to reach it. Nothing of how the work was done is shown: who did it, or a
  * note written about it, is the business's, not the client's.
  *
+ * Who it is to and from are as it was sent, which the invoice keeps: a client
+ * renamed or a business moved since rewrites nothing on it. What is not part of
+ * what was billed is as it is now: the logo, and where to send a cheque, which
+ * is where the business is today.
+ *
  * A draft has no link, and a token that is not one answers the same as a
  * draft, so the page says nothing about which invoices exist.
  */
@@ -22,17 +27,22 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const gone: () => never = () => error(404, 'There is no invoice at this link.');
 	if (!/^[A-Za-z0-9_-]{20,64}$/.test(params.token)) gone();
 
+	// Sent or voided: a draft has no link. Either keeps who it was to and from
+	// (a_sent_invoice_says_who_it_was_to_and_from).
 	const inv = await db
 		.selectFrom('invoice as i')
-		.innerJoin('entity as e', 'e.id', 'i.entity_id')
-		.select([
+		.select((eb) => [
 			'i.id',
 			'i.number',
 			'i.status',
 			'i.issued_on',
 			'i.due_on',
 			'i.token_expires_on as expires_on',
-			'e.name as to'
+			eb.ref('i.sent_to_name').$notNull().as('to'),
+			eb.ref('i.sent_from_name').$notNull().as('from_name'),
+			'i.sent_from_address as from_address',
+			'i.sent_from_phone as from_phone',
+			'i.sent_from_email as from_email'
 		])
 		.where('i.public_token', '=', params.token)
 		.executeTakeFirst();
@@ -40,24 +50,31 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	if (inv.expires_on && inv.expires_on < businessToday())
 		error(410, 'This link has expired. Ask for a new one.');
 
-	const from = await db
+	const from = {
+		name: inv.from_name,
+		address: inv.from_address,
+		phone: inv.from_phone,
+		email: inv.from_email
+	};
+	// The business as it is now: its logo, and where a cheque goes.
+	const now = await db
 		.selectFrom('operator')
 		.select((eb) => [
 			'trading_name as name',
 			'address',
-			'phone',
-			'email',
 			eb('logo', 'is not', null).$castTo<boolean>().as('has_logo')
 		])
 		.limit(1)
 		.executeTakeFirst();
+	const logo = now?.has_logo ?? false;
+	const payTo = now?.address ? { name: now.name, address: now.address } : null;
 	const invoice = {
 		number: inv.number,
 		to: inv.to,
 		issued_on: inv.issued_on,
 		due_on: inv.due_on
 	};
-	if (inv.status === 'void') return { from, invoice, voided: true as const };
+	if (inv.status === 'void') return { from, logo, payTo, invoice, voided: true as const };
 
 	const places = await moneyPlaces();
 	const [lines, totals] = await Promise.all([
@@ -107,5 +124,5 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			// Its own balance: there whenever the invoice is.
 			.executeTakeFirstOrThrow()
 	]);
-	return { from, invoice, voided: false as const, lines, totals };
+	return { from, logo, payTo, invoice, voided: false as const, lines, totals };
 };

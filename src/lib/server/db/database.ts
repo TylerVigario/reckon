@@ -249,6 +249,11 @@ export interface Invoice {
   period_start: string | null;
   public_token: string | null;
   sent_at: Timestamp | null;
+  sent_from_address: string | null;
+  sent_from_email: string | null;
+  sent_from_name: string | null;
+  sent_from_phone: string | null;
+  sent_to_name: string | null;
   status: Generated<InvoiceStatus>;
   token_expires_on: string | null;
   void_reason: string | null;

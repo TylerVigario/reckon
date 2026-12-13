@@ -185,6 +185,13 @@ from. Nothing of how the work was done is on it. Paid is not a status: an
 invoice is paid when what is owed on it, less payments and credit notes, comes
 to nothing.
 
+**A sent invoice keeps who it went to and from.** As it is sent, the database
+copies the client's name, and the business's name, address, phone and email,
+onto it, and they are fixed with the rest of it: renaming a client, or the
+business moving, rewrites nothing already sent. Its link and its page show the
+copy, and its page says what the client is called now where that has changed.
+The logo, and where to send a cheque, are the business's as they are today.
+
 **A client's payment is entered by hand** — a cheque, cash or a transfer — from
 a sent invoice that is owed, or from the client's Overview for one that pays
 several. As its amount is typed it is spread over their invoices that are owed,

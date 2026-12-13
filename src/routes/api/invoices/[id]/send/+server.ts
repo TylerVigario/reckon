@@ -14,8 +14,10 @@ import type { RequestHandler } from './$types';
 /**
  * Sends a draft (0028): dates it today, on the business's clock, gives it its
  * due date from the client's terms or the business's, and its link, which
- * opens it without signing in. From then it is fixed (0001), and a correction
- * is a credit note.
+ * opens it without signing in. The database keeps, as it goes, who it went to
+ * and from: the client's name and the business's, its address, phone and email,
+ * as they stand. From then it is fixed (0001), and a correction is a credit
+ * note.
  *
  * The draft is held while it is sent, so a line arriving at that moment waits
  * and then finds it gone out, and starts a new draft (#lib/server/lines). One

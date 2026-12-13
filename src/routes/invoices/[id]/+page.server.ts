@@ -43,7 +43,11 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 			'i.client_uuid',
 			'i.number',
 			'i.status',
-			'e.name as who',
+			// Who it went to, as it was sent; a draft's, whoever it is for now.
+			eb.fn.coalesce('i.sent_to_name', 'e.name').as('who'),
+			// And what they are called now, which a renamed client's sent
+			// invoices say beside it.
+			'e.name as now',
 			// Whose it is, to record a payment from them.
 			'e.slug as client',
 			eb.fn

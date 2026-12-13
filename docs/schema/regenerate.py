@@ -340,7 +340,10 @@ T["invoice"] = [("PK","id","uuid"),("UK","client_uuid","uuid · started on a pho
     ("","status","draft|sent|void"),("","issued_on","date"),("","due_on","date"),
     ("","period_start","date"),("","period_end","date"),("UK","public_token","text · the client's link"),
     ("","token_expires_on","date · none set"),("","sent_at","timestamptz"),
-    ("FK","created_by","uuid"),("","void_reason","text"),("","created_at","timestamptz")]
+    ("FK","created_by","uuid"),("","void_reason","text"),("","created_at","timestamptz"),
+    ("","sent_to_name","text · as sent"),("","sent_from_name","text · as sent"),
+    ("","sent_from_address","text · as sent"),("","sent_from_phone","text · as sent"),
+    ("","sent_from_email","text · as sent")]
 T["invoice_line"] = [("PK","id","uuid"),("UK","client_uuid","uuid · from the phone"),
     ("","version","int · its saves, 1 when added"),
     ("FK","invoice_id","uuid"),("","seq","int"),
@@ -845,7 +848,7 @@ files.append(write("06-agreements.drawio", "Agreements", c, 1620, 1060))
 
 # 07 -- money out
 c = at("invoice",40,60) + at("invoice_line",440,60) + at("credit_note",880,60) \
-  + at("credit_application",880,300) + at("entity",40,430) + at("site",440,840) \
+  + at("credit_application",880,300) + at("entity",40,560) + at("site",440,840) \
   + at("stock_draw",880,860) + at("material_lot",1240,860)
 c += [edge("e60","invoice","invoice_line","is made of"),
       edge("e65","invoice_line","stock_draw","drew"),
@@ -862,6 +865,10 @@ c += [note("n7", "A tax override is stored per line, so one invoice can carry li
                  "two sites; setting it across an invoice writes the column many times.\n\n"
                  "Sending dates an invoice, gives it its due date and public_token: the "
                  "link a client opens it by, without signing in, shared from the phone. "
+                 "It keeps who it went to and from, as they stood: the client's name, "
+                 "and the business's name, address, phone and email, copied by a "
+                 "trigger, so a client renamed or a business moved later rewrites "
+                 "nothing sent. "
                  "Paid is not a status but the balance: what is owed, less payments and "
                  "credit notes, coming to nothing. Emailing an invoice, printing it as a "
                  "PDF and taking payment through Stripe are planned.\n\n"
@@ -915,8 +922,8 @@ c += [note("n8", "A cheque, cash or a transfer is entered by hand: who entered i
                  "fees, so a payment knows which payout carried it and the payout knows "
                  "what the bank shows. Payment through Stripe, its payouts and refunds "
                  "are planned.",
-           440, 420, 660, 200)]
-files.append(write("08-money-in.drawio", "Money in", c, 1260, 660))
+           440, 560, 660, 200)]
+files.append(write("08-money-in.drawio", "Money in", c, 1260, 800))
 
 # 09 -- pay, as it was paid
 c = at("person_payment",40,60) + at("person_payment_item",480,60) + at("user",40,330) \

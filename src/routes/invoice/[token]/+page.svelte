@@ -17,23 +17,21 @@
 </script>
 
 <svelte:head>
-	<title>Invoice {inv.number}{f ? ` from ${f.name}` : ''}</title>
+	<title>Invoice {inv.number} from {f.name}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <!-- The client's, whoever opens it: no shell, and nothing of how the work was
      done. Drawn in Primer's boxes, its lines as the business's own copy has them. -->
 <main>
-	{#if f}
-		<header class="from">
-			{#if f.has_logo}<img class="logo" src="/operator/logo" alt="" />{/if}
-			<div class="from-m">
-				<strong>{f.name}</strong>
-				{#if f.address}<span>{f.address}</span>{/if}
-				{#if f.phone || f.email}<span>{[f.phone, f.email].filter(Boolean).join(' · ')}</span>{/if}
-			</div>
-		</header>
-	{/if}
+	<header class="from">
+		{#if data.logo}<img class="logo" src="/operator/logo" alt="" />{/if}
+		<div class="from-m">
+			<strong>{f.name}</strong>
+			{#if f.address}<span>{f.address}</span>{/if}
+			{#if f.phone || f.email}<span>{[f.phone, f.email].filter(Boolean).join(' · ')}</span>{/if}
+		</div>
+	</header>
 
 	<div class="head">
 		<h1>Invoice {inv.number}</h1>
@@ -94,8 +92,10 @@
 			</div>
 		</section>
 
-		{#if owes && f?.address}
-			<p class="note">Pay by check to {f.name}, {f.address}, with {inv.number} on it.</p>
+		{#if owes && data.payTo}
+			<p class="note">
+				Pay by check to {data.payTo.name}, {data.payTo.address}, with {inv.number} on it.
+			</p>
 		{/if}
 	{/if}
 </main>
