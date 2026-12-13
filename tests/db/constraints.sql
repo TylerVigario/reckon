@@ -87,6 +87,9 @@ INSERT INTO entity (id, name, slug) VALUES
   ('44444444-0000-4000-8000-000000000002','Bluegill Accounting','bluegill-accounting'),
   ('44444444-0000-4000-8000-000000000003','Kingfisher Tutoring','kingfisher-tutoring');
 
+-- The business, which every invoice is sent from.
+INSERT INTO operator (trading_name) VALUES ('Kestrel Field Services');
+
 INSERT INTO service (id, code, name, unit, bill_to_nearest_seconds, sale_kind_id)
 VALUES
   ('b5000000-0000-4000-8000-000000000055','field','Field service','hour',60, sold_as('repair')),
@@ -456,7 +459,6 @@ END $$;
 \echo ''
 \echo '=== 11. the help desk: unlimited, included, or nothing ==='
 
-INSERT INTO operator (trading_name) VALUES ('Kestrel Field Services');
 SELECT collect_in('CA');
 
 -- Avery and Sam hold the Partner role, and pay is written against the role:
@@ -4939,5 +4941,81 @@ BEGIN
   RAISE NOTICE '  recorded  a payment taken off with its placements, against whoever did it';
 END $$;
 DELETE FROM payment WHERE id = 'b6600000-0000-4000-8000-0000000000a2';
+
+\echo ''
+\echo '=== 67. a sent invoice keeps who it went to and from ==='
+
+UPDATE operator SET address = '512 E St, Marysville, CA 95901', phone = '(530) 555-0142',
+       email = 'office@kestrel.example';
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('b6700000-0000-4000-8000-0000000000e1','INV-0670','44444444-0000-4000-8000-000000000002','a0a0a0a0-0000-4000-8000-0000000000a1');
+
+SELECT refused_by($$
+  UPDATE invoice SET sent_to_name = 'Bluegill Accounting'
+   WHERE id = 'b6700000-0000-4000-8000-0000000000e1'
+$$, 'a_sent_invoice_says_who_it_was_to_and_from', 'a draft that says who it was sent to');
+
+-- Sent, it keeps the client and the business as they stand, whatever the
+-- statement that sent it said.
+SELECT must_pass($$
+  UPDATE invoice SET status = 'sent', issued_on = '2026-12-01', due_on = '2026-12-31', sent_at = now(),
+         public_token = 'the-link-to-INV-0670', sent_to_name = 'Somebody else',
+         sent_from_name = 'Somebody else''s business'
+   WHERE id = 'b6700000-0000-4000-8000-0000000000e1'
+$$, 'a draft sent');
+DO $$
+BEGIN
+  IF (SELECT row(sent_to_name, sent_from_name, sent_from_address, sent_from_phone, sent_from_email)
+        IS DISTINCT FROM row('Bluegill Accounting', 'Kestrel Field Services',
+                             '512 E St, Marysville, CA 95901', '(530) 555-0142', 'office@kestrel.example')
+        FROM invoice WHERE id = 'b6700000-0000-4000-8000-0000000000e1') THEN
+    RAISE EXCEPTION 'GUARD MISSING: a sent invoice did not keep who it went to and from as they stood';
+  END IF;
+  RAISE NOTICE '  kept      who it went to and from, as they stood, over what the send said';
+END $$;
+
+-- Made sent, as an import would, it keeps them the same.
+SELECT must_pass($$
+  INSERT INTO invoice (id, number, entity_id, created_by, status, issued_on, due_on, sent_at, public_token)
+  VALUES ('b6700000-0000-4000-8000-0000000000e2','INV-0671','44444444-0000-4000-8000-000000000003',
+          'a0a0a0a0-0000-4000-8000-0000000000a1','sent','2026-12-01','2026-12-31', now(),
+          'the-link-to-INV-0671')
+$$, 'an invoice made sent');
+DO $$
+BEGIN
+  IF (SELECT sent_to_name IS DISTINCT FROM 'Kingfisher Tutoring'
+          OR sent_from_name IS DISTINCT FROM 'Kestrel Field Services'
+        FROM invoice WHERE id = 'b6700000-0000-4000-8000-0000000000e2') THEN
+    RAISE EXCEPTION 'GUARD MISSING: an invoice made sent did not keep who it went to and from';
+  END IF;
+  RAISE NOTICE '  kept      who an invoice made sent went to and from';
+END $$;
+
+-- The client renamed and the business moved: what was sent stays as it went.
+UPDATE entity SET name = 'Bluegill Bookkeeping' WHERE id = '44444444-0000-4000-8000-000000000002';
+UPDATE operator SET trading_name = 'Kestrel IT', address = '1001 D St, Marysville, CA 95901';
+DO $$
+BEGIN
+  IF (SELECT sent_to_name IS DISTINCT FROM 'Bluegill Accounting'
+          OR sent_from_name IS DISTINCT FROM 'Kestrel Field Services'
+          OR sent_from_address IS DISTINCT FROM '512 E St, Marysville, CA 95901'
+        FROM invoice WHERE id = 'b6700000-0000-4000-8000-0000000000e1') THEN
+    RAISE EXCEPTION 'GUARD MISSING: renaming the client or moving the business rewrote a sent invoice';
+  END IF;
+  RAISE NOTICE '  kept      who it went to and from, after the client was renamed and the business moved';
+END $$;
+
+SELECT must_fail($$
+  UPDATE invoice SET sent_to_name = 'Bluegill Bookkeeping'
+   WHERE id = 'b6700000-0000-4000-8000-0000000000e1'
+$$, 'a sent invoice given the client''s new name');
+
+SELECT must_fail($$
+  UPDATE invoice SET sent_from_address = '1001 D St, Marysville, CA 95901'
+   WHERE id = 'b6700000-0000-4000-8000-0000000000e1'
+$$, 'a sent invoice given the business''s new address');
+
+UPDATE entity SET name = 'Bluegill Accounting' WHERE id = '44444444-0000-4000-8000-000000000002';
+UPDATE operator SET trading_name = 'Kestrel Field Services', address = NULL, phone = NULL, email = NULL;
 
 \echo 'All guards hold.'

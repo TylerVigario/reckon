@@ -303,6 +303,8 @@
 					: `${money(data.totals.owed)} owed of ${money(data.totals.due)}`} · {day(i.issued_on)} · due
 				{day(i.due_on)}
 			</span>
+			<!-- It keeps the name it went to; the client's own may have moved on since. -->
+			{#if i.who !== i.now}<span class="muted">Sent to {i.who}, now {i.now}</span>{/if}
 		{/if}
 	</div>
 

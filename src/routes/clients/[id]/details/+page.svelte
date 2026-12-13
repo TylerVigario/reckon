@@ -88,8 +88,8 @@
 		onsaved={again}
 	>
 		{#snippet caption()}
-			How every screen and invoice names them, those already sent included. Their address below
-			stays as it is.
+			How every screen and invoice names them. An invoice already sent keeps the name it went to.
+			Their address below stays as it is.
 		{/snippet}
 	</Detail>
 	<Detail

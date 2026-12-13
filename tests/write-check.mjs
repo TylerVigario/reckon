@@ -989,6 +989,93 @@ console.log('\n  payments — entered by hand, placed on what is owed, and taken
 	await db.end();
 }
 
+// A sent invoice keeps who it went to and from (#251). An invoice of this run's
+// own client is sent while the business has an address; then the client is
+// renamed, and the business renamed and moved. Its link and its page still say
+// who it went to and from as they were, and a cheque goes where the business
+// is now. The business is put back as it was.
+console.log('\n  invoices — a sent invoice keeps who it went to and from');
+{
+	const run = Date.now().toString(36);
+	const name = `Write Check Sent To ${run}`;
+	const made = await call('POST', '/api/clients', { fields: { name } });
+	const slug = made.body?.slug;
+	const db = new pg.Client(database());
+	await db.connect();
+	const was = (await db.query('select trading_name, address, phone, email from operator')).rows[0];
+	// An address is a place Google confirms, so the business's is written here.
+	const at = { address: '512 E St, Marysville, CA 95901', phone: '(530) 555-0142' };
+	const moved = '1001 D St, Marysville, CA 95901';
+	await db.query("update operator set address = $1, phone = $2, email = 'office@kestrel.example'", [
+		at.address,
+		at.phone
+	]);
+	const userId = (await db.query('select id from "user" where email = $1', [email])).rows[0].id;
+	const number = `KEPT-${run}`;
+	const { id } = (
+		await db.query(
+			`insert into invoice (number, entity_id, created_by)
+			 values ($1, (select id from entity where slug = $2), $3) returning id`,
+			[number, slug, userId]
+		)
+	).rows[0];
+	await db.query(
+		`insert into invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount)
+		 values ($1, 1, 'service', 'Write check work', 1, 120, 120)`,
+		[id]
+	);
+	const sent = await call('POST', `/api/invoices/${id}/send`);
+	const token = String(sent.body?.link ?? '').split('/invoice/')[1];
+	const business = `${was.trading_name} ${run}`;
+	await check(
+		'its client is renamed after it went out',
+		'PATCH',
+		`/api/clients/${slug}`,
+		{ fields: { name: `${name} Renamed` } },
+		200
+	);
+	await check(
+		'and the business',
+		'PATCH',
+		'/api/settings',
+		{ fields: { trading_name: business } },
+		200
+	);
+	await db.query('update operator set address = $1, phone = null, email = null', [moved]);
+	const link = token ? await (await fetch(`${base}/invoice/${token}`)).text() : '';
+	const page = await (await fetch(`${base}/invoices/${id}`, { headers: { cookie } })).text();
+	const said = {
+		sent: sent.status === 201 && Boolean(token),
+		to: link.includes(`To ${name}<`) && !link.includes(`${name} Renamed`),
+		// Each in its own element, whatever class the page's styles give it.
+		from:
+			link.includes(`>${was.trading_name}</strong>`) &&
+			link.includes(`>${at.address}</span>`) &&
+			link.includes(`>${at.phone} · office@kestrel.example</span>`),
+		payTo: link.includes(`Pay by check to ${business}, ${moved}, with ${number} on it.`),
+		page: page.includes(`Sent to ${name}, now ${name} Renamed`)
+	};
+	const ok = Object.values(said).every(Boolean);
+	if (ok) passed++;
+	else failures.push(`a sent invoice keeps who it went to and from: ${JSON.stringify(said)}`);
+	console.log(
+		`  ${ok ? '✓' : '✗'} its link and page say who it went to and from as it was sent, and a cheque goes where the business is now`
+	);
+	await db.query('update operator set address = $1, phone = $2, email = $3', [
+		was.address,
+		was.phone,
+		was.email
+	]);
+	await check(
+		'the business takes its own name back',
+		'PATCH',
+		'/api/settings',
+		{ fields: { trading_name: was.trading_name } },
+		200
+	);
+	await db.end();
+}
+
 // A client's people: added on the client, changed on their own page, and one
 // of them sent the invoices. Who the client sent them to before is put back.
 console.log('\n  contacts — added to a client, changed on their own page, sent the invoices');
