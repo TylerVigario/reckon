@@ -7,7 +7,7 @@
  * a figure, and not on the way.
  */
 import { Decimal, Ratio } from '#lib/decimal.ts';
-import type { Terms } from '#lib/agreement-periods.ts';
+import { periodsThrough, type Terms } from '#lib/agreement-periods.ts';
 import { billedAmount, jobRate, priceOn, type Price, type ServiceTerms } from './pricing.ts';
 import { coveredPay, ruleOn, timePay, type Payee, type PayRule } from './pay.ts';
 
@@ -39,6 +39,10 @@ export type Agreement = Terms & {
 		/** Hours, or how many of a service charged each. */
 		included: string | null;
 		overage: 'bill' | 'no_charge' | 'deny' | null;
+		/** How many periods after its own what a capped period leaves unused can be drawn in; null, it lapses. */
+		carriesFor: number | null;
+		/** Whether a period draws on what it carried in before its own; null where nothing carries. */
+		carriedFirst: boolean | null;
 	}[];
 	periods: { id: string; periodStart: string; periodEnd: string; amount: string; given: boolean }[];
 };
@@ -90,28 +94,45 @@ export function agreementFor(
 	return best;
 }
 
+/** The order a pool is drawn in: the order the work was done, then entered. */
+const inOrderWorked = (x: Entry, y: Entry) =>
+	x.workedOn.localeCompare(y.workedOn) ||
+	x.createdAt.getTime() - y.createdAt.getTime() ||
+	(x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+
 /**
- * How much of each entry a retainer covers. A capped pool is drawn in the order
- * the work was done, within the charged period, so `entries` must hold every
- * entry of every period any of them falls in -- load.ts makes sure of it.
+ * How much of each entry a retainer covers, and what each capped pool that
+ * carries over had carried into the period `on` falls in, by
+ * `${agreement}:${service}`, in the pool's own count.
  *
- * A pool is counted as its service is charged. Hours of one charged by time:
- * an entry takes what is left, and what it could not is billed. How many of
- * one charged each, whose flat charge an hour of says nothing of: an entry is
- * one, covered whole while one is left and billed whole once none is.
+ * A capped pool is drawn in the order the work was done, within a charged
+ * period, so `entries` must hold every entry of every period any of them falls
+ * in -- and, for a pool that carries over, of every period before it --
+ * load.ts makes sure of it.
+ *
+ * A pool is counted as its service is charged. Hours of one charged by time,
+ * in seconds: an entry takes what is left, and what it could not is billed.
+ * How many of one charged each, whose flat charge an hour of says nothing of:
+ * an entry is one, covered whole while one is left and billed whole once none
+ * is.
+ *
+ * What a charged period leaves unused lapses as it ends, or, where its service
+ * carries over, can be drawn in the `carriesFor` periods after it -- counted
+ * charged or not -- before or after the period's own as `carriedFirst` says,
+ * the oldest first. A period not charged draws nothing and leaves nothing: its
+ * pool cannot be drawn until it is. Nothing carried outlives the agreement,
+ * since it has no periods after its end to be drawn in.
  */
-export function coverage(
-	entries: readonly Entry[],
-	agreements: readonly Agreement[]
-): Map<string, Coverage> {
-	const found = new Map<string, Coverage>();
-	type Drawn = { e: Entry; s: Agreement['services'][number]; c: Coverage };
-	const byPool = new Map<string, Drawn[]>();
+function draw(entries: readonly Entry[], agreements: readonly Agreement[], on: string | null) {
+	const covered = new Map<string, Coverage>();
+	type Drawn = { e: Entry; c: Coverage };
+	// Each capped pool's billable entries, by the charged period they fall in.
+	const drawing = new Map<string, Map<string, Drawn[]>>();
 
 	for (const e of entries) {
 		const hit = e.billable ? agreementFor(e, agreements) : null;
 		if (!hit) {
-			found.set(e.id, NONE);
+			covered.set(e.id, NONE);
 			continue;
 		}
 		const period = hit.a.periods.find(
@@ -124,36 +145,88 @@ export function coverage(
 			overage: hit.s.overage,
 			coveredSeconds: null
 		};
-		found.set(e.id, c);
+		covered.set(e.id, c);
 		if (hit.s.allotment === 'unlimited') c.coveredSeconds = e.seconds;
 		else if (period) {
-			const key = `${period.id}:${e.serviceId}`;
-			byPool.set(key, [...(byPool.get(key) ?? []), { e, s: hit.s, c }]);
+			const pool = `${hit.a.id}:${e.serviceId}`;
+			const byPeriod = drawing.get(pool) ?? new Map<string, Drawn[]>();
+			byPeriod.set(period.id, [...(byPeriod.get(period.id) ?? []), { e, c }]);
+			drawing.set(pool, byPeriod);
 		}
 	}
 
-	for (const drawn of byPool.values()) {
-		drawn.sort(
-			(x, y) =>
-				x.e.workedOn.localeCompare(y.e.workedOn) ||
-				x.e.createdAt.getTime() - y.e.createdAt.getTime() ||
-				(x.e.id < y.e.id ? -1 : x.e.id > y.e.id ? 1 : 0)
-		);
-		// What was drawn before, in the pool's own count: seconds, or entries.
-		let before = 0;
-		for (const { e, s, c } of drawn) {
+	const carried = new Map<string, number>();
+	const latest = entries.reduce((d, e) => (e.workedOn > d ? e.workedOn : d), on ?? '');
+	for (const a of agreements)
+		for (const s of a.services) {
+			if (s.allotment !== 'capped') continue;
+			const pool = `${a.id}:${s.serviceId}`;
+			const byPeriod = drawing.get(pool);
+			const life = s.carriesFor ?? 0;
+			if (!byPeriod && (life === 0 || on === null)) continue;
 			const included = Decimal.from(s.included ?? '0');
-			if (s.unit === 'each') {
-				c.coveredSeconds = included.cmp(before) > 0 ? e.seconds : 0;
-				before += 1;
-			} else {
-				const pool = Number(included.mul(3600).toBigInt());
-				c.coveredSeconds = Math.max(Math.min(e.seconds, pool - before), 0);
-				before += e.seconds;
-			}
+			const own = Number((s.unit === 'each' ? included : included.mul(3600)).toBigInt());
+			// Only a pool that carries over needs the periods not charged: they count
+			// towards the life of what it carries.
+			const periods =
+				life > 0
+					? periodsThrough(a, a.periods, latest)
+					: a.periods.map((p) => ({ start: p.periodStart, end: p.periodEnd, charged: p }));
+			let lots: { from: number; left: number }[] = [];
+			periods.forEach((p, i) => {
+				lots = lots.filter((l) => l.left > 0 && l.from + life >= i);
+				if (life > 0 && on !== null && p.start <= on && on <= p.end)
+					carried.set(
+						pool,
+						lots.reduce((n, l) => n + l.left, 0)
+					);
+				if (!p.charged) return;
+				const mine = { from: i, left: own };
+				const order = s.carriedFirst ? [...lots, mine] : [mine, ...lots];
+				const drawn = [...(byPeriod?.get(p.charged.id) ?? [])].sort((x, y) =>
+					inOrderWorked(x.e, y.e)
+				);
+				for (const { e, c } of drawn) {
+					if (s.unit === 'each') {
+						const from = order.find((x) => x.left >= 1);
+						if (from) from.left -= 1;
+						c.coveredSeconds = from ? e.seconds : 0;
+					} else {
+						let need = e.seconds;
+						for (const x of order) {
+							const took = Math.min(need, x.left);
+							x.left -= took;
+							need -= took;
+						}
+						c.coveredSeconds = e.seconds - need;
+					}
+				}
+				if (life > 0) lots.push(mine);
+			});
 		}
-	}
-	return found;
+	return { covered, carried };
+}
+
+/** How much of each entry a retainer covers (draw). */
+export function coverage(
+	entries: readonly Entry[],
+	agreements: readonly Agreement[]
+): Map<string, Coverage> {
+	return draw(entries, agreements, null).covered;
+}
+
+/**
+ * What each capped pool that carries over had carried into the period `on`
+ * falls in, by `${agreement}:${service}`: seconds, or how many of a service
+ * charged each. `entries` must hold every billable entry of every period
+ * before it (draw).
+ */
+export function carriedInto(
+	entries: readonly Entry[],
+	agreements: readonly Agreement[],
+	on: string
+): Map<string, number> {
+	return draw(entries, agreements, on).carried;
 }
 
 export type Context = {

@@ -5018,4 +5018,45 @@ $$, 'a sent invoice given the business''s new address');
 UPDATE entity SET name = 'Bluegill Accounting' WHERE id = '44444444-0000-4000-8000-000000000002';
 UPDATE operator SET trading_name = 'Kestrel Field Services', address = NULL, phone = NULL, email = NULL;
 
+\echo ''
+\echo '=== 68. what a capped period leaves unused lapses, or carries over for so many periods ==='
+
+-- The two-site client's own 2.5 hours lapse, as every cap's did. Carried over,
+-- they say for how many periods and which a period uses first, and only a cap
+-- carries anything.
+SELECT must_pass($$
+  UPDATE agreement_service SET carries_for = 2, carried_first = true
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000004'
+$$, 'a cap carried over two periods, what it carried in used first');
+
+SELECT must_pass($$
+  UPDATE agreement_service SET carried_first = false
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000004'
+$$, 'the same cap using its own first');
+
+SELECT refused_by($$
+  UPDATE agreement_service SET carries_for = 0
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000004'
+$$, 'agreement_service_carries_for_check', 'a carry-over of no periods');
+
+SELECT refused_by($$
+  UPDATE agreement_service SET carried_first = NULL
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000004'
+$$, 'only_a_cap_carries_over', 'a carry-over that does not say which is used first');
+
+SELECT refused_by($$
+  UPDATE agreement_service SET carries_for = NULL
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000004'
+$$, 'only_a_cap_carries_over', 'a cap that lapses yet says which is used first');
+
+SELECT refused_by($$
+  UPDATE agreement_service SET carries_for = 1, carried_first = true
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000001'
+$$, 'only_a_cap_carries_over', 'an unlimited allotment that carries over');
+
+SELECT must_pass($$
+  UPDATE agreement_service SET carries_for = NULL, carried_first = NULL
+   WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000004'
+$$, 'the cap lapsing again');
+
 \echo 'All guards hold.'

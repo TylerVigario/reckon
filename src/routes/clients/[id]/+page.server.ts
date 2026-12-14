@@ -1,4 +1,5 @@
 import { allotted } from '#lib/format.ts';
+import { besides } from '#lib/agreement/meter.ts';
 import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { sql, type NumericString } from 'kysely';
@@ -9,7 +10,7 @@ import { moneyPlaces } from '#lib/server/business.ts';
 import { TAX_ROUNDING } from '#lib/server/tax-rules.ts';
 import { findClient } from '#lib/server/find.ts';
 import { paymentsOf } from '#lib/server/client-payments.ts';
-import { loadAgreements, usedOf, usedThisPeriod } from '#lib/server/valuation/load.ts';
+import { loadAgreements, meterOf, meteredThisPeriod } from '#lib/server/valuation/load.ts';
 import { periodOn } from '#lib/agreement-periods.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import type { PageServerLoad } from './$types';
@@ -120,22 +121,24 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	// Each running agreement -- the client's, and each site's -- with its period
 	// under way's use against what it covers (#lib/agreement-periods), counted
 	// as each service is charged: "Help desk 1.25 hr of unlimited", "Network
-	// assessment 1 time of 2 times". Every entry counts against the agreement it
-	// falls under, billable or not.
+	// assessment 1 time of 2 times". Billable work counts against what it
+	// covers; what it carried in, and work not billable, are said beside it
+	// (#lib/agreement/meter).
 	const [agreements, services] = await Promise.all([
 		loadAgreements(db, [id]),
 		db.selectFrom('service').select(['id', 'name']).execute()
 	]);
-	const used = await usedThisPeriod(db, agreements, today);
+	const metered = await meteredThisPeriod(db, agreements, today);
 	const nameOf = new Map(services.map((s) => [s.id, s.name]));
 	const coverOf = (agreementId: string) => {
 		const a = agreements.find((x) => x.id === agreementId)!;
-		const mine = used.get(a.id);
+		const mine = metered.get(a.id);
 		const parts = a.services
 			.map((s) => {
 				const of = s.allotment === 'unlimited' ? 'unlimited' : allotted(s.included ?? '0', s.unit);
-				const text = mine
-					? `${allotted(usedOf(mine.get(s.serviceId), s.unit), s.unit)} of ${of}`
+				const m = mine ? meterOf(s, mine.get(s.serviceId)) : null;
+				const text = m
+					? [`${allotted(m.used, s.unit)} of ${of}`, ...besides(m, s.unit)].join(' · ')
 					: of;
 				return { name: nameOf.get(s.serviceId) ?? '', text };
 			})

@@ -16,14 +16,24 @@
 	 */
 	let { data }: PageProps = $props();
 
-	/** Usage, read against what the allotment allows, as its service is counted. */
+	/**
+	 * Usage, read against what the allotment allows, as its service is counted:
+	 * billable work against the cap, what it carried in, what is left, and work
+	 * not billable apart (#lib/agreement/meter).
+	 */
 	const usage = (m: (typeof data.rows)[number]['services'][number]) => {
 		const of = (v: string | null) => allotted(v, m.unit);
-		return m.allotment === 'unlimited'
-			? `${of(m.used)} used of unlimited`
-			: m.allotment === 'capped'
-				? `${of(m.used)} used of ${of(m.cap)} · ${of(m.left)} left`
-				: `${of(m.used)} used, nothing included`;
+		const [carried, free] = [
+			m.carried === null ? [] : [`${of(m.carried)} carried in`],
+			m.free === null ? [] : [`${of(m.free)} not billable`]
+		];
+		return (
+			m.allotment === 'unlimited'
+				? [`${of(m.used)} used of unlimited`, ...free]
+				: m.allotment === 'capped'
+					? [`${of(m.used)} used of ${of(m.cap)}`, ...carried, `${of(m.left)} left`, ...free]
+					: [`${of(m.used)} used, nothing included`, ...free]
+		).join(' · ');
 	};
 </script>
 

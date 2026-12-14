@@ -1702,12 +1702,22 @@
        "",
        "overage",
        "bill|no_charge|deny · capped only"
+      ],
+      [
+       "",
+       "carries_for",
+       "smallint · periods · null = lapses"
+      ],
+      [
+       "",
+       "carried_first",
+       "bool · carries over only"
       ]
      ]
     }
    ],
    "notes": [
-    "With site_id empty the agreement is the client's; with it set, it is that site's and comes first for work there. A client may hold one of its own, one per site, or both. Of two for the same place, the one that started later covers an hour, so a renewal takes over from its first day; two starting the same day may not cover the same service, which would leave nothing to choose between them.  No allotment is assumed: each agreement states its own, and what it includes is shared by every site the agreement reaches, so the meter belongs to the agreement.  Past the allotment an hour bills at the going rate, to the service's increment, or is not charged, or is refused.  A retainer meters its use, and an unlimited one shows no cap.  A period is charged when it begins, and can be given: covered, charged nothing, on purpose.  agreement_service lists what an agreement covers, service by service, each with its own allotment. Any service charged by the hour or each can be put on a retainer, and one the agreement does not list bills as usual. A trip's own cannot: a retainer covers time entered, and a trip bills its own.  A capped pool is counted as its service is charged: hours, or how many of one charged each, every entry one and covered or billed whole. It is drawn in the order the work was done, within an agreement_period — a charged period. What it covers bills nothing and is paid as a share of that period's charge."
+    "With site_id empty the agreement is the client's; with it set, it is that site's and comes first for work there. A client may hold one of its own, one per site, or both. Of two for the same place, the one that started later covers an hour, so a renewal takes over from its first day; two starting the same day may not cover the same service, which would leave nothing to choose between them.  No allotment is assumed: each agreement states its own, and what it includes is shared by every site the agreement reaches, so the meter belongs to the agreement.  Past the allotment an hour bills at the going rate, to the service's increment, or is not charged, or is refused.  A retainer meters the billable work it covers, and an unlimited one shows no cap. Work not billable draws nothing and is metered apart.  A period is charged when it begins, and can be given: covered, charged nothing, on purpose.  agreement_service lists what an agreement covers, service by service, each with its own allotment. Any service charged by the hour or each can be put on a retainer, and one the agreement does not list bills as usual. A trip's own cannot: a retainer covers time entered, and a trip bills its own.  A capped pool is counted as its service is charged: hours, or how many of one charged each, every entry one and covered or billed whole. It is drawn in the order the work was done, within an agreement_period — a charged period. What it leaves unused lapses when the period ends, or carries over for so many periods after it, drawn before or after a period's own as carried_first says; what is carried lapses when the agreement ends. What it covers bills nothing and is paid as a share of the charge of the period the work was done in."
    ]
   },
   {

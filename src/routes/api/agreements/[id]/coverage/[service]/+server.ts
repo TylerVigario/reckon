@@ -13,8 +13,9 @@ import { readFields } from '#lib/json.ts';
  * covering the service if it was not, changing the allotment if it was --
  * and DELETE stops covering it, so its work is billed again.
  *
- * Whole, because the allotment is one decision: a cap is what it includes and
- * what happens past it, or it is unlimited and has neither. What it includes
+ * Whole, because the allotment is one decision: a cap is what it includes,
+ * what happens past it and to what a period leaves unused, or it is unlimited
+ * and has none of them. What it includes
  * is counted as the service is charged -- hours, or how many of one charged
  * each -- so the service is read first. A trip's own service is not covered
  * at all -- one charged by the mile, or Drive time: an agreement covers time
@@ -54,7 +55,9 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 		const allotment = {
 			allotment: String(values.allotment) as Allotment,
 			included: values.included === null ? null : String(values.included),
-			overage: values.overage === null ? null : (String(values.overage) as Overage)
+			overage: values.overage === null ? null : (String(values.overage) as Overage),
+			carries_for: values.carries_for === null ? null : Number(values.carries_for),
+			carried_first: values.carried_first === null ? null : values.carried_first === true
 		};
 		await asUser(locals.user!.id, (tx) =>
 			tx
@@ -64,7 +67,9 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 					oc.columns(['agreement_id', 'service_id']).doUpdateSet((eb) => ({
 						allotment: eb.ref('excluded.allotment'),
 						included: eb.ref('excluded.included'),
-						overage: eb.ref('excluded.overage')
+						overage: eb.ref('excluded.overage'),
+						carries_for: eb.ref('excluded.carries_for'),
+						carried_first: eb.ref('excluded.carried_first')
 					}))
 				)
 				.execute()

@@ -38,3 +38,42 @@ describe('an allotment', () => {
 		expect([values.included, values.overage]).toEqual([null, null]);
 	});
 });
+
+describe('what a period leaves unused', () => {
+	const cap = { allotment: 'capped', included: '4', overage: 'bill' };
+
+	it('lapses when nothing is said, and what was sent of which goes first is dropped', () => {
+		const { values, errors } = readCoverage({ ...cap, carried_first: 'true' }, 'hour');
+		expect(errors).toEqual({});
+		expect([values.carries_for, values.carried_first]).toEqual([null, null]);
+	});
+
+	it('carries over for a whole number of periods, at least one', () => {
+		const { values, errors } = readCoverage(
+			{ ...cap, carries_for: '2', carried_first: 'false' },
+			'hour'
+		);
+		expect(errors).toEqual({});
+		expect([values.carries_for, values.carried_first]).toEqual([2, false]);
+		expect(
+			readCoverage({ ...cap, carries_for: '0', carried_first: 'true' }, 'hour').errors
+		).toHaveProperty('carries_for');
+		expect(
+			readCoverage({ ...cap, carries_for: '1.5', carried_first: 'true' }, 'hour').errors
+		).toHaveProperty('carries_for');
+	});
+
+	it('says which a period uses first when it carries over', () => {
+		expect(readCoverage({ ...cap, carries_for: '1' }, 'hour').errors).toEqual({
+			carried_first: 'Which a period uses first: what it carried in, or its own.'
+		});
+	});
+
+	it('unlimited carries nothing, whatever was sent', () => {
+		const { values } = readCoverage(
+			{ allotment: 'unlimited', carries_for: '3', carried_first: 'true' },
+			'hour'
+		);
+		expect([values.carries_for, values.carried_first]).toEqual([null, null]);
+	});
+});

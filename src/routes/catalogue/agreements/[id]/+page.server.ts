@@ -1,14 +1,15 @@
 import { Decimal } from '#lib/decimal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { businessToday } from '#lib/server/calendar.ts';
-import { loadAgreements, usedOf, usedThisPeriod } from '#lib/server/valuation/load.ts';
+import { loadAgreements, meterOf, meteredThisPeriod } from '#lib/server/valuation/load.ts';
 import type { PageServerLoad } from './$types';
 
 /**
  * An agreement's Covers tab: each service it covers, its allotment, and what
  * of its period under way fell under it (#lib/agreement-periods) -- at its
  * site, or for a client's agreement, anywhere a site's own does not reach --
- * counted as the service is charged: hours, or how many of one charged each.
+ * counted as the service is charged: hours, or how many of one charged each,
+ * billable work against the cap and the rest apart, with what it carried in.
  * And the services it could cover besides -- not a trip's own, one charged
  * by the mile or Drive time, which trips bill -- with what each is charged
  * by, which is what a cap of it counts. Without a period under way, ended or not
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 			.orderBy('name')
 			.execute()
 	]);
-	const used = (await usedThisPeriod(db, theirs, businessToday())).get(agreement.id);
+	const metered = (await meteredThisPeriod(db, theirs, businessToday())).get(agreement.id);
 	const names = new Map(services.map((s) => [s.id, s.name]));
 	const mine = theirs.find((a) => a.id === agreement.id)!;
 	const missing = mine.services.filter((s) => !names.has(s.serviceId)).map((s) => s.serviceId);
@@ -47,11 +48,13 @@ export const load: PageServerLoad = async ({ parent }) => {
 			allotment: s.allotment,
 			included: s.included,
 			overage: s.overage,
+			carries_for: s.carriesFor,
+			carried_first: s.carriedFirst,
 			pooled:
 				s.allotment === 'capped'
 					? Decimal.from(s.included ?? '0').toFixed(s.unit === 'each' ? 0 : 2)
 					: null,
-			used: used ? usedOf(used.get(s.serviceId), s.unit) : null
+			meter: metered ? meterOf(s, metered.get(s.serviceId)) : null
 		}))
 		.sort((x, y) => (x.service < y.service ? -1 : x.service > y.service ? 1 : 0));
 	return {
