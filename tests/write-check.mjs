@@ -2305,6 +2305,22 @@ console.log('\n  retainers — what a period leaves unused can carry over');
 			{ fields: { ...cap, carries_for: '1', carried_first: 'true' } },
 			200
 		);
+		await check(
+			'covered help desk for it pays 10% of what a month charged',
+			'POST',
+			`/api/services/${helpDesk}/rules`,
+			{
+				fields: {
+					user_id: myId,
+					entity_id: client,
+					pays_for: 'covered_time',
+					method: 'percent',
+					amount: '10',
+					effective_from: lastStarts
+				}
+			},
+			(r) => r.status === 200 || r.status === 201
+		);
 		const db = new pg.Client(database());
 		await db.connect();
 		// Nothing in the app charges a period yet (#256): both are written here.
@@ -2338,15 +2354,16 @@ console.log('\n  retainers — what a period leaves unused can carry over');
 
 		// Last month used 1 of its 4 and carried 3: this month's 6 are covered by
 		// those and 3 of its own, so nothing past them is billed. Lapsing, 2
-		// would have been, at $60.
+		// would have been, at $60. All 6 are paid from this month's $200.
 		const metered = await rowOf('/reports/retainers', name);
 		said(
 			metered.includes(
 				'6.00 hr used of 4.00 hr · 3.00 hr carried in · 1.00 hr left · 0.50 hr not billable'
 			) &&
 				metered.includes('$200.00') &&
-				!metered.includes('$320.00'),
-			'the meter counts what last month carried in, bills nothing past both, and shows work not billable apart',
+				!metered.includes('$320.00') &&
+				metered.includes('6.00 hr, 100% of the covered time · $20.00 for it'),
+			'the meter counts what last month carried in, bills nothing past both, pays all of it from this month’s charge, and shows work not billable apart',
 			metered
 		);
 		const covers = textOf(
