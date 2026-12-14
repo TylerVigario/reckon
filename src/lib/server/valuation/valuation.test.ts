@@ -9,6 +9,7 @@ import { billedAmount, jobRate, priceOn, type Price, type ServiceTerms } from '.
 import { coveredPay, ruleOn, timePay, vehiclePay, type PayRule } from './pay.ts';
 import {
 	agreementFor,
+	carriedInto,
 	coverage,
 	worth,
 	type Agreement,
@@ -287,7 +288,9 @@ describe('a retainer pays a share of itself, split by the hours each spent', () 
 					unit: 'hour',
 					allotment: 'unlimited',
 					included: null,
-					overage: null
+					overage: null,
+					carriesFor: null,
+					carriedFirst: null
 				}
 			],
 			periods: [
@@ -314,7 +317,9 @@ describe('a retainer pays a share of itself, split by the hours each spent', () 
 					unit: 'hour',
 					allotment: 'capped',
 					included: '1.5',
-					overage: 'bill'
+					overage: 'bill',
+					carriesFor: null,
+					carriedFirst: null
 				}
 			],
 			periods: [
@@ -341,7 +346,9 @@ describe('a retainer pays a share of itself, split by the hours each spent', () 
 					unit: 'hour',
 					allotment: 'unlimited',
 					included: null,
-					overage: null
+					overage: null,
+					carriesFor: null,
+					carriedFirst: null
 				}
 			],
 			periods: [
@@ -595,7 +602,9 @@ describe("a site's own agreement comes before the client's", () => {
 					unit: 'hour',
 					allotment: 'capped',
 					included: '2.50',
-					overage: 'bill'
+					overage: 'bill',
+					carriesFor: null,
+					carriedFirst: null
 				}
 			],
 			periods: []
@@ -614,7 +623,9 @@ describe("a site's own agreement comes before the client's", () => {
 					unit: 'hour',
 					allotment: 'capped',
 					included: '1.00',
-					overage: 'bill'
+					overage: 'bill',
+					carriesFor: null,
+					carriedFirst: null
 				}
 			],
 			periods: []
@@ -652,7 +663,7 @@ describe("a site's own agreement comes before the client's", () => {
 			coveredSeconds: 0
 		});
 	});
-	it('but the meter counts it against the agreement it falls under', () => {
+	it('but falls under the agreement, for its meter to show apart', () => {
 		const e = entry({
 			entityId: CLIENT,
 			siteId: 's-two',
@@ -704,14 +715,18 @@ describe('a cap counts what its service charges by', () => {
 					unit: 'each',
 					allotment: 'capped',
 					included: '2',
-					overage: 'bill'
+					overage: 'bill',
+					carriesFor: null,
+					carriedFirst: null
 				},
 				{
 					serviceId: 'helpdesk',
 					unit: 'hour',
 					allotment: 'capped',
 					included: '1.00',
-					overage: 'bill'
+					overage: 'bill',
+					carriesFor: null,
+					carriedFirst: null
 				}
 			],
 			periods: [
@@ -828,6 +843,132 @@ describe('work not billed earns nothing, and pays by its rule', () => {
 		expect(w.billed).toBeNull();
 		expect(money(w.earned)).toBe('0.00');
 		expect(money(w.paid)).toBe('20.00');
+	});
+});
+
+describe('what a period leaves unused can carry over', () => {
+	const CLIENT = 'e-carried';
+	const H = 3600;
+	const month = (id: string, start: string, end: string) => ({
+		id,
+		periodStart: start,
+		periodEnd: end,
+		amount: '200.00',
+		given: false
+	});
+	const SEP = month('p-sep', '2026-09-01', '2026-09-30');
+	const OCT = month('p-oct', '2026-10-01', '2026-10-31');
+	const NOV = month('p-nov', '2026-11-01', '2026-11-30');
+	// $200 a month for 4 hours of help desk, past them billed, what is left
+	// carried into the next month and used before the month's own.
+	const retainer = (
+		over: Partial<Agreement['services'][number]> = {},
+		terms: Partial<Agreement> = {}
+	): Agreement[] => [
+		{
+			id: 'a-carried',
+			entityId: CLIENT,
+			siteId: null,
+			startsOn: '2026-09-01',
+			endsOn: null,
+			interval: 'monthly',
+			anchorDay: 1,
+			services: [
+				{
+					serviceId: 'helpdesk',
+					unit: 'hour',
+					allotment: 'capped',
+					included: '4.00',
+					overage: 'bill',
+					carriesFor: 1,
+					carriedFirst: true,
+					...over
+				}
+			],
+			periods: [SEP, OCT, NOV],
+			...terms
+		}
+	];
+	const call = (workedOn: string, hours: number, over: Partial<Entry> = {}) =>
+		entry({ entityId: CLIENT, serviceId: 'helpdesk', workedOn, seconds: hours * H, ...over });
+	const into = (es: Entry[], agreements: Agreement[], on: string) =>
+		carriedInto(es, agreements, on).get('a-carried:helpdesk');
+
+	it("uses what it carried in before the month's own, as said, or after", () => {
+		// September uses 1 of its 4 and carries 3; October uses 2.
+		const es = [call('2026-09-10', 1), call('2026-10-10', 2)];
+		// Carried in first: October's 2 come of September's 3, and its own 4 carry on.
+		expect(into(es, retainer(), '2026-11-05')).toBe(4 * H);
+		// Its own first: October's 2 come of its own, and September's 3 lapse.
+		expect(into(es, retainer({ carriedFirst: false }), '2026-11-05')).toBe(2 * H);
+	});
+
+	it('covers what the month has and carried in, and bills past both', () => {
+		const es = [call('2026-09-10', 1), call('2026-10-10', 8)];
+		const c = coverage(es, retainer());
+		expect(c.get(es[1].id)!.coveredSeconds).toBe(7 * H);
+	});
+
+	it('lapses once the months it carries for have gone, used or not', () => {
+		const es = [call('2026-09-10', 1)];
+		// Carried for one month: September's 3 reach October only.
+		expect(into(es, retainer(), '2026-10-05')).toBe(3 * H);
+		expect(into(es, retainer(), '2026-11-05')).toBe(4 * H);
+		// For two, they reach November as well, beside October's own 4.
+		expect(into(es, retainer({ carriesFor: 2 }), '2026-11-05')).toBe(7 * H);
+	});
+
+	it('a cap that lapses carries nothing', () => {
+		const lapses = retainer({ carriesFor: null, carriedFirst: null });
+		const es = [call('2026-09-10', 1), call('2026-10-10', 6)];
+		expect(carriedInto(es, lapses, '2026-10-05').size).toBe(0);
+		expect(coverage(es, lapses).get(es[1].id)!.coveredSeconds).toBe(4 * H);
+	});
+
+	it('nothing carried outlives the agreement', () => {
+		const ended = retainer({ carriesFor: 2 }, { endsOn: '2026-10-31' });
+		const es = [call('2026-09-10', 1)];
+		expect(into(es, ended, '2026-10-05')).toBe(3 * H);
+		expect(into(es, ended, '2026-11-05')).toBeUndefined();
+	});
+
+	it('a month not charged draws nothing and leaves nothing, but counts towards the life', () => {
+		const gap = retainer({ carriesFor: 2 }, { periods: [SEP, NOV] });
+		const es = [call('2026-09-10', 1), call('2026-10-10', 2)];
+		expect(coverage(es, gap).get(es[1].id)!.coveredSeconds).toBeNull();
+		// September's 3, its second month the last; October left nothing.
+		expect(into(es, gap, '2026-11-05')).toBe(3 * H);
+		expect(into(es, gap, '2026-12-05')).toBe(4 * H);
+	});
+
+	it('a service charged each carries how many', () => {
+		const visits = retainer({ unit: 'each', included: '2' });
+		const es = [
+			call('2026-09-10', 1),
+			call('2026-10-02', 1),
+			call('2026-10-09', 1),
+			call('2026-10-16', 1),
+			call('2026-10-23', 1)
+		];
+		const c = coverage(es, visits);
+		expect(es.slice(1).map((e) => c.get(e.id)!.coveredSeconds)).toEqual([H, H, H, 0]);
+		expect(into(es, visits, '2026-11-05')).toBe(0);
+	});
+
+	it('an hour carried in is paid from the charge of the month it is worked in', () => {
+		const es = [call('2026-09-10', 1), call('2026-10-10', 3), call('2026-10-20', 3)];
+		const w = worth(es, {
+			services: new Map([['helpdesk', hourly('helpdesk')]]),
+			prices: [price('helpdesk', '60.00')],
+			rules: [],
+			people: PEOPLE,
+			agreements: retainer(),
+			places: CENTS
+		});
+		// September's $200 is its one hour's, whatever October drew on after.
+		expect(money(w.get(es[0].id)!.earned)).toBe('200.00');
+		// October's 6 hours, 3 of them carried in, share October's $200.
+		expect(es.slice(1).map((e) => money(w.get(e.id)!.earned))).toEqual(['100.00', '100.00']);
 	});
 });
 

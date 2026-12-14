@@ -2063,10 +2063,10 @@ console.log('\n  retainers — metered over a period of their own');
 			console.log(`  ${ok ? '✓' : '✗'} ${label}`);
 		};
 		said(
-			metered.includes('2.50 hr used of 6.00 hr · 3.50 hr left') &&
+			metered.includes('0.00 hr used of 6.00 hr · 6.00 hr left · 2.50 hr not billable') &&
 				metered.includes('so far') &&
 				metered.includes('Not charged yet'),
-			'the meter reads both months against the quarter’s six hours, so far, not charged yet',
+			'the meter reads both months under the quarter, so far, not charged yet, and work not billable apart from its six hours',
 			metered
 		);
 		said(
@@ -2080,7 +2080,7 @@ console.log('\n  retainers — metered over a period of their own');
 		).text();
 		const head = (running.split('id="running-h"')[1] ?? '').split('class="box-row')[0];
 		said(
-			listed.includes('Help desk · 2.50 hr used this quarter of 6.00 hr') &&
+			listed.includes('Help desk · 0.00 hr used this quarter of 6.00 hr · 2.50 hr not billable') &&
 				listed.includes('$300.00 a quarter') &&
 				textOf(head).includes('$300.00 a quarter'),
 			'the catalogue says the quarter’s use, and counts its charge as a quarter’s',
@@ -2088,7 +2088,7 @@ console.log('\n  retainers — metered over a period of their own');
 		);
 		const overview = await rowOf('/clients/pinecrest-insurance', '$300.00');
 		said(
-			overview.includes('This quarter: Help desk 2.50 hr of 6.00 hr') &&
+			overview.includes('This quarter: Help desk 0.00 hr of 6.00 hr · 2.50 hr not billable') &&
 				overview.includes('a quarter'),
 			'and so does the client’s Overview',
 			overview
@@ -2220,6 +2220,173 @@ console.log('\n  retainers — a cap counts what its service charges by');
 			overview
 		);
 		await check('the agreement is removed', 'DELETE', `/api/agreements/${month}`, undefined, 200);
+	}
+}
+
+console.log('\n  retainers — what a period leaves unused can carry over');
+{
+	const textOf = (/** @type {string} */ html) =>
+		[...html.matchAll(/>([^<]*)/g)]
+			.map((m) => m[1])
+			.join(' ')
+			.replace(/\s+/g, ' ');
+	const rowOf = async (/** @type {string} */ path, /** @type {string} */ who) =>
+		textOf(
+			(await (await fetch(`${base}${path}`, { headers: { cookie } })).text())
+				.split('class="box-row')
+				.find((r) => r.includes(who)) ?? ''
+		);
+	const said = (
+		/** @type {boolean} */ ok,
+		/** @type {string} */ label,
+		/** @type {string} */ got
+	) => {
+		if (ok) passed++;
+		else failures.push(`${label}: ${got}`);
+		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+	};
+	const form = await (
+		await fetch(`${base}/catalogue/agreements/new`, { headers: { cookie } })
+	).text();
+	const today = /id="a-starts"[^>]*?value="(\d{4}-\d{2}-\d{2})"/.exec(form)?.[1];
+	const helpDesk = optionsOf(manual, 'm-service').find((x) => x.label === 'Help desk')?.id;
+	const name = `Write Check Carried ${Date.now().toString(36)}`;
+	const made = await call('POST', '/api/clients', { fields: { name } });
+	const client = made.body?.id;
+	if (!today || !helpDesk || !client || !myId) {
+		failures.push(`carry-over: nothing to carry with (${today} ${helpDesk} ${client} ${myId})`);
+	} else {
+		// Last month and this one, each charged $200 for four hours.
+		const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+		const day = (/** @type {number} */ month, /** @type {number} */ d) =>
+			new Date(Date.UTC(y, month, d)).toISOString().slice(0, 10);
+		const [lastStarts, lastEnds, thisStarts, thisEnds] = [
+			day(m - 2, 1),
+			day(m - 1, 0),
+			day(m - 1, 1),
+			day(m, 0)
+		];
+		const agreement = (
+			await check(
+				'a monthly agreement from the first of last month',
+				'POST',
+				'/api/agreements',
+				{
+					fields: {
+						entity_id: client,
+						price: '200.00',
+						billing_interval: 'monthly',
+						starts_on: lastStarts
+					}
+				},
+				201
+			)
+		).body?.id;
+		const cover = `/api/agreements/${agreement}/coverage/${helpDesk}`;
+		const cap = { allotment: 'capped', included: '4', overage: 'bill' };
+		await check(
+			'a carry-over of no months is refused',
+			'PUT',
+			cover,
+			{ fields: { ...cap, carries_for: '0', carried_first: 'true' } },
+			(r) => r.status === 400 && Boolean(r.body?.errors?.carries_for)
+		);
+		await check(
+			'and one that does not say which is used first',
+			'PUT',
+			cover,
+			{ fields: { ...cap, carries_for: '1' } },
+			(r) => r.status === 400 && Boolean(r.body?.errors?.carried_first)
+		);
+		await check(
+			'four hours a month, what is left carried into the next and used first',
+			'PUT',
+			cover,
+			{ fields: { ...cap, carries_for: '1', carried_first: 'true' } },
+			200
+		);
+		const db = new pg.Client(database());
+		await db.connect();
+		// Nothing in the app charges a period yet (#256): both are written here.
+		await db.query(
+			`insert into agreement_period (agreement_id, period_start, period_end, amount)
+			 values ($1, $2, $3, 200), ($1, $4, $5, 200)`,
+			[agreement, lastStarts, lastEnds, thisStarts, thisEnds]
+		);
+		for (const [worked_on, minutes, billable] of /** @type {[string, number, boolean][]} */ ([
+			[`${lastStarts.slice(0, 8)}15`, 60, true],
+			[today, 360, true],
+			[today, 30, false]
+		]))
+			await check(
+				`${minutes} minutes of help desk on ${worked_on}${billable ? '' : ', not billable,'} falls under it`,
+				'POST',
+				'/api/time',
+				{
+					...entry,
+					client_uuid: crypto.randomUUID(),
+					worked_on,
+					minutes,
+					billable,
+					worked_by: myId,
+					entity_id: client,
+					service_id: helpDesk,
+					note: 'write-check: what a month leaves carried into the next'
+				},
+				200
+			);
+
+		// Last month used 1 of its 4 and carried 3: this month's 6 are covered by
+		// those and 3 of its own, so nothing past them is billed. Lapsing, 2
+		// would have been, at $60.
+		const metered = await rowOf('/reports/retainers', name);
+		said(
+			metered.includes(
+				'6.00 hr used of 4.00 hr · 3.00 hr carried in · 1.00 hr left · 0.50 hr not billable'
+			) &&
+				metered.includes('$200.00') &&
+				!metered.includes('$320.00'),
+			'the meter counts what last month carried in, bills nothing past both, and shows work not billable apart',
+			metered
+		);
+		const covers = textOf(
+			await (
+				await fetch(`${base}/catalogue/agreements/${agreement}`, { headers: { cookie } })
+			).text()
+		);
+		said(
+			covers.includes(
+				'4.00 hr a month across its sites, then billed; unused carries into the next month, used before the month’s own · 6.00 hr used this month · 3.00 hr carried in · 0.50 hr not billable'
+			),
+			'its Covers tab says what is left carries over, and what it carried in',
+			covers
+		);
+		const overview = await rowOf(`/clients/${made.body?.slug}`, '$200.00');
+		said(
+			overview.includes('Help desk 6.00 hr of 4.00 hr · 3.00 hr carried in · 0.50 hr not billable'),
+			'and so does the client’s Overview',
+			overview
+		);
+
+		await check(
+			'made unlimited, it carries nothing, whatever was sent',
+			'PUT',
+			cover,
+			{ fields: { allotment: 'unlimited', carries_for: '2', carried_first: 'true' } },
+			200
+		);
+		const row = (
+			await db.query(
+				'select carries_for, carried_first from agreement_service where agreement_id = $1',
+				[agreement]
+			)
+		).rows[0];
+		said(
+			row?.carries_for === null && row?.carried_first === null,
+			'and its row says nothing of carrying over',
+			JSON.stringify(row)
+		);
+		await db.end();
 	}
 }
 

@@ -330,7 +330,9 @@ T["agreement"] = [("","billing_interval","weekly|monthly|quarterly|annually"),
 T["agreement_service"] = [("PK","id","uuid"),("FK","agreement_id","uuid"),
     ("FK","service_id","uuid · once per agreement"),("","allotment","capped | unlimited"),
     ("","included","numeric · capped only"),
-    ("","overage","bill|no_charge|deny · capped only")]
+    ("","overage","bill|no_charge|deny · capped only"),
+    ("","carries_for","smallint · periods · null = lapses"),
+    ("","carried_first","bool · carries over only")]
 T["agreement_period"] = [("PK","id","uuid"),("FK","agreement_id","uuid"),
     ("","period_start","date"),("","period_end","date"),
     ("","amount","numeric · as charged"),("","given","bool · charged nothing, on purpose")]
@@ -830,7 +832,8 @@ c += [note("n6", "With site_id empty the agreement is the client's; with it set,
                  "belongs to the agreement.\n\n"
                  "Past the allotment an hour bills at the going rate, to the service's "
                  "increment, or is not charged, or is refused.\n\n"
-                 "A retainer meters its use, and an unlimited one shows no cap.\n\n"
+                 "A retainer meters the billable work it covers, and an unlimited one "
+                 "shows no cap. Work not billable draws nothing and is metered apart.\n\n"
                  "A period is charged when it begins, and can be given: covered, charged"
                  " nothing, on purpose.\n\n"
                  "agreement_service lists what an agreement covers, service by service, "
@@ -841,8 +844,11 @@ c += [note("n6", "With site_id empty the agreement is the client's; with it set,
                  "A capped pool is counted as its service is charged: hours, or how many"
                  " of one charged each, every entry one and covered or billed whole. It "
                  "is drawn in the order the work was done, within an agreement_period —"
-                 " a charged period. What it covers bills nothing and is paid as a share"
-                 " of that period's charge.",
+                 " a charged period. What it leaves unused lapses when the period ends,"
+                 " or carries over for so many periods after it, drawn before or after "
+                 "a period's own as carried_first says; what is carried lapses when the "
+                 "agreement ends. What it covers bills nothing and is paid as a share"
+                 " of the charge of the period the work was done in.",
            880, 470, 700, 560)]
 files.append(write("06-agreements.drawio", "Agreements", c, 1620, 1060))
 

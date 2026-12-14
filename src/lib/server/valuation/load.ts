@@ -8,6 +8,7 @@ import type { DB } from '../db/database.ts';
 import { type Reader } from '../db/index.ts';
 import {
 	agreementFor,
+	carriedInto,
 	worth,
 	type Agreement,
 	type Context,
@@ -132,7 +133,9 @@ export async function loadAgreements(
 						'sv.unit',
 						's.allotment',
 						eb.cast<string | null>('s.included', 'text').as('included'),
-						's.overage'
+						's.overage',
+						's.carries_for as carriesFor',
+						's.carried_first as carriedFirst'
 					])
 					.whereRef('s.agreement_id', '=', 'agreement.id')
 			).as('services'),
@@ -157,11 +160,12 @@ export async function loadAgreements(
 
 /**
  * The entries that fell under each agreement within its window, keyed by the
- * agreement: an agreement given no window has none. Every hour counts against
- * the agreement it falls under -- its site's, or its client's where the site
- * has none of its own -- billable or not: a meter shows use, not charge.
- * `agreements` must hold all of their clients' agreements, so the site's can
- * win over the client's.
+ * agreement: an agreement given no window has none. Every hour falls under the
+ * agreement it would be covered by -- its site's, or its client's where the
+ * site has none of its own -- billable or not, so the meter can show work not
+ * billable as well, apart from what counts against the cap. `agreements` must
+ * hold all of their clients' agreements, so the site's can win over the
+ * client's.
  */
 export async function fellUnder(
 	r: Reader,
@@ -198,55 +202,165 @@ export async function fellUnder(
 }
 
 /**
+ * Where a pool that carries over starts drawing from: the first day of the
+ * agreement's first charged period, since a period not charged leaves nothing
+ * to carry. Null for an agreement nothing of which carries over, or that has
+ * charged nothing.
+ */
+function carriesFrom(a: Agreement): string | null {
+	if (!a.services.some((s) => s.allotment === 'capped' && s.carriesFor !== null)) return null;
+	return a.periods.reduce<string | null>(
+		(d, p) => (d === null || p.periodStart < d ? p.periodStart : d),
+		null
+	);
+}
+
+/**
  * What fell under an agreement of one service: its seconds, and how many
  * entries -- what a cap of one charged each counts.
  */
 export type Used = { seconds: number; entries: number };
 
-/**
- * What was used, as a cap of the service counts it (#lib/format allotted):
- * hours to the hundredth, or how many entries of one charged each.
- */
-export const usedOf = (u: Used | undefined, unit: Agreement['services'][number]['unit']) =>
-	unit === 'each' ? String(u?.entries ?? 0) : hoursOf(u?.seconds ?? 0);
+/** One service of an agreement over a period, as its meter shows it. */
+export type Metered = {
+	/** Billable work: what counts against what the agreement covers. */
+	used: Used;
+	/** Work not billable: charged to nobody, so it draws on nothing, and is shown apart. */
+	free: Used;
+	/**
+	 * What earlier periods left a capped pool that carries over, in its count:
+	 * seconds, or how many of a service charged each. Null where nothing carries.
+	 */
+	carried: number | null;
+};
 
 /**
- * What the period under way of each of these agreements has used
- * (#lib/agreement-periods), by agreement and then by service. An agreement
- * with no period under way -- ended, or not started -- has none. Every entry
- * counts, as fellUnder counts it.
+ * What each of these agreements' services came to in the agreement's window,
+ * by agreement and then by service: an agreement given no window has none.
+ * `agreements` must hold all of their clients' agreements (fellUnder).
  */
-export async function usedThisPeriod(
+export async function metered(
+	r: Reader,
+	agreements: readonly Agreement[],
+	windows: ReadonlyMap<string, { start: string; end: string }>
+): Promise<Map<string, Map<string, Metered>>> {
+	// What a pool that carries over had carried in comes of every billable entry
+	// before the window, from the first period it could have been left in.
+	const carrying = agreements.flatMap((a) => {
+		const w = windows.get(a.id);
+		const from = carriesFrom(a);
+		return w && from !== null && from < w.start ? [{ a, from, start: w.start }] : [];
+	});
+	const [fell, before] = await Promise.all([
+		fellUnder(r, agreements, windows),
+		carrying.length
+			? r
+					.selectFrom('time_entry')
+					.select(entryColumns)
+					.where('time_entry.billable', '=', true)
+					.where((eb) =>
+						eb.or(
+							carrying.map((x) =>
+								eb.and([
+									eb('time_entry.entity_id', '=', x.a.entityId),
+									eb('time_entry.worked_on', '>=', x.from),
+									eb('time_entry.worked_on', '<', x.start)
+								])
+							)
+						)
+					)
+					.execute()
+			: Promise.resolve([])
+	]);
+	// Drawn once for each first day a window has.
+	const carried = new Map<string, number>();
+	for (const start of new Set(carrying.map((x) => x.start)))
+		for (const [k, v] of carriedInto(before, agreements, start)) carried.set(`${start}:${k}`, v);
+
+	const out = new Map<string, Map<string, Metered>>();
+	for (const [id, w] of windows) {
+		const a = agreements.find((x) => x.id === id);
+		if (!a) continue;
+		const by = new Map<string, Metered>();
+		for (const s of a.services)
+			by.set(s.serviceId, {
+				used: { seconds: 0, entries: 0 },
+				free: { seconds: 0, entries: 0 },
+				carried:
+					s.allotment === 'capped' && s.carriesFor !== null
+						? (carried.get(`${w.start}:${id}:${s.serviceId}`) ?? 0)
+						: null
+			});
+		for (const e of fell.get(id) ?? []) {
+			const m = by.get(e.serviceId);
+			if (!m) continue;
+			const u = e.billable ? m.used : m.free;
+			u.seconds += e.seconds;
+			u.entries += 1;
+		}
+		out.set(id, by);
+	}
+	return out;
+}
+
+/**
+ * What the period under way of each of these agreements has come to
+ * (#lib/agreement-periods), by agreement and then by service. An agreement
+ * with no period under way -- ended, or not started -- has none.
+ */
+export async function meteredThisPeriod(
 	r: Reader,
 	agreements: readonly Agreement[],
 	today: string
-): Promise<Map<string, Map<string, Used>>> {
+): Promise<Map<string, Map<string, Metered>>> {
 	const windows = new Map<string, AgreementPeriod>();
 	for (const a of agreements) {
 		const p = periodOn(a, a.periods, today);
 		if (p) windows.set(a.id, p);
 	}
-	const fell = await fellUnder(r, agreements, windows);
-	const used = new Map<string, Map<string, Used>>();
-	for (const id of windows.keys()) {
-		const by = new Map<string, Used>();
-		for (const e of fell.get(id) ?? []) {
-			const u = by.get(e.serviceId) ?? { seconds: 0, entries: 0 };
-			by.set(e.serviceId, { seconds: u.seconds + e.seconds, entries: u.entries + 1 });
-		}
-		used.set(id, by);
-	}
-	return used;
+	return metered(r, agreements, windows);
+}
+
+/** A count of a service as its cap counts it (#lib/format allotted): hours to the hundredth, or how many. */
+const countOf = (n: number, unit: Agreement['services'][number]['unit']) =>
+	unit === 'each' ? String(n) : hoursOf(n);
+
+/**
+ * A service's meter as its cap counts it -- hours to the hundredth, or how
+ * many: what billable work used; what work not billable came to, null for
+ * none; what it carried in, null where nothing carries; and what is left of a
+ * capped pool -- what it includes and carried in, less what was used, never
+ * below nothing -- null for one unlimited.
+ */
+export function meterOf(s: Agreement['services'][number], m: Metered | undefined) {
+	const used = m?.used ?? { seconds: 0, entries: 0 };
+	const count = (u: Used) => (s.unit === 'each' ? u.entries : u.seconds);
+	const free = m && m.free.entries > 0 ? countOf(count(m.free), s.unit) : null;
+	const carried = m?.carried ?? null;
+	const included = Decimal.from(s.included ?? '0');
+	const own = Number((s.unit === 'each' ? included : included.mul(3600)).toBigInt());
+	return {
+		used: countOf(count(used), s.unit),
+		free,
+		carried: carried === null ? null : countOf(carried, s.unit),
+		left:
+			s.allotment === 'capped'
+				? countOf(Math.max(own + (carried ?? 0) - count(used), 0), s.unit)
+				: null
+	};
 }
 
 /**
  * The entries asked about, and every billable entry that shares a charged
  * period with one of them: a capped pool is drawn in the order the work was
- * done, so an entry's coverage depends on the others in its period.
+ * done, so an entry's coverage depends on the others in its period -- and,
+ * where the agreement carries what a period leaves unused over, on every
+ * charged period before it as well (#lib/server/valuation/entries draw).
  */
 async function withPeers(r: Reader, entries: readonly Entry[], agreements: readonly Agreement[]) {
 	const ranges: { entityId: string; from: string; to: string }[] = [];
-	for (const a of agreements)
+	for (const a of agreements) {
+		const first = carriesFrom(a);
 		for (const p of a.periods)
 			if (
 				entries.some(
@@ -254,7 +368,8 @@ async function withPeers(r: Reader, entries: readonly Entry[], agreements: reado
 						e.entityId === a.entityId && p.periodStart <= e.workedOn && e.workedOn <= p.periodEnd
 				)
 			)
-				ranges.push({ entityId: a.entityId, from: p.periodStart, to: p.periodEnd });
+				ranges.push({ entityId: a.entityId, from: first ?? p.periodStart, to: p.periodEnd });
+	}
 	if (!ranges.length) return entries;
 
 	const peers = await r

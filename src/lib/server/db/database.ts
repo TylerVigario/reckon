@@ -143,6 +143,8 @@ export interface AgreementPeriod {
 export interface AgreementService {
   agreement_id: string;
   allotment: Allotment;
+  carried_first: boolean | null;
+  carries_for: number | null;
   id: Generated<string>;
   included: NumericColumn | null;
   overage: Overage | null;

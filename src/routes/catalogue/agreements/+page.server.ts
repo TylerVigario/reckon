@@ -2,7 +2,7 @@ import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { Decimal, sum } from '#lib/decimal.ts';
 import { db } from '#lib/server/db/index.ts';
 import { businessToday } from '#lib/server/calendar.ts';
-import { loadAgreements, usedOf, usedThisPeriod } from '#lib/server/valuation/load.ts';
+import { loadAgreements, meterOf, meteredThisPeriod } from '#lib/server/valuation/load.ts';
 import { INTERVALS } from '#lib/agreement-fields.ts';
 import type { PageServerLoad } from './$types';
 
@@ -76,13 +76,14 @@ export const load: PageServerLoad = async () => {
 			.execute()
 			.then((all) => loadAgreements(db, [...new Set(all.map((a) => a.entity_id))]))
 	]);
-	const used = await usedThisPeriod(db, agreements, day);
+	const metered = await meteredThisPeriod(db, agreements, day);
 
 	const all = rows
 		.map((a) => {
 			const period = a.periods.find((p) => p.period_start <= day && day <= p.period_end);
 			// Null without a period under way: ended, or not started.
-			const usedNow = used.get(a.id);
+			const meters = metered.get(a.id);
+			const terms = agreements.find((x) => x.id === a.id)!;
 			return {
 				id: a.id,
 				who: a.who,
@@ -103,7 +104,12 @@ export const load: PageServerLoad = async () => {
 						unit: s.unit,
 						allotment: s.allotment,
 						included: s.allotment === 'capped' ? Decimal.from(s.included ?? '0').toFixed(2) : null,
-						used: usedNow ? usedOf(usedNow.get(s.service_id), s.unit) : null
+						meter: meters
+							? meterOf(
+									terms.services.find((x) => x.serviceId === s.service_id)!,
+									meters.get(s.service_id)
+								)
+							: null
 					}))
 					.sort((x, y) => byText(x.service, y.service))
 			};

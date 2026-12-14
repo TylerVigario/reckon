@@ -256,7 +256,8 @@ INSERT INTO site_contact (site_id, entity_id, contact_id, is_primary) VALUES
 -- practice's five hours.
 --
 -- Valley Oak pays $120 a month for three hours from this month, and past three
--- the work is free.
+-- the work is free. What a month leaves unused carries into the next, and is
+-- used before that month's own.
 INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_interval,
                        billing_anchor_day) VALUES
   ('60a12ca8-e899-4f29-b217-973609008a19','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e', NULL,
@@ -265,10 +266,11 @@ INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_interva
    (date_trunc('month', current_date) - interval '1 month')::date, 'monthly', 1),
   ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445','46b1aaa1-0ade-4002-bfb5-9a80b547c2ed', NULL,
    120.00, date_trunc('month', current_date)::date, 'monthly', 1);
-INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage) VALUES
-  ('60a12ca8-e899-4f29-b217-973609008a19','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 5.00, 'bill'),
-  ('82459e79-c994-4907-9436-25d39ffb43d4','f13e8550-7aec-431c-86e5-856cb36910d7','unlimited', NULL, NULL),
-  ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 3.00, 'no_charge');
+INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage,
+                               carries_for, carried_first) VALUES
+  ('60a12ca8-e899-4f29-b217-973609008a19','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 5.00, 'bill', NULL, NULL),
+  ('82459e79-c994-4907-9436-25d39ffb43d4','f13e8550-7aec-431c-86e5-856cb36910d7','unlimited', NULL, NULL, NULL, NULL),
+  ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 3.00, 'no_charge', 1, true);
 INSERT INTO agreement_period (agreement_id, period_start, period_end, amount, given) VALUES
   ('60a12ca8-e899-4f29-b217-973609008a19',
    (date_trunc('month', current_date) - interval '2 months')::date,

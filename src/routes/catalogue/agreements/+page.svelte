@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { allotted } from '#lib/format.ts';
+	import { besides } from '#lib/agreement/meter.ts';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
 	import { catalogueTabs } from '#lib/section-tabs.ts';
@@ -52,9 +53,12 @@
 									c.allotment === 'unlimited' ? 'unlimited' : allotted(c.included, c.unit)}
 								<span class="sub">
 									{c.service} ·
-									{c.used === null
+									{c.meter === null
 										? `${of}${c.allotment === 'unlimited' ? '' : ` a ${PERIOD_WORD[a.interval]}`}`
-										: `${allotted(c.used, c.unit)} used this ${PERIOD_WORD[a.interval]} of ${of}`}
+										: [
+												`${allotted(c.meter.used, c.unit)} used this ${PERIOD_WORD[a.interval]} of ${of}`,
+												...besides(c.meter, c.unit)
+											].join(' · ')}
 								</span>
 							{:else}
 								<span class="sub">Covers no service yet: everything is billed</span>

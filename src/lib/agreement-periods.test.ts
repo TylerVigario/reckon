@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { billingDate, lastClosed, periodOn, type Terms } from './agreement-periods.ts';
+import {
+	billingDate,
+	lastClosed,
+	periodOn,
+	periodsThrough,
+	type Terms
+} from './agreement-periods.ts';
 
 const terms = (t: Partial<Terms> = {}): Terms => ({
 	startsOn: '2026-01-01',
@@ -87,6 +93,28 @@ describe('a period charged is the record', () => {
 		const rows = [charged('2026-07-01', '2026-08-15'), charged('2026-09-20', '2026-10-19')];
 		expect(span(periodOn(t, rows, '2026-09-01'))).toEqual(['2026-08-16', '2026-09-19']);
 		expect(periodOn(t, rows, '2026-09-01')?.charged).toBeNull();
+	});
+});
+
+describe('every period up to a day', () => {
+	it('is each from the start, charged or not, through the one the day falls in', () => {
+		const row = charged('2026-02-01', '2026-02-28');
+		const ps = periodsThrough(terms(), [row], '2026-03-15');
+		expect(ps.map(span)).toEqual([
+			['2026-01-01', '2026-01-31'],
+			['2026-02-01', '2026-02-28'],
+			['2026-03-01', '2026-03-31']
+		]);
+		expect(ps.map((p) => p.charged)).toEqual([null, row, null]);
+	});
+
+	it('stops at the end of an agreement that ended, and is none before it starts', () => {
+		const t = terms({ endsOn: '2026-02-10' });
+		expect(periodsThrough(t, [], '2026-06-01').map(span)).toEqual([
+			['2026-01-01', '2026-01-31'],
+			['2026-02-01', '2026-02-10']
+		]);
+		expect(periodsThrough(terms(), [], '2025-12-31')).toEqual([]);
 	});
 });
 

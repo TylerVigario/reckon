@@ -16,6 +16,9 @@
  *                     saved together: agreement_service_cap_is_whole. What it
  *                     includes is counted as its service is charged: hours,
  *                     or how many of one charged each (a_count_is_whole).
+ *                     What a capped period leaves unused lapses, or carries
+ *                     over for so many periods, drawn before or after a
+ *                     period's own (only_a_cap_carries_over).
  *
  * An agreement is a client's or one site's, and its price is what a period
  * charges: there is nothing to multiply by. There is no default allotment, so
@@ -24,6 +27,7 @@
 import {
 	anId,
 	decimal,
+	flag,
 	isoDate,
 	money,
 	oneOf,
@@ -94,7 +98,12 @@ export const COVERAGE_FIELDS = {
 	// The agreement's own: its site's, or the client's across its sites. Hours,
 	// or how many of a service charged each.
 	included: optional(decimal(8, 2)),
-	overage: optional(oneOf(OVERAGES))
+	overage: optional(oneOf(OVERAGES)),
+	// How many periods after its own what a period leaves unused can be drawn
+	// in; empty, it lapses. A smallint.
+	carries_for: optional(whole(1, 32767)),
+	// Whether a period draws on what it carried in before its own.
+	carried_first: optional(flag)
 };
 
 /**
@@ -103,6 +112,9 @@ export const COVERAGE_FIELDS = {
  * was typed into them is dropped rather than refused -- choosing unlimited is
  * not a mistake about the box. A service charged each is included by how
  * many, so whole: each entry is covered whole or billed whole.
+ *
+ * A cap that carries over says which a period uses first; one that lapses,
+ * or one unlimited, says nothing of it, and what was sent is dropped.
  */
 export function readCoverage(fields: Record<string, unknown>, unit: ServiceUnit) {
 	const { values, errors } = parseAll(COVERAGE_FIELDS, fields);
@@ -114,9 +126,14 @@ export function readCoverage(fields: Record<string, unknown>, unit: ServiceUnit)
 		else if (unit === 'each' && !/^\d+(\.0+)?$/.test(String(values.included)))
 			errors.included = 'A whole number of times: each is covered whole or billed whole.';
 		if (values.overage === null) errors.overage = 'What happens once they are used.';
+		if (values.carries_for === null) values.carried_first = null;
+		else if (values.carried_first === null)
+			errors.carried_first = 'Which a period uses first: what it carried in, or its own.';
 	} else {
 		values.included = null;
 		values.overage = null;
+		values.carries_for = null;
+		values.carried_first = null;
 	}
 	return { values, errors };
 }

@@ -10,9 +10,12 @@ import {
 	fellUnder,
 	loadAgreements,
 	loadCatalogue,
+	metered,
+	meterOf,
 	valueEntries,
 	valueLegs
 } from './valuation/load.ts';
+import type { Meter } from '#lib/agreement/meter.ts';
 import { billedAmount, jobRate, priceOn } from './valuation/pricing.ts';
 import { ruleOn, timePay } from './valuation/pay.ts';
 import { lastConfirmed, rateIsStale } from './stale.ts';
@@ -816,13 +819,12 @@ export async function anHourNow(): Promise<HourNow[]> {
  * One service's use of an agreement in a period, counted as the service is
  * charged: hours, or how many of one charged each (`unit`).
  */
-export type MeteredService = {
+/** One service's meter (#lib/agreement/meter): billable work against its cap, with what it carried in and work not billable beside. */
+export type MeteredService = Meter & {
 	service: string;
 	unit: Agreement['services'][number]['unit'];
 	allotment: string;
 	cap: string | null;
-	used: string;
-	left: string | null;
 };
 
 export type Responder = {
@@ -908,8 +910,9 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 	}
 	if (!windows.size) return { rows: [], charged: '0.00', paid: '0.00', kept: '0.00' };
 
-	const [fell, serviceNames, names, places] = await Promise.all([
+	const [fell, meters, serviceNames, names, places] = await Promise.all([
 		fellUnder(db, agreements, windows),
+		metered(db, agreements, windows),
 		db.selectFrom('service').select(['id', 'name']).execute(),
 		db.selectFrom('user').select(['id', 'name']).execute(),
 		moneyPlaces()
@@ -929,12 +932,6 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 			const es = mine.filter((e) => e.serviceId === s.serviceId);
 			const ws = es.map((e) => worth.get(e.id)!);
 			const shown = s.unit === 'each' ? 0 : 2;
-			const used =
-				s.unit === 'each'
-					? Decimal.from(es.length)
-					: Ratio.of(es.reduce((n, e) => n + e.seconds, 0))
-							.div(3600)
-							.round(2);
 			const cap = s.allotment === 'capped' ? Decimal.from(s.included ?? '0') : null;
 			return {
 				metered: {
@@ -942,8 +939,7 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 					unit: s.unit,
 					allotment: s.allotment,
 					cap: cap?.toFixed(shown) ?? null,
-					used: used.toFixed(shown),
-					left: cap ? Decimal.max(cap.sub(used), Decimal.ZERO).toFixed(shown) : null
+					...meterOf(s, meters.get(a.id)?.get(s.serviceId))
 				},
 				billed: sum(es.filter((e) => e.billable).map((e) => worth.get(e.id)!.billed)),
 				paid: sum(ws.map((w) => w.paid)),

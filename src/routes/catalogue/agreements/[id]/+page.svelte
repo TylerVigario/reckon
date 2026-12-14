@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Dialog from '#lib/Dialog.svelte';
 	import CoverageForm from '#lib/agreement/CoverageForm.svelte';
+	import { besides, carrySaid } from '#lib/agreement/meter.ts';
 	import { allotted } from '#lib/format.ts';
 	import { PERIOD_WORD } from '#lib/agreement-periods.ts';
 	import { readProblem } from '#lib/json.ts';
@@ -10,7 +11,8 @@
 	/**
 	 * An agreement's Covers tab: each service it covers, its allotment and how
 	 * much of it its period under way has used (#lib/agreement-periods), in
-	 * hours or, for a service charged each, times. A service is covered, or its
+	 * hours or, for a service charged each, times -- with what it carried in,
+	 * and work not billable apart (#lib/agreement/meter). A service is covered, or its
 	 * terms changed, in a dialog (#lib/agreement/CoverageForm); no longer
 	 * covering one asks first, since its unbilled work goes back to being billed.
 	 */
@@ -28,7 +30,8 @@
 				: c.overage === 'no_charge'
 					? 'then free'
 					: 'then refused';
-		return `${allotted(c.included, c.unit)} a ${period}${a.site ? '' : ' across its sites'}, ${past}`;
+		const carry = carrySaid(c, period);
+		return `${allotted(c.included, c.unit)} a ${period}${a.site ? '' : ' across its sites'}, ${past}${carry ? `; ${carry}` : ''}`;
 	}
 
 	let editing = $state<{ preset: Cover | null } | null>(null);
@@ -74,9 +77,11 @@
 			<span class="what">
 				<span class="n">{c.service}</span>
 				<span class="sub">
-					{allotment(c)}{c.used === null
+					{allotment(c)}{c.meter === null
 						? ''
-						: ` · ${allotted(c.used, c.unit)} used this ${period}`}
+						: [`${allotted(c.meter.used, c.unit)} used this ${period}`, ...besides(c.meter, c.unit)]
+								.map((x) => ` · ${x}`)
+								.join('')}
 				</span>
 			</span>
 			<span class="fig">
@@ -114,6 +119,7 @@
 				bind:this={form}
 				onsaving={(busy) => (saving = busy)}
 				agreementId={a.id}
+				{period}
 				services={data.services}
 				preset={editing.preset}
 				onsaved={saved}
@@ -134,10 +140,10 @@
 >
 	{#if uncovering}
 		<p>
-			Its work under this agreement that is not yet billed{uncovering.used === null
+			Its work under this agreement that is not yet billed{uncovering.meter === null
 				? ''
-				: `, ${allotted(uncovering.used, uncovering.unit)} this ${period} and any from before,`} is billed
-			instead, and no longer pays as covered time.
+				: `, ${allotted(uncovering.meter.used, uncovering.unit)} this ${period} and any from before,`}
+			is billed instead, and no longer pays as covered time.
 		</p>
 		<p>
 			Its terms, {allotment(uncovering).toLowerCase()}, aren’t kept: covering it again means

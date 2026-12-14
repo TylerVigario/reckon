@@ -97,6 +97,26 @@ export function periodOn<C extends Charged>(
 }
 
 /**
+ * Every period of the agreement from the day it starts through the one
+ * `through` falls in -- or through its last, where it ended before: the
+ * periods a carried-over allotment's life is counted in, charged or not.
+ */
+export function periodsThrough<C extends Charged>(
+	t: Terms,
+	charged: readonly C[],
+	through: string
+): AgreementPeriod<C>[] {
+	const out: AgreementPeriod<C>[] = [];
+	for (
+		let p = periodOn(t, charged, t.startsOn);
+		p !== null && p.start <= through;
+		p = periodOn(t, charged, after(p.end))
+	)
+		out.push(p);
+	return out;
+}
+
+/**
  * The period just closed on `today`: for an agreement running, the one before
  * today's; for one that has ended, its last, until the period after the one it
  * ended in would have closed too -- as long as a running one's stays the one
