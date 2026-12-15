@@ -2,7 +2,6 @@ import { allotted } from '#lib/format.ts';
 import { besides } from '#lib/agreement/meter.ts';
 import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { sql, type NumericString } from 'kysely';
 import { db } from '#lib/server/db/index.ts';
 import { businessToday, personalDay } from '#lib/server/calendar.ts';
 import { balances } from '#lib/server/balances.ts';
@@ -10,6 +9,8 @@ import { moneyPlaces } from '#lib/server/business.ts';
 import { TAX_ROUNDING } from '#lib/server/tax-rules.ts';
 import { findClient } from '#lib/server/find.ts';
 import { paymentsOf } from '#lib/server/client-payments.ts';
+import { creditNotesLeft } from '#lib/server/client-credit.ts';
+import { sum } from '#lib/decimal.ts';
 import { loadAgreements, meterOf, meteredThisPeriod } from '#lib/server/valuation/load.ts';
 import { periodOn } from '#lib/agreement-periods.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
@@ -18,8 +19,8 @@ import type { PageServerLoad } from './$types';
 /**
  * A client's Overview: what they have agreed to and what they have been
  * invoiced, and the credit they have to spend: what credit notes gave them and
- * what their payments left, not yet placed on an invoice, with each payment
- * that left some. What they owe heads every tab
+ * what their payments left, not yet placed on an invoice, with each that left
+ * some. What they owe heads every tab
  * (+layout); where they are is Sites, who to ask for, Contacts, and how they
  * pay and are taxed, Details.
  *
@@ -35,48 +36,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const client = await db
 		.selectFrom('entity as e')
-		.select((eb) => {
-			// Notes and what has been applied from them, each added up on its
-			// own: joined first, a note applied twice would count twice.
-			const notes = eb
-				.selectFrom('credit_note as cn')
-				.select((eb) => eb.fn.coalesce(eb.fn.sum<NumericString>('cn.amount'), eb.lit(0)).as('n'))
-				.whereRef('cn.entity_id', '=', 'e.id')
-				.$asScalar();
-			const applied = eb
-				.selectFrom('credit_application as ca')
-				.innerJoin('credit_note as cn', 'cn.id', 'ca.credit_note_id')
-				.select((eb) => eb.fn.coalesce(eb.fn.sum<NumericString>('ca.amount'), eb.lit(0)).as('n'))
-				.whereRef('cn.entity_id', '=', 'e.id')
-				.$asScalar();
-			// And payments and what was placed of them, the same way: what is not
-			// placed is theirs (#lib/server/client-payments).
-			const paid = eb
-				.selectFrom('payment as p')
-				.select((eb) => eb.fn.coalesce(eb.fn.sum<NumericString>('p.gross'), eb.lit(0)).as('n'))
-				.whereRef('p.entity_id', '=', 'e.id')
-				.$asScalar();
-			const placed = eb
-				.selectFrom('payment_allocation as pa')
-				.innerJoin('payment as p', 'p.id', 'pa.payment_id')
-				.select((eb) => eb.fn.coalesce(eb.fn.sum<NumericString>('pa.amount'), eb.lit(0)).as('n'))
-				.whereRef('p.entity_id', '=', 'e.id')
-				.$asScalar();
-			return [
-				'e.id',
-				'e.slug',
-				sql<string>`round(${notes} - ${applied} + ${paid} - ${placed}, ${places}::int)::text`.as(
-					'credit'
-				)
-			];
-		})
+		.select(['e.id', 'e.slug'])
 		.where('e.id', '=', id)
 		.executeTakeFirst();
 
 	if (!client) error(404, 'no such client');
 
 	const today = businessToday();
-	const [running, recent, paid] = await Promise.all([
+	const [running, recent, paid, notesLeft] = await Promise.all([
 		db
 			.selectFrom('agreement as a')
 			.leftJoin('site as s', 's.id', 'a.site_id')
@@ -115,7 +82,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			.orderBy((eb) => eb.fn.coalesce('i.sent_at', 'i.created_at'), 'desc')
 			.limit(5)
 			.execute(),
-		paymentsOf(db, id, places)
+		paymentsOf(db, id, places),
+		creditNotesLeft(db, id, places)
 	]);
 
 	// Each running agreement -- the client's, and each site's -- with its period
@@ -146,6 +114,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		return parts.length ? parts.map((p) => `${p.name} ${p.text}`).join(', ') : null;
 	};
 
+	const leftOfPayments = paid
+		.filter((p) => Number(p.left) > 0)
+		.map(({ id, method, reference, received_on, left }) => ({
+			id,
+			method,
+			reference,
+			received_on,
+			left
+		}));
 	return {
 		client,
 		agreements: running.map((r) => {
@@ -161,16 +138,16 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			};
 		}),
 		recent,
-		// Each payment with something of it not yet placed: their credit, the
-		// latest first, each opening on its page to place it.
-		credits: paid
-			.filter((p) => Number(p.left) > 0)
-			.map(({ id, method, reference, received_on, left }) => ({
-				id,
-				method,
-				reference,
-				received_on,
-				left
-			}))
+		// Each payment and credit note with something of it not yet placed:
+		// their credit, which goes on their next invoice as it is sent
+		// (#lib/server/client-credit), each opening on its page.
+		credits: leftOfPayments,
+		notesLeft: notesLeft.map(({ id, number, issued_on, left }) => ({
+			id,
+			number,
+			issued_on,
+			left
+		})),
+		credit: sum([...leftOfPayments, ...notesLeft].map((x) => x.left)).toFixed(places)
 	};
 };

@@ -2,7 +2,7 @@ import { db } from '#lib/server/db/index.ts';
 import { UUID } from '#lib/field-rules.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
 import { businessToday } from '#lib/server/calendar.ts';
-import { owedInvoices } from '#lib/server/client-payments.ts';
+import { owedInvoices } from '#lib/server/client-credit.ts';
 import { findClient } from '#lib/server/find.ts';
 import type { PageServerLoad } from './$types';
 

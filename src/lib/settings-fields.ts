@@ -56,6 +56,13 @@ import { pickLocale } from './locales.ts';
 
 export type { Parsed };
 
+/** A number format: a zero is where the number goes, and no spaces. */
+const numbering = (what: string) =>
+	cap(32, (v) => {
+		if (/\s/.test(v)) return no(`No spaces in ${what}.`);
+		return v.includes('0') ? ok(v) : no('Needs at least one 0, which is where the number goes.');
+	});
+
 export const FIELDS: Record<string, Parse> = {
 	// --- Identity -----------------------------------------------------------
 	trading_name: required('A trading name is required.', cap(120)),
@@ -120,13 +127,9 @@ export const FIELDS: Record<string, Parse> = {
 	// 000000 is six and nothing else. A format with no zero in it numbers every
 	// invoice the same, so it is refused rather than left to be discovered at
 	// invoice two.
-	invoice_number_format: orDefault(
-		'INV-0000',
-		cap(32, (v) => {
-			if (/\s/.test(v)) return no('No spaces in an invoice number.');
-			return v.includes('0') ? ok(v) : no('Needs at least one 0, which is where the number goes.');
-		})
-	),
+	invoice_number_format: orDefault('INV-0000', numbering('an invoice number')),
+	// Credit notes are their own series, beside the invoices' (#lib/server/credit-notes).
+	credit_note_number_format: orDefault('CN-0000', numbering('a credit note number')),
 	invoice_footer: optional(cap(500)),
 	email_attaches_pdf: flag,
 	email_includes_payment_link: flag,
@@ -134,6 +137,7 @@ export const FIELDS: Record<string, Parse> = {
 	// Whether it collides with an invoice already issued is the endpoint's
 	// question: this side does not know what has been sent.
 	next_invoice_number: whole(1),
+	next_credit_note_number: whole(1),
 	default_terms_days: whole(0),
 	// > 0, not >= 0, matching the CHECK: chasing after zero days means chasing
 	// an invoice the moment it is sent.

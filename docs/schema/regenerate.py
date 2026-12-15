@@ -370,12 +370,21 @@ T["stock_draw"] = [("PK","invoice_line_id","uuid · with material_id"),
     ("PK","material_lot_id","uuid · with material_id"),
     ("FK","material_id","uuid · the line's, and the lot's"),
     ("","qty","numeric · off this lot")]
-T["credit_note"] = [("PK","id","uuid"),("UK","number","text"),("FK","entity_id","uuid"),
-    ("","issued_on","date"),("","amount","numeric"),
-    ("","kind","reg1700b|correction|goodwill"),("","reason","text"),
-    ("FK","created_by","uuid"),("","created_at","timestamptz")]
-T["credit_application"] = [("PK","id","uuid"),("FK","credit_note_id","uuid"),("FK","invoice_id","uuid"),
-    ("","amount","numeric"),("","applied_on","date")]
+T["credit_note"] = [("PK","id","uuid"),("UK","number","text · its own series"),
+    ("FK","invoice_id","uuid · the sent one it corrects"),
+    ("","issued_on","date"),("","reason","text"),
+    ("UK","public_token","text · the client's link"),
+    ("","issued_to_name","text · as issued"),("","issued_from_name","text · as issued"),
+    ("","issued_from_address","text · as issued"),("","issued_from_phone","text · as issued"),
+    ("","issued_from_email","text · as issued"),
+    ("UK","client_uuid","uuid · made where it was written"),("FK","created_by","uuid · who issued it"),
+    ("","created_at","timestamptz"),("","issued_in","xid8 · which alone writes its lines"),
+    ("","voided_on","date"),("FK","voided_by","uuid"),("","void_reason","text")]
+T["credit_note_line"] = [("PK","id","uuid"),("FK","credit_note_id","uuid"),
+    ("FK","invoice_line_id","uuid · of the invoice it corrects"),
+    ("","amount","numeric · of its price"),("","tax","numeric · of its tax")]
+T["credit_application"] = [("PK","id","uuid"),("FK","credit_note_id","uuid"),
+    ("FK","invoice_id","uuid · its client's, sent"),("","amount","numeric")]
 
 T["payment"] = [("PK","id","uuid"),("FK","entity_id","uuid"),("","received_on","date"),
     ("","gross","numeric"),("","method","card|transfer|cheque|cash|other"),
@@ -403,6 +412,8 @@ T["operator"] = [("PK","id","uuid"),("","singleton","bool · one row only"),("",
     ("","currency","text"),("","timezone","text"),("","locale","text · BCP 47"),
     ("","invoice_number_format","text"),
     ("","next_invoice_number","int"),
+    ("","credit_note_number_format","text"),
+    ("","next_credit_note_number","int"),
     ("","default_terms_days","int"),("","ageing_alert_days","int"),
     ("","default_markup_pct","numeric · 25"),("","purchase_markup_pct","numeric · 0"),
     ("","stock_costing","average|oldest_first"),
@@ -854,15 +865,16 @@ files.append(write("06-agreements.drawio", "Agreements", c, 1620, 1060))
 
 # 07 -- money out
 c = at("invoice",40,60) + at("invoice_line",440,60) + at("credit_note",880,60) \
-  + at("credit_application",880,300) + at("entity",40,560) + at("site",440,840) \
+  + at("credit_note_line",1240,60) + at("credit_application",1240,260) \
+  + at("entity",40,560) + at("site",440,840) \
   + at("stock_draw",880,860) + at("material_lot",1240,860)
 c += [edge("e60","invoice","invoice_line","is made of"),
       edge("e65","invoice_line","stock_draw","drew"),
       edge("e66","stock_draw","material_lot","comes off"),
-      edge("e61","entity","credit_note","holds"),
-      edge("e62","credit_note","credit_application","is spent by",
-           S_EDGE.replace("exitX=1;exitY=0.5","exitX=0.5;exitY=1")
-                 .replace("entryX=0;entryY=0.5","entryX=0.5;entryY=0")),
+      edge("e61","invoice","credit_note","corrected by"),
+      edge("e67","credit_note","credit_note_line","credits"),
+      edge("e68","invoice_line","credit_note_line","given back by"),
+      edge("e62","credit_note","credit_application","is placed by"),
       edge("e63","invoice","credit_application","reduced by"),
       edge("e64","site","invoice_line","taxed by",
            S_EDGE.replace("exitX=1;exitY=0.5","exitX=0.5;exitY=0")
@@ -879,8 +891,15 @@ c += [note("n7", "A tax override is stored per line, so one invoice can carry li
                  "credit notes, coming to nothing. Emailing an invoice, printing it as a "
                  "PDF and taking payment through Stripe are planned.\n\n"
                  "A sent invoice is immutable and a credit note is the only way"
-                 " to change what a client owes. Credits belong to the entity, never to "
-                 "an invoice.\n\n"
+                 " to change what a client owes. It names the sent invoice it corrects "
+                 "and, line by line, what it gives back of each line's price, with the "
+                 "tax on that; a line taxed that should not have been is given back "
+                 "whole and billed again. It is issued as "
+                 "it is written, numbered from its own series, opened by its own link, "
+                 "and keeps who it went to and from; one issued by mistake is voided, "
+                 "never taken off. What it gives back is the client's credit, placed by "
+                 "credit_application on the invoice it corrects, then on what else they "
+                 "owe, oldest first, and on each invoice as it is sent.\n\n"
                  "One provenance FK per line, or none, so the return groups by "
                  "what produced each line.\n\n"
                  "A line drawn from stock names its material, and stock_draw what it took "
@@ -904,7 +923,7 @@ c += [note("n7", "A tax override is stored per line, so one invoice can carry li
                  "line meant for a draft that went out first starts a new draft for the "
                  "client, and moved_from_invoice_id keeps which it was meant for. A change "
                  "made on a phone says which version it began from, and one made "
-                 "meanwhile is merged with it field by field.", 880, 480, 640, 330)]
+                 "meanwhile is merged with it field by field.", 880, 510, 640, 330)]
 files.append(write("07-money-out.drawio", "Money out", c, 1600, 1400))
 
 # 08 -- money in
@@ -920,8 +939,9 @@ c += [edge("e70","payment","payment_allocation","is split across"),
 c += [note("n8", "A cheque, cash or a transfer is entered by hand: who entered it, "
                  "client_uuid so a save sent twice is one payment, and its reference and "
                  "a note. It is placed on its own client's sent invoices, a part on each, "
-                 "never for more than it was; what is not placed is the client's credit, "
-                 "placed on a later invoice the same way. Each stands as recorded: one "
+                 "never for more than it was. What is not placed is the client's credit, "
+                 "with what their credit notes give: placed on what they owe, the oldest "
+                 "first, and on each invoice as it is sent. Each stands as recorded: one "
                  "recorded by mistake is taken off with its placements, and its history "
                  "keeps them.\n\n"
                  "Stripe pays one deposit covering several invoices, net of "

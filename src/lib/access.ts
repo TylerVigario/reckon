@@ -48,14 +48,15 @@ export type Reach = 'open' | Access;
  * Shared with the screens, so a link is offered only where it opens.
  */
 export const REACH = {
-	// What the sign-in page needs, the client's link to a sent invoice -- one
-	// page, opened by a token nobody can guess, showing that invoice alone --
-	// and where a link reckon emailed opens, by a code nobody can guess.
+	// What the sign-in page needs, the client's link to a sent invoice or a
+	// credit note -- one page, opened by a token nobody can guess, showing that
+	// alone -- and where a link reckon emailed opens, by a code nobody can guess.
 	'/login': 'open',
 	'/link': 'open',
 	'/manifest.webmanifest': 'open',
 	'/operator/logo': 'open',
 	'/invoice/[token]': 'open',
+	'/credit-note/[token]': 'open',
 
 	// The shell, and what anyone signed in does to their own session and device.
 	'/': 'field',
@@ -130,6 +131,10 @@ export const REACH = {
 	'/invoices/[id]/lines/[line]/history': 'full',
 	'/api/drafts': 'full',
 	'/api/invoices/[id]/send': 'full',
+	'/invoices/[id]/credit': 'full',
+	'/api/invoices/[id]/credit-notes': 'full',
+	'/credit-notes/[id]': 'full',
+	'/api/credit-notes/[id]/void': 'full',
 	'/unbilled': 'full',
 	'/clients/new': 'full',
 	'/api/clients': 'full',
@@ -150,7 +155,6 @@ export const REACH = {
 	'/clients/[id]/payments/[payment]': 'full',
 	'/api/clients/[id]/payments': 'full',
 	'/api/clients/[id]/payments/[payment]': 'full',
-	'/api/clients/[id]/payments/[payment]/placements': 'full',
 	'/api/contacts/[id]': 'full',
 	'/api/sites/drive': 'full',
 	'/api/address': 'full',

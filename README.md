@@ -196,13 +196,31 @@ The logo, and where to send a cheque, are the business's as they are today.
 a sent invoice that is owed, or from the client's Overview for one that pays
 several. As its amount is typed it is spread over their invoices that are owed,
 the oldest first and the one it was entered from before them, and any part can
-be changed. What is not placed is their credit, listed on their Overview and
-placed on a later invoice from the payment's own page. The database holds a
+be changed. What is not placed goes on what else they owe, the oldest first,
+and what is left after that is their credit: listed on their Overview, and put
+on each invoice of theirs as it is sent. The database holds a
 payment to its own client's sent invoices and to no more than came in; whether
 a part is more than its invoice owes is said by the server, the invoices held
 while it is. A payment stands as recorded: one recorded by mistake is taken
 off, with where it was placed, and its history keeps it. A save sent twice is
 one payment. One made online through Stripe is planned.
+
+**A sent invoice is corrected by a credit note.** Someone with Full writes one
+from the invoice: how much of each line's price it gives back, the tax on that
+worked out as they type, and why. A line taxed that should not have been is
+given back whole and billed again as it should have been. It is issued as it is
+saved — there is no draft — numbered from its own series beside the invoices',
+and has its own link, shared or copied as it is issued, which opens it for the
+client without signing in; the invoice's link lists it too. It gives back no
+more of a line than is left of it, and keeps who it went to and from as the
+invoice does. What it gives back goes on what the invoice still owes, then on
+what else the client owes, the oldest first, and is their credit after that. It
+stands as issued: one issued by mistake is voided, with a reason, keeping its
+number, and everything it placed is owed again. The tax it gives back comes off
+what is held for the state in the period it is issued, as California takes a
+credit on the return for the period it is given, and is owed again in the
+period it is voided; Schedule A takes what it gives back off the measure of the
+area each line was taxed in.
 
 Timers run in `localStorage`, several at once — one person can be on a job
 while another is on something else, and one phone tracks both. They survive a

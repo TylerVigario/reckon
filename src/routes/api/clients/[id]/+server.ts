@@ -86,8 +86,8 @@ export const PATCH: RequestHandler = async (event) => {
  * themselves stay. Its history keeps what it was, and who took it off.
  *
  * Not a client anything was recorded for: time, a trip, an agreement, an
- * invoice, a credit note or a payment keeps it, as the database has it (ON
- * DELETE RESTRICT), and it is marked inactive instead.
+ * invoice -- and with it any credit note -- or a payment keeps it, as the
+ * database has it (ON DELETE RESTRICT), and it is marked inactive instead.
  */
 export const DELETE: RequestHandler = async ({ params, locals }) => {
 	const found = await lookUpClient(params.id);

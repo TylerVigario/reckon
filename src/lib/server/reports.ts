@@ -20,7 +20,7 @@ import { billedAmount, jobRate, priceOn } from './valuation/pricing.ts';
 import { ruleOn, timePay } from './valuation/pay.ts';
 import { lastConfirmed, rateIsStale } from './stale.ts';
 import type { TaxPiece } from './db/tax-pieces.ts';
-import { chargedOn, type Collected } from './sales-tax.ts';
+import { chargedOn, givenBackIn, type Collected } from './sales-tax.ts';
 import { dated, daysAgo, names } from '#lib/format.ts';
 import { crewNames } from './choices.ts';
 import { riderNames, ridersOf, townsOf } from './trips.ts';
@@ -51,6 +51,8 @@ export type DistrictRow = {
 	pieces: TaxPiece[] | null;
 	measure: string;
 	deduction: string;
+	/** What credit notes gave back of the measure in the period, less those voided in it. */
+	credited: string;
 	net: string;
 	tax: string;
 	lines: number;
@@ -87,6 +89,11 @@ export type ScheduleA = {
  * period as it was, and a site no longer in use keeps its sales in it. An area
  * whose rate changed within the period is two rows, one to each rate.
  *
+ * WHAT CREDIT NOTES GAVE BACK comes off the measure of the area and rate the
+ * line was taxed at, in the period the credit note was issued, and is put
+ * back in the period it was voided (#lib/server/sales-tax givenBackIn): an
+ * area can have credit and no sale in a period, where the sale was before it.
+ *
  * A California site whose rate has not been confirmed this quarter is listed
  * by name. The rate on file is not wrong, but it is not known to be right
  * either, and a district added or ended in between would have been charged
@@ -104,7 +111,7 @@ export async function scheduleA(p: Period): Promise<ScheduleA> {
 	const claims = registered?.claims ?? false;
 	const today = businessToday();
 
-	const districts: DistrictRow[] = await db
+	const sold = await db
 		.selectFrom('invoice_line as il')
 		.innerJoin('invoice as i', 'i.id', 'il.invoice_id')
 		.select((eb) => {
@@ -144,6 +151,7 @@ export async function scheduleA(p: Period): Promise<ScheduleA> {
 		.orderBy('il.tax_jurisdiction')
 		.orderBy('il.tax_rate_pct')
 		.execute();
+	const districts = withCredits(sold, await creditedIn(p), places);
 
 	// A California site in no area yet, or whose rate is not known to be right
 	// this quarter.
@@ -227,8 +235,109 @@ export async function scheduleA(p: Period): Promise<ScheduleA> {
 }
 
 /**
+ * What credit notes gave back of California lines' prices in a period, by the
+ * area and rate each line was taxed at: of those issued in it, less those
+ * voided in it.
+ */
+async function creditedIn(p: Period) {
+	const rows = await db
+		.selectFrom('credit_note_line as l')
+		.innerJoin('credit_note as n', 'n.id', 'l.credit_note_id')
+		.innerJoin('invoice_line as il', 'il.id', 'l.invoice_line_id')
+		.select([
+			'il.tax_jurisdiction as area',
+			sql<string>`il.tax_rate_pct::text`.as('rate_pct'),
+			'il.tax_pieces as pieces',
+			sql<string>`l.amount::text`.as('amount'),
+			'n.issued_on',
+			'n.voided_on'
+		])
+		.where('il.tax_state', '=', 'CA')
+		.where((eb) =>
+			eb.or([eb.between('n.issued_on', p.start, p.end), eb.between('n.voided_on', p.start, p.end)])
+		)
+		.$narrowType<{ area: NotNull }>()
+		.execute();
+	const within = (d: string | null) => d !== null && d >= p.start && d <= p.end;
+	const by = new Map<
+		string,
+		{ area: string; rate_pct: string; pieces: TaxPiece[] | null; amount: Decimal }
+	>();
+	for (const r of rows) {
+		const sign = (within(r.issued_on) ? 1 : 0) - (within(r.voided_on) ? 1 : 0);
+		if (sign === 0) continue;
+		const key = `${r.area} ${Decimal.from(r.rate_pct).round(4).toString()}`;
+		const was = by.get(key);
+		const amount = Decimal.from(r.amount).mul(sign);
+		by.set(key, {
+			area: r.area,
+			rate_pct: r.rate_pct,
+			pieces: was?.pieces ?? r.pieces,
+			amount: was ? was.amount.add(amount) : amount
+		});
+	}
+	return by;
+}
+
+/**
+ * Each area and rate's sales with what credit notes gave back of them taken
+ * off, and an area and rate with credit alone added, in the areas' order.
+ */
+function withCredits(
+	sold: Omit<DistrictRow, 'credited'>[],
+	credited: Map<
+		string,
+		{ area: string; rate_pct: string; pieces: TaxPiece[] | null; amount: Decimal }
+	>,
+	places: number
+): DistrictRow[] {
+	const keyOf = (area: string, rate: string | null) =>
+		`${area} ${Decimal.from(rate ?? '0')
+			.round(4)
+			.toString()}`;
+	const rows: DistrictRow[] = sold.map((d) => {
+		const c = credited.get(keyOf(d.area, d.rate_pct));
+		if (!c) return { ...d, credited: Decimal.ZERO.toFixed(places) };
+		const net = Decimal.from(d.net).sub(c.amount);
+		return {
+			...d,
+			credited: c.amount.toFixed(places),
+			net: net.toFixed(places),
+			tax: net
+				.mul(d.rate_pct ?? '0')
+				.div(100)
+				.round(places)
+				.toFixed(places)
+		};
+	});
+	const had = new Set(sold.map((d) => keyOf(d.area, d.rate_pct)));
+	for (const [key, c] of credited) {
+		if (had.has(key) || c.amount.isZero()) continue;
+		const net = c.amount.neg();
+		rows.push({
+			area: c.area,
+			rate_pct: c.rate_pct,
+			pieces: c.pieces,
+			measure: Decimal.ZERO.toFixed(places),
+			deduction: Decimal.ZERO.toFixed(places),
+			credited: c.amount.toFixed(places),
+			net: net.toFixed(places),
+			tax: net.mul(c.rate_pct).div(100).round(places).toFixed(places),
+			lines: 0,
+			sites: 0
+		});
+	}
+	return rows.sort(
+		(a, b) =>
+			a.area.localeCompare(b.area) ||
+			Decimal.from(a.rate_pct ?? '0').cmp(Decimal.from(b.rate_pct ?? '0'))
+	);
+}
+
+/**
  * What was collected on somebody else's behalf in one state over a period, and
- * who levied it (#lib/server/sales-tax chargedOn). What has been handed over,
+ * who levied it (#lib/server/sales-tax chargedOn), and what credit notes gave
+ * back of it in the period (givenBackIn). What has been handed over,
  * and what is still held, are each state's whole, not a period's.
  *
  * ACCRUAL, not cash: the obligation arises when the invoice is raised, not
@@ -236,17 +345,24 @@ export async function scheduleA(p: Period): Promise<ScheduleA> {
  * billing a client for tax while claiming not to owe it yet is the position
  * that goes wrong under audit.
  */
-export async function collectedIn(p: Period, state: string): Promise<Collected> {
+export async function collectedIn(
+	p: Period,
+	state: string
+): Promise<Collected & { givenBack: string }> {
 	const raised = await db
 		.selectFrom('invoice')
 		.select('id')
 		.where('status', '=', 'sent')
 		.where((eb) => eb.between('issued_on', p.start, p.end))
 		.execute();
-	return chargedOn(
-		raised.map((r) => r.id),
-		state
-	);
+	const [charged, back] = await Promise.all([
+		chargedOn(
+			raised.map((r) => r.id),
+			state
+		),
+		givenBackIn(state, p)
+	]);
+	return { ...charged, givenBack: back.charged };
 }
 
 /** Who was paid for a job or a trip, and the day (0026). */

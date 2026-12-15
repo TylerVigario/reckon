@@ -8,8 +8,9 @@
 	import type { PageProps } from './$types';
 
 	/**
-	 * How invoices are numbered, when they fall due, and how they reach a
-	 * client, each changed in place (#lib/Detail). How they reach a client is
+	 * How invoices and credit notes are numbered, each its own series, when
+	 * invoices fall due, and how they reach a client, each changed in place
+	 * (#lib/Detail). How they reach a client is
 	 * kept, and nothing reads it yet: the box says so.
 	 */
 	let { data }: PageProps = $props();
@@ -28,7 +29,7 @@
 
 <div class="pad">
 	<section class="box" aria-labelledby="num-h">
-		<div class="box-h"><h2 class="box-t" id="num-h">Numbering</h2></div>
+		<div class="box-h"><h2 class="box-t" id="num-h">Invoice numbers</h2></div>
 		<Detail
 			name="invoice_number_format"
 			label="Format"
@@ -44,6 +45,30 @@
 			label="Next number"
 			value={String(o?.next_invoice_number ?? 1)}
 			hint={Number(data.issued) > 0 ? `${data.issued} is the highest used` : 'None used yet'}
+			inputmode="numeric"
+			{endpoint}
+			validate={parseField}
+			onsaved={again}
+		/>
+	</section>
+
+	<section class="box" aria-labelledby="cn-h">
+		<div class="box-h"><h2 class="box-t" id="cn-h">Credit note numbers</h2></div>
+		<Detail
+			name="credit_note_number_format"
+			label="Format"
+			value={o?.credit_note_number_format ?? 'CN-0000'}
+			{endpoint}
+			validate={parseField}
+			onsaved={again}
+		>
+			{#snippet caption()}Their own series, beside the invoices’.{/snippet}
+		</Detail>
+		<Detail
+			name="next_credit_note_number"
+			label="Next number"
+			value={String(o?.next_credit_note_number ?? 1)}
+			hint={Number(data.credited) > 0 ? `${data.credited} is the highest used` : 'None used yet'}
 			inputmode="numeric"
 			{endpoint}
 			validate={parseField}

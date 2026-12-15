@@ -111,7 +111,9 @@
 						Filed already, {dated(chosen.filedOn)}: this is its amended return, and stands in its
 						place.
 					{:else if chosen}
-						Collected for it: {money(chosen.collected)}{#if Number(chosen.credit) > 0}, less {money(
+						Collected for it: {money(chosen.collected)}{#if Number(chosen.givenBack) !== 0}, less {money(
+								chosen.givenBack
+							)} given back by credit notes{/if}{#if Number(chosen.credit) > 0}, less {money(
 								chosen.credit
 							)} already paid on goods resold{/if}.
 					{/if}

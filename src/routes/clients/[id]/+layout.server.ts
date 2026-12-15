@@ -7,14 +7,16 @@ import { findClient } from '#lib/server/find.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import type { LayoutServerLoad } from './$types';
 
-/** What was recorded for a client, each of which keeps them (ON DELETE RESTRICT). */
+/**
+ * What was recorded for a client, each of which keeps them (ON DELETE
+ * RESTRICT). A credit note is on an invoice, which keeps them.
+ */
 const RECORDED = [
 	'time_entry',
 	'trip_stop_client',
 	'trip_leg',
 	'agreement',
 	'invoice',
-	'credit_note',
 	'payment'
 ] as const;
 

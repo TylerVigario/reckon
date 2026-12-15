@@ -10,9 +10,9 @@
 	 * A client's Overview, Full's alone (#lib/access): each agreement running
 	 * for them, the client's own or a site's, with what its period under way
 	 * has used of what it covers (#lib/agreement-periods); their latest
-	 * invoices, and recording a payment of them; and the credit they have to
-	 * spend against the next, with each payment that left some, opening on its
-	 * page to place it -- each a box of its own.
+	 * invoices, and recording a payment of them; and the credit they have,
+	 * which goes on their next invoice as it is sent, with each payment and
+	 * credit note that left some -- each a box of its own.
 	 */
 	let { data }: PageProps = $props();
 	const c = $derived(data.client);
@@ -82,13 +82,22 @@
 			<span class="fig"><span class="v">{money(p.left)}</span></span>
 		</a>
 	{/each}
-	<div class="box-row" class:tot={data.credits.length > 0}>
+	{#each data.notesLeft as n (n.id)}
+		<a class="box-row" href={resolve('/credit-notes/[id]', { id: n.id })}>
+			<span class="what">
+				<span class="n">Credit note {n.number}</span>
+				<span class="sub">Issued {day(n.issued_on)} · not all placed</span>
+			</span>
+			<span class="fig"><span class="v">{money(n.left)}</span></span>
+		</a>
+	{/each}
+	<div class="box-row" class:tot={data.credits.length + data.notesLeft.length > 0}>
 		<span class="what">
 			<span class="n">Unapplied credit</span>
-			<span class="sub">Theirs to spend against the next invoice</span>
+			<span class="sub">Goes on their next invoice as it’s sent</span>
 		</span>
 		<span class="fig">
-			<span class="v" class:muted={Number(c.credit) === 0}>{money(c.credit)}</span>
+			<span class="v" class:muted={Number(data.credit) === 0}>{money(data.credit)}</span>
 		</span>
 	</div>
 </section>

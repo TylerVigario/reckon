@@ -2,6 +2,7 @@
 	import { dated, day, percent, quantity } from '#lib/format.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
 	import Octicon from '#lib/Octicon.svelte';
+	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
 
@@ -91,6 +92,20 @@
 				<span class="v" class:good={!owes}>{money(b.owed)}</span>
 			</div>
 		</section>
+
+		{#if data.notes.length}
+			<section class="box" aria-label="Credit notes">
+				{#each data.notes as c (c.token)}
+					<a class="box-row line" href={resolve('/credit-note/[token]', { token: c.token })}>
+						<span class="what">
+							<span class="n">Credit note {c.number}</span>
+							<span class="sub">{dated(c.issued_on)}{c.voided ? ' · voided' : ''}</span>
+						</span>
+						<span class="v" class:muted={c.voided}>{money(c.total)}</span>
+					</a>
+				{/each}
+			</section>
+		{/if}
 
 		{#if owes && data.payTo}
 			<p class="note">

@@ -1,5 +1,5 @@
 import { sql, type Expression, type NumericString } from 'kysely';
-import { Decimal, sum } from '#lib/decimal.ts';
+import { Decimal, Ratio, sum } from '#lib/decimal.ts';
 import { asUser, db } from './db/index.ts';
 import { moneyPlaces } from './business.ts';
 import { businessToday } from './calendar.ts';
@@ -19,7 +19,8 @@ import type { PaymentFields, ReturnFields } from '../tax-filing-fields.ts';
  *
  * TAX CHARGED IS NOT INCOME. It is held for the state and then handed over, so
  * the figure that means anything is what is still held: the tax charged there
- * on what has gone out, less the Reg 1701 credit where the business claims it
+ * on what has gone out, less what credit notes gave back of it
+ * (#lib/server/credit-notes), less the Reg 1701 credit where the business claims it
  * -- tax already paid on goods resold -- less what its returns kept for filing
  * on time, less the tax handed over. Penalty and interest are the business's
  * own cost, not tax it collected, and bring nothing down. And it is what was
@@ -28,7 +29,11 @@ import type { PaymentFields, ReturnFields } from '../tax-filing-fields.ts';
  * does.
  *
  * ACCRUAL, not cash: the tax is owed once the invoice goes out, not when the
- * client pays. That is the basis a sent invoice already implies.
+ * client pays. That is the basis a sent invoice already implies. And tax a
+ * credit note gives back comes off in the period it is issued -- the CDTFA-401
+ * takes a credit on the return for the period it is given, a "Credit for
+ * prior period tax recovery" where the sale was reported before -- and is owed
+ * again in the period it is voided.
  *
  * Every state is here that the business collects in, or has charged tax in,
  * or has filed or paid in -- one it no longer collects in keeps what was
@@ -50,6 +55,8 @@ export class Refused extends Error {
 export type Held = {
 	state: string;
 	collected: string;
+	/** What credit notes that stand gave back of it. */
+	givenBack: string;
 	credit: string;
 	kept: string;
 	handedOver: string;
@@ -95,6 +102,17 @@ export async function heldByState(): Promise<Held[]> {
 					.whereRef('t.state', '=', 's.state')
 					.$asScalar()
 			).as('collected'),
+			// What credit notes that stand gave back of what was charged there.
+			at(
+				eb
+					.selectFrom('credit_note_line as l')
+					.innerJoin('credit_note as n', 'n.id', 'l.credit_note_id')
+					.innerJoin('invoice_line as il', 'il.id', 'l.invoice_line_id')
+					.select((eb) => eb.fn.sum<NumericString>('l.tax').as('v'))
+					.where('n.voided_on', 'is', null)
+					.whereRef('il.tax_state', '=', 's.state')
+					.$asScalar()
+			).as('given_back'),
 			// Reg 1701, as the return takes it off: only where it is claimed.
 			at(
 				eb
@@ -146,11 +164,17 @@ export async function heldByState(): Promise<Held[]> {
 		rows.map((r) => ({
 			state: r.state,
 			collected: r.collected,
+			givenBack: r.given_back,
 			credit: r.credit,
 			kept: r.kept,
 			handedOver: r.handed_over,
 			penaltyAndInterest: r.penalty_and_interest,
-			held: Decimal.from(r.collected).sub(r.credit).sub(r.kept).sub(r.handed_over).toFixed(places)
+			held: Decimal.from(r.collected)
+				.sub(r.given_back)
+				.sub(r.credit)
+				.sub(r.kept)
+				.sub(r.handed_over)
+				.toFixed(places)
 		}))
 	);
 }
@@ -211,6 +235,75 @@ export async function chargedOn(invoiceIds: readonly string[], state: string): P
 				kind: ps[0].kind ?? null,
 				amount: sum(ps.map((p) => p.tax)).toFixed(places)
 			}))
+			.sort(inLevelOrder)
+	};
+}
+
+/**
+ * What credit notes gave back of the tax charged in a state, and who levied
+ * it, each line's tax split by the pieces it kept as its charge was. With no
+ * `period`, of those that stand; for a period, of those issued in it, less
+ * those voided in it: the period each comes back in, or is owed again in.
+ */
+export async function givenBackIn(state: string, period?: FilingPeriod): Promise<Collected> {
+	const places = await moneyPlaces();
+	const rows = await db
+		.selectFrom('credit_note_line as l')
+		.innerJoin('credit_note as n', 'n.id', 'l.credit_note_id')
+		.innerJoin('invoice_line as il', 'il.id', 'l.invoice_line_id')
+		.select([
+			sql<string>`l.tax::text`.as('tax'),
+			sql<string>`il.tax_rate_pct::text`.as('rate'),
+			'il.tax_pieces as pieces',
+			'n.issued_on',
+			'n.voided_on'
+		])
+		.where('il.tax_state', '=', state)
+		.where('l.tax', '>', '0' as NumericString)
+		.$if(period === undefined, (q) => q.where('n.voided_on', 'is', null))
+		.$if(period !== undefined, (q) =>
+			q.where((eb) =>
+				eb.or([
+					eb.between('n.issued_on', period!.start, period!.end),
+					eb.between('n.voided_on', period!.start, period!.end)
+				])
+			)
+		)
+		.execute();
+	const within = (d: string | null) =>
+		d !== null && (!period || (d >= period.start && d <= period.end));
+	let total = Ratio.of(0);
+	const pieces = new Map<
+		string,
+		{ level: TaxLevel; jurisdiction: string; kind: string | null; tax: Ratio }
+	>();
+	for (const r of rows) {
+		// Issued in it gives back; voided in it is owed again. Both in one is nothing.
+		const sign =
+			(period ? (within(r.issued_on) ? 1 : 0) : 1) - (period && within(r.voided_on) ? 1 : 0);
+		if (sign === 0) continue;
+		const tax = Ratio.of(r.tax).mul(sign);
+		total = total.add(tax);
+		const rate = Decimal.from(r.rate);
+		if (!r.pieces || rate.isZero()) continue;
+		for (const p of r.pieces) {
+			const kind = p.kind ?? null;
+			const key = `${p.level} ${p.jurisdiction} ${kind ?? ''}`;
+			const part = tax.mul(p.rate).div(rate);
+			const was = pieces.get(key);
+			pieces.set(key, {
+				level: p.level,
+				jurisdiction: p.jurisdiction,
+				kind,
+				tax: was ? was.tax.add(part) : part
+			});
+		}
+	}
+	return {
+		charged: total.round(places).toFixed(places),
+		levied: [...pieces.values()]
+			.map((p) => ({ ...p, amount: p.tax.round(places).toFixed(places) }))
+			.map(({ tax: _, ...p }) => p)
 			.sort(inLevelOrder)
 	};
 }
@@ -327,13 +420,14 @@ export async function salesTax(): Promise<StateTax[]> {
 
 /**
  * What was collected for each of `periods` in a state -- the tax on what went
- * out in it, by the day each invoice was dated -- and the Reg 1701 credit
- * where it is claimed: what a return for it would say, as reckon has it.
+ * out in it, by the day each invoice was dated -- what credit notes gave back
+ * in it (givenBackIn), and the Reg 1701 credit where it is claimed: what a
+ * return for it would say, as reckon has it.
  */
 export async function collectedFor(
 	state: string,
 	periods: readonly FilingPeriod[]
-): Promise<Record<string, { collected: string; credit: string }>> {
+): Promise<Record<string, { collected: string; givenBack: string; credit: string }>> {
 	if (!periods.length) return {};
 	const places = await moneyPlaces();
 	const at = (v: Expression<unknown>) =>
@@ -372,12 +466,16 @@ export async function collectedFor(
 				.executeTakeFirstOrThrow()
 		)
 	);
-	return Object.fromEntries(periods.map((p, i) => [periodKey(p), rows[i]]));
+	const back = await Promise.all(periods.map((p) => givenBackIn(state, p)));
+	return Object.fromEntries(
+		periods.map((p, i) => [periodKey(p), { ...rows[i], givenBack: back[i].charged }])
+	);
 }
 
 export type PeriodChoice = FilingPeriod & {
-	/** What was collected for it, and the Reg 1701 credit off that. */
+	/** What was collected for it, what credit notes gave back in it, and the Reg 1701 credit. */
 	collected: string;
+	givenBack: string;
 	credit: string;
 	/** The day its return that stands was filed, or null where none is. */
 	filedOn: string | null;
