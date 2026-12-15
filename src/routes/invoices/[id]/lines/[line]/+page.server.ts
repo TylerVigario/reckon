@@ -12,7 +12,8 @@ import type { PageServerLoad } from './$types';
  * One line, opened from its draft: what it was bought from, paid to or drawn
  * from stock as, its receipt, what it bills, and its history -- as the mock's
  * line screen has them. A line added by hand can be changed or taken off here
- * while its draft is a draft. Someone with Field opens a line on a draft, and
+ * while its draft is a draft; an agreement's charge given, or taken off to wait
+ * on Unbilled (#lib/server/charges). Someone with Field opens a line on a draft, and
  * changes one they added (#lib/access).
  */
 export const load: PageServerLoad = async ({ params, locals, route, request }) => {
@@ -26,6 +27,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 		.leftJoin('material as m', 'm.id', 'il.material_id')
 		.leftJoin('invoice as src', 'src.id', 'il.moved_from_invoice_id')
 		.leftJoin('tax_exemption as x', 'x.id', 'il.tax_exemption_id')
+		.leftJoin('agreement_period as ap', 'ap.id', 'il.agreement_period_id')
+		.leftJoin('agreement as ag', 'ag.id', 'ap.agreement_id')
 		.select((eb) => [
 			'il.id',
 			'il.version',
@@ -60,7 +63,13 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 			'i.number',
 			'i.status',
 			'e.name as who',
-			'il.created_by'
+			'il.created_by',
+			// An agreement's charge: the period it is, and the agreement's.
+			'ap.id as period_id',
+			'ap.period_start',
+			'ap.period_end',
+			'ag.id as agreement_id',
+			'ag.billing_interval as interval'
 		])
 		.where('il.id', '=', params.line)
 		.where('il.invoice_id', '=', params.id)

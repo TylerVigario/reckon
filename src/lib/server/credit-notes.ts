@@ -173,63 +173,76 @@ export async function issueCreditNote(
 	fields: Record<string, unknown>,
 	places: number
 ): Promise<Issued | 'notFound' | { errors: Record<string, string> }> {
-	return asUser(userId, async (tx) => {
-		const was = await tx
-			.selectFrom('credit_note')
-			.select(['id', 'public_token as token'])
-			.where('created_by', '=', userId)
-			.where('client_uuid', '=', clientUuid)
-			.executeTakeFirst();
-		if (was) return { ...was, repeat: true };
+	return asUser(userId, (tx) => issueIn(tx, userId, invoiceId, clientUuid, fields, places));
+}
 
-		const of = await tx
-			.selectFrom('invoice')
-			.select('entity_id')
-			.where('id', '=', invoiceId)
-			.executeTakeFirst();
-		if (!of) return 'notFound';
-		await holdClient(tx, of.entity_id);
-		const inv = await creditableOf(tx, invoiceId, places);
-		if (!inv) return 'notFound';
-		const { value, errors } = parseCreditNote(fields, inv.lines, inv.room, TAX_ROUNDING, places);
-		if (!value) return { errors };
+/**
+ * The same, in a transaction already open: as an agreement ended inside a
+ * period whose charge went out gives the days after back (#lib/server/charges).
+ */
+export async function issueIn(
+	tx: Tx,
+	userId: string,
+	invoiceId: string,
+	clientUuid: string,
+	fields: Record<string, unknown>,
+	places: number
+): Promise<Issued | 'notFound' | { errors: Record<string, string> }> {
+	const was = await tx
+		.selectFrom('credit_note')
+		.select(['id', 'public_token as token'])
+		.where('created_by', '=', userId)
+		.where('client_uuid', '=', clientUuid)
+		.executeTakeFirst();
+	if (was) return { ...was, repeat: true };
 
-		const token = randomBytes(32).toString('base64url');
-		const note = await tx
-			.insertInto('credit_note')
-			.values({
-				number: await nextNumber(tx),
-				invoice_id: inv.id,
-				issued_on: businessToday(),
-				reason: value.reason,
-				public_token: token,
-				client_uuid: clientUuid,
-				created_by: userId
-			})
-			.returning('id')
-			.executeTakeFirstOrThrow();
+	const of = await tx
+		.selectFrom('invoice')
+		.select('entity_id')
+		.where('id', '=', invoiceId)
+		.executeTakeFirst();
+	if (!of) return 'notFound';
+	await holdClient(tx, of.entity_id);
+	const inv = await creditableOf(tx, invoiceId, places);
+	if (!inv) return 'notFound';
+	const { value, errors } = parseCreditNote(fields, inv.lines, inv.room, TAX_ROUNDING, places);
+	if (!value) return { errors };
+
+	const token = randomBytes(32).toString('base64url');
+	const note = await tx
+		.insertInto('credit_note')
+		.values({
+			number: await nextNumber(tx),
+			invoice_id: inv.id,
+			issued_on: businessToday(),
+			reason: value.reason,
+			public_token: token,
+			client_uuid: clientUuid,
+			created_by: userId
+		})
+		.returning('id')
+		.executeTakeFirstOrThrow();
+	await tx
+		.insertInto('credit_note_line')
+		.values(
+			value.credits.map((c) => ({
+				credit_note_id: note.id,
+				invoice_line_id: c.invoice_line_id,
+				amount: c.amount,
+				tax: c.tax
+			}))
+		)
+		.execute();
+	// First on what the invoice it corrects owes; the rest is the client's credit.
+	const { total } = creditTotals(value.credits, places);
+	const here = Decimal.min(Decimal.from(total), Decimal.from(inv.owed));
+	if (here.gt('0'))
 		await tx
-			.insertInto('credit_note_line')
-			.values(
-				value.credits.map((c) => ({
-					credit_note_id: note.id,
-					invoice_line_id: c.invoice_line_id,
-					amount: c.amount,
-					tax: c.tax
-				}))
-			)
+			.insertInto('credit_application')
+			.values({ credit_note_id: note.id, invoice_id: inv.id, amount: here.toString() })
 			.execute();
-		// First on what the invoice it corrects owes; the rest is the client's credit.
-		const { total } = creditTotals(value.credits, places);
-		const here = Decimal.min(Decimal.from(total), Decimal.from(inv.owed));
-		if (here.gt('0'))
-			await tx
-				.insertInto('credit_application')
-				.values({ credit_note_id: note.id, invoice_id: inv.id, amount: here.toString() })
-				.execute();
-		await placeCredit(tx, inv.client, places);
-		return { id: note.id, token, repeat: false };
-	});
+	await placeCredit(tx, inv.client, places);
+	return { id: note.id, token, repeat: false };
 }
 
 /**

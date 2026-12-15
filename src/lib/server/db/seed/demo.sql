@@ -22,7 +22,7 @@ INSERT INTO operator (trading_name, short_name, singleton, timezone,
                       ageing_alert_days, next_invoice_number, next_credit_note_number,
                       tax_number, fiscal_year_end_month)
 VALUES ('Kestrel Field Services','KFS', true, 'America/Los_Angeles',
-        28, 213, 2, 'SR-ZZ-000-0000', 12);
+        28, 215, 2, 'SR-ZZ-000-0000', 12);
 
 -- Its days are its own. Every date below counts from today where the business
 -- is, as reckon reads it, whatever zone this database or the machine seeding
@@ -259,36 +259,44 @@ INSERT INTO site_contact (site_id, entity_id, contact_id, is_primary) VALUES
 -- Valley Oak pays $120 a month for three hours from this month, and past three
 -- the work is free. What a month leaves unused carries into the next, and is
 -- used before that month's own.
+--
+-- Each is sold as help desk, which California does not tax, so none names a
+-- site its charge is taxed at.
 INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_interval,
-                       billing_anchor_day) VALUES
+                       billing_anchor_day, sale_kind_id) VALUES
   ('60a12ca8-e899-4f29-b217-973609008a19','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e', NULL,
-   160.00, (date_trunc('month', current_date) - interval '2 months')::date, 'monthly', 1),
+   160.00, (date_trunc('month', current_date) - interval '2 months')::date, 'monthly', 1,
+   '019a0010-0000-7000-8000-000000000001'),
   ('82459e79-c994-4907-9436-25d39ffb43d4','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','52e62dcd-9dd8-4ddb-a985-a1ad40c24109', 70.00,
-   (date_trunc('month', current_date) - interval '1 month')::date, 'monthly', 1),
+   (date_trunc('month', current_date) - interval '1 month')::date, 'monthly', 1,
+   '019a0010-0000-7000-8000-000000000001'),
   ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445','46b1aaa1-0ade-4002-bfb5-9a80b547c2ed', NULL,
-   120.00, date_trunc('month', current_date)::date, 'monthly', 1);
+   120.00, date_trunc('month', current_date)::date, 'monthly', 1,
+   '019a0010-0000-7000-8000-000000000001');
 INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage,
                                carries_for, carried_first) VALUES
   ('60a12ca8-e899-4f29-b217-973609008a19','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 5.00, 'bill', NULL, NULL),
   ('82459e79-c994-4907-9436-25d39ffb43d4','f13e8550-7aec-431c-86e5-856cb36910d7','unlimited', NULL, NULL, NULL, NULL),
   ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445','f13e8550-7aec-431c-86e5-856cb36910d7','capped', 3.00, 'no_charge', 1, true);
-INSERT INTO agreement_period (agreement_id, period_start, period_end, amount, given) VALUES
-  ('60a12ca8-e899-4f29-b217-973609008a19',
+-- Each period charged as it began: its charge on Harbor Light's or Valley
+-- Oak's invoices below, and the month given on none.
+INSERT INTO agreement_period (id, agreement_id, period_start, period_end, amount, given) VALUES
+  ('019a0013-0000-7000-8000-000000000001','60a12ca8-e899-4f29-b217-973609008a19',
    (date_trunc('month', current_date) - interval '2 months')::date,
    (date_trunc('month', current_date) - interval '1 month 1 day')::date, 160.00, false),
-  ('60a12ca8-e899-4f29-b217-973609008a19',
+  ('019a0013-0000-7000-8000-000000000002','60a12ca8-e899-4f29-b217-973609008a19',
    (date_trunc('month', current_date) - interval '1 month')::date,
    (date_trunc('month', current_date) - interval '1 day')::date, 0.00, true),
-  ('60a12ca8-e899-4f29-b217-973609008a19',
+  ('019a0013-0000-7000-8000-000000000003','60a12ca8-e899-4f29-b217-973609008a19',
    date_trunc('month', current_date)::date,
    (date_trunc('month', current_date) + interval '1 month - 1 day')::date, 160.00, false),
-  ('82459e79-c994-4907-9436-25d39ffb43d4',
+  ('019a0013-0000-7000-8000-000000000004','82459e79-c994-4907-9436-25d39ffb43d4',
    (date_trunc('month', current_date) - interval '1 month')::date,
    (date_trunc('month', current_date) - interval '1 day')::date, 70.00, false),
-  ('82459e79-c994-4907-9436-25d39ffb43d4',
+  ('019a0013-0000-7000-8000-000000000005','82459e79-c994-4907-9436-25d39ffb43d4',
    date_trunc('month', current_date)::date,
    (date_trunc('month', current_date) + interval '1 month - 1 day')::date, 70.00, false),
-  ('b0f6e1ae-0c63-4ced-a9ac-2322e7b78445',
+  ('019a0013-0000-7000-8000-000000000006','b0f6e1ae-0c63-4ced-a9ac-2322e7b78445',
    date_trunc('month', current_date)::date,
    (date_trunc('month', current_date) + interval '1 month - 1 day')::date, 120.00, false);
 
@@ -470,7 +478,15 @@ VALUES ('019a0009-0000-7000-8000-000000000001','c54bf38d-b83d-422f-af31-14a2a01a
 --   INV-0204  Valley Oak, the visit and its miles, paid in full
 --   INV-0209  Pinecrest, the assessment, sent last week, not yet due
 --   INV-0212  Marisol Vega, a draft, for a client with no site
+--   INV-0199  Harbor Light, the first month of its agreement, sent the day it began
+--   INV-0206  Harbor Light, the Woodland office's first month, sent the day it began
+--   INV-0213  Harbor Light, this month of both, on a draft reckon started
+--   INV-0214  Valley Oak, this month of its agreement, on a draft reckon started
 INSERT INTO invoice (id, number, entity_id, status, created_by) VALUES
+  ('019a0014-0000-7000-8000-000000000199','INV-0199','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','draft',NULL),
+  ('019a0014-0000-7000-8000-000000000206','INV-0206','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','draft',NULL),
+  ('019a0014-0000-7000-8000-000000000213','INV-0213','adaf8510-48a7-4ce1-a78f-6f7eab7ea29e','draft',NULL),
+  ('019a0014-0000-7000-8000-000000000214','INV-0214','46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','draft',NULL),
   ('2858d54a-2fa4-4a88-b35e-b9f0a1fbe27a','INV-0197','b652b696-5037-4fe8-822c-9caed8f21c68','draft','c41b2fab-5b71-4954-bb86-1bc803daf7ee'),
   ('ed02bc4d-1612-4a45-865a-2b5891620943','INV-0204','46b1aaa1-0ade-4002-bfb5-9a80b547c2ed','draft','c41b2fab-5b71-4954-bb86-1bc803daf7ee'),
   ('5aee3c6d-15d5-4856-9b44-4357ea9b901a','INV-0209','b652b696-5037-4fe8-822c-9caed8f21c68','draft','c54bf38d-b83d-422f-af31-14a2a01aee5e'),
@@ -489,6 +505,21 @@ INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit, unit_pr
    (SELECT id FROM sale_kind WHERE code = 'repair')),
   ('6f444d02-b482-4506-98fe-ee23f45d26c5',2,'service','Mileage',18.0,'mile',0.66,11.88,false,0,NULL,NULL,
    (SELECT id FROM sale_kind WHERE code = 'travel'));
+
+-- Each period's charge, drawn from it, as help desk: the Woodland office's at
+-- its site.
+INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                          agreement_period_id, site_id, sale_kind_id) VALUES
+  ('019a0014-0000-7000-8000-000000000199',1,'recurring','Help desk agreement',1,160.00,160.00,
+   '019a0013-0000-7000-8000-000000000001',NULL,'019a0010-0000-7000-8000-000000000001'),
+  ('019a0014-0000-7000-8000-000000000206',1,'recurring','Help desk agreement · Woodland office',1,70.00,70.00,
+   '019a0013-0000-7000-8000-000000000004','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','019a0010-0000-7000-8000-000000000001'),
+  ('019a0014-0000-7000-8000-000000000213',1,'recurring','Help desk agreement',1,160.00,160.00,
+   '019a0013-0000-7000-8000-000000000003',NULL,'019a0010-0000-7000-8000-000000000001'),
+  ('019a0014-0000-7000-8000-000000000213',2,'recurring','Help desk agreement · Woodland office',1,70.00,70.00,
+   '019a0013-0000-7000-8000-000000000005','52e62dcd-9dd8-4ddb-a985-a1ad40c24109','019a0010-0000-7000-8000-000000000001'),
+  ('019a0014-0000-7000-8000-000000000214',1,'recurring','Help desk agreement',1,120.00,120.00,
+   '019a0013-0000-7000-8000-000000000006',NULL,'019a0010-0000-7000-8000-000000000001');
 
 -- Goods lines name the site whose rate taxes them, with where that rate is
 -- levied, in which state, and the pieces it is made of, and the material each is, with what it cost
@@ -518,7 +549,11 @@ UPDATE invoice i SET status = 'sent', issued_on = d.issued, due_on = d.issued + 
                      public_token = replace(gen_random_uuid()::text, '-', '')
   FROM (VALUES ('2858d54a-2fa4-4a88-b35e-b9f0a1fbe27a'::uuid, current_date - 75),
                ('ed02bc4d-1612-4a45-865a-2b5891620943'::uuid, current_date - 38),
-               ('5aee3c6d-15d5-4856-9b44-4357ea9b901a'::uuid, current_date - 7)
+               ('5aee3c6d-15d5-4856-9b44-4357ea9b901a'::uuid, current_date - 7),
+               ('019a0014-0000-7000-8000-000000000199'::uuid,
+                (date_trunc('month', current_date) - interval '2 months')::date),
+               ('019a0014-0000-7000-8000-000000000206'::uuid,
+                (date_trunc('month', current_date) - interval '1 month')::date)
        ) AS d(id, issued)
  WHERE i.id = d.id;
 

@@ -84,8 +84,12 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			.leftJoin('time_entry as te', 'te.id', 'il.time_entry_id')
 			.leftJoin('trip_leg as tl', 'tl.id', 'il.trip_leg_id')
 			.leftJoin('trip as tr', 'tr.id', 'tl.trip_id')
+			.leftJoin('agreement_period as ap', 'ap.id', 'il.agreement_period_id')
 			.select((eb) => [
 				'il.description',
+				// The days an agreement's charge is for.
+				'ap.period_start as covers_from',
+				'ap.period_end as covers_to',
 				'il.qty',
 				'il.unit',
 				'il.unit_price',

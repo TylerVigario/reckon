@@ -2008,10 +2008,13 @@ const newAgreement = await (
 	await fetch(`${base}/catalogue/agreements/new`, { headers: { cookie } })
 ).text();
 const agreeWith = optionsOf(newAgreement, 'a-client')[0]?.id;
+// What an agreement's charge is sold as: help desk, which California does not tax.
+const helpDeskKind = optionsOf(newAgreement, 'a-kind').find((k) => k.label === 'Help desk')?.id;
 // A year out, so the agreement this makes cannot cover anything already worked.
 const yearOut = dayFrom(400);
 const terms = {
 	entity_id: agreeWith,
+	sale_kind_id: helpDeskKind,
 	price: '150.00',
 	billing_interval: 'monthly',
 	starts_on: yearOut
@@ -2023,6 +2026,13 @@ await check(
 	'/api/agreements',
 	{ fields: { ...terms, price: '' } },
 	400
+);
+await check(
+	'an agreement that says no kind of sale is refused',
+	'POST',
+	'/api/agreements',
+	{ fields: { ...terms, sale_kind_id: '' } },
+	(r) => r.status === 400 && Boolean(r.body?.errors?.sale_kind_id)
 );
 await check(
 	'an agreement for a site that is not the client’s is refused',
@@ -2126,7 +2136,7 @@ if (aid) {
 		await check('and no longer covered', 'DELETE', cover, undefined, 200);
 		await check('which cannot happen twice', 'DELETE', cover, undefined, 404);
 	}
-	await check('an agreement nothing was charged under is removed', 'DELETE', at, undefined, 200);
+	await check('an agreement nothing has charged yet is removed', 'DELETE', at, undefined, 200);
 }
 
 console.log('\n  roles — named, said what they pay, renamed, and taken away again');
@@ -2272,6 +2282,7 @@ console.log('\n  retainers — metered over a period of their own');
 			{
 				fields: {
 					entity_id: pinecrest,
+					sale_kind_id: helpDeskKind,
 					price: '300.00',
 					billing_interval: 'quarterly',
 					starts_on: lastMonth
@@ -2321,8 +2332,8 @@ console.log('\n  retainers — metered over a period of their own');
 		said(
 			metered.includes('0.00 hr used of 6.00 hr · 6.00 hr left · 2.50 hr not billable') &&
 				metered.includes('so far') &&
-				metered.includes('Not charged yet'),
-			'the meter reads both months under the quarter, so far, not charged yet, and work not billable apart from its six hours',
+				!metered.includes('Not charged yet'),
+			'the meter reads both months under the quarter, so far, charged as it was made, and work not billable apart from its six hours',
 			metered
 		);
 		said(
@@ -2394,6 +2405,7 @@ console.log('\n  retainers — a cap counts what its service charges by');
 			{
 				fields: {
 					entity_id: marisol,
+					sale_kind_id: helpDeskKind,
 					price: '250.00',
 					billing_interval: 'monthly',
 					starts_on: `${today.slice(0, 8)}01`
@@ -2530,6 +2542,7 @@ console.log('\n  retainers — what a period leaves unused can carry over');
 				{
 					fields: {
 						entity_id: client,
+						sale_kind_id: helpDeskKind,
 						price: '200.00',
 						billing_interval: 'monthly',
 						starts_on: lastStarts
@@ -2579,11 +2592,22 @@ console.log('\n  retainers — what a period leaves unused can carry over');
 		);
 		const db = new pg.Client(database());
 		await db.connect();
-		// Nothing in the app charges a period yet (#256): both are written here.
-		await db.query(
-			`insert into agreement_period (agreement_id, period_start, period_end, amount)
-			 values ($1, $2, $3, 200), ($1, $4, $5, 200)`,
-			[agreement, lastStarts, lastEnds, thisStarts, thisEnds]
+		// Made from the first of last month, it charged that month and this one.
+		const periods = (
+			await db.query(
+				`select period_start::text as s, period_end::text as e, amount::text as amount
+				   from agreement_period where agreement_id = $1 order by period_start`,
+				[agreement]
+			)
+		).rows;
+		said(
+			JSON.stringify(periods) ===
+				JSON.stringify([
+					{ s: lastStarts, e: lastEnds, amount: '200.000' },
+					{ s: thisStarts, e: thisEnds, amount: '200.000' }
+				]),
+			'made, it charged last month and this one',
+			JSON.stringify(periods)
 		);
 		for (const [worked_on, minutes, billable] of /** @type {[string, number, boolean][]} */ ([
 			[`${lastStarts.slice(0, 8)}15`, 60, true],
@@ -2658,6 +2682,227 @@ console.log('\n  retainers — what a period leaves unused can carry over');
 			row?.carries_for === null && row?.carried_first === null,
 			'and its row says nothing of carrying over',
 			JSON.stringify(row)
+		);
+		await db.end();
+	}
+}
+
+console.log('\n  retainers — each period charged as it begins, and following its agreement');
+{
+	const said = (
+		/** @type {boolean} */ ok,
+		/** @type {string} */ label,
+		/** @type {string} */ got
+	) => {
+		if (ok) passed++;
+		else failures.push(`${label}: ${got}`);
+		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+	};
+	const form = await (
+		await fetch(`${base}/catalogue/agreements/new`, { headers: { cookie } })
+	).text();
+	const today = /id="a-starts"[^>]*?value="(\d{4}-\d{2}-\d{2})"/.exec(form)?.[1];
+	const goods = optionsOf(form, 'a-kind').find((k) => k.label === 'Goods')?.id;
+	const pinecrest = optionsOf(form, 'a-client').find((c) => c.label === 'Pinecrest Insurance')?.id;
+	const name = `Write Check Charged ${Date.now().toString(36)}`;
+	const client = (await call('POST', '/api/clients', { fields: { name } })).body?.id;
+	if (!today || !goods || !pinecrest || !client || !helpDeskKind) {
+		failures.push(`charging: nothing to charge (${today} ${goods} ${pinecrest} ${client})`);
+	} else {
+		const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+		const on = (/** @type {number} */ month, /** @type {number} */ d) =>
+			new Date(Date.UTC(y, month, d)).toISOString().slice(0, 10);
+		// Two months back, last month, and this one; the tenth of this month.
+		const [first, last, now, ends, tenth] = [
+			on(m - 3, 1),
+			on(m - 2, 1),
+			on(m - 1, 1),
+			on(m, 0),
+			on(m - 1, 10)
+		];
+		const days = Number(ends.slice(8, 10));
+		const share = (Math.round(((100 * (days - 10)) / days) * 100) / 100).toFixed(2);
+		const db = new pg.Client(database());
+		await db.connect();
+		/** Each period it has charged, and where its charge is. */
+		const charges = async (/** @type {string} */ id) =>
+			(
+				await db.query(
+					`select p.id, p.period_start::text as s, p.period_end::text as e,
+					        round(p.amount, 2)::text as amount, p.given,
+					        il.id as line, i.id as invoice, i.number, i.status, i.created_by is null as by_reckon
+					   from agreement_period p
+					   left join invoice_line il on il.agreement_period_id = p.id
+					   left join invoice i on i.id = il.invoice_id
+					  where p.agreement_id = $1 order by p.period_start`,
+					[id]
+				)
+			).rows;
+
+		await check(
+			'one for the whole client of a kind taxed where the business collects needs the site it is taxed at',
+			'POST',
+			'/api/agreements',
+			{
+				fields: {
+					entity_id: pinecrest,
+					sale_kind_id: goods,
+					price: '50.00',
+					billing_interval: 'monthly',
+					starts_on: dayFrom(400)
+				}
+			},
+			(r) => r.status === 400 && Boolean(r.body?.errors?.taxed_at_site_id)
+		);
+		const made = await check(
+			'an agreement entered from two months back is made',
+			'POST',
+			'/api/agreements',
+			{
+				fields: {
+					entity_id: client,
+					sale_kind_id: helpDeskKind,
+					price: '90.00',
+					billing_interval: 'monthly',
+					starts_on: first
+				}
+			},
+			201
+		);
+		const id = made.body?.id;
+		const at = `/api/agreements/${id}`;
+		let rows = await charges(id);
+		said(
+			rows.length === 3 &&
+				rows.every((r) => r.amount === '90.00' && r.status === 'draft' && r.by_reckon) &&
+				new Set(rows.map((r) => r.invoice)).size === 1 &&
+				rows.map((r) => r.s).join() === [first, last, now].join(),
+			'each month begun is charged as its own line, on one draft reckon started',
+			JSON.stringify(rows)
+		);
+		const draft = rows[0]?.invoice;
+		const page = await (await fetch(`${base}/invoices/${draft}`, { headers: { cookie } })).text();
+		said(
+			page.includes('Started by reckon') && page.includes('Help desk agreement'),
+			'the draft says reckon started it, and each line is the agreement’s',
+			page.slice(0, 80)
+		);
+
+		await check('its price changes', 'PATCH', at, { fields: { price: '100.00' } }, 200);
+		rows = await charges(id);
+		said(
+			rows.every((r) => r.amount === '100.00'),
+			'and each charge on the draft follows it',
+			JSON.stringify(rows.map((r) => r.amount))
+		);
+
+		const thisMonth = rows[2];
+		await check(
+			'this month’s charge is taken off the draft',
+			'DELETE',
+			`/api/lines/${thisMonth.line}`,
+			undefined,
+			200
+		);
+		rows = await charges(id);
+		const unbilled = await (await fetch(`${base}/unbilled`, { headers: { cookie } })).text();
+		said(
+			rows[2].line === null && !rows[2].given && unbilled.includes(name),
+			'it stays charged, and waits on Unbilled',
+			JSON.stringify(rows[2])
+		);
+		await check(
+			'given, it charges nothing',
+			'POST',
+			`${at}/charges/${thisMonth.id}/give`,
+			undefined,
+			200
+		);
+		await check(
+			'charged after all, it goes back on the draft',
+			'POST',
+			`${at}/charges/${thisMonth.id}/put-on`,
+			{},
+			200
+		);
+		rows = await charges(id);
+		said(
+			!rows[2].given && rows[2].amount === '100.00' && rows[2].invoice === draft,
+			'at what the agreement charges',
+			JSON.stringify(rows[2])
+		);
+		await check(
+			'last month is given from its line',
+			'POST',
+			`${at}/charges/${rows[1].id}/give`,
+			undefined,
+			200
+		);
+		rows = await charges(id);
+		said(
+			rows[1].given && rows[1].amount === '0.00' && rows[1].line === null,
+			'and comes off the draft',
+			JSON.stringify(rows[1])
+		);
+
+		await check('the draft goes out', 'POST', `/api/invoices/${draft}/send`, {}, 201);
+		await check(
+			'a charge gone out cannot be given',
+			'POST',
+			`${at}/charges/${rows[2].id}/give`,
+			undefined,
+			409
+		);
+		await check(
+			'it cannot end before this month, whose charge went out',
+			'PATCH',
+			at,
+			{ fields: { ends_on: on(m - 2, 10) } },
+			(r) => r.status === 400 && /at the earliest/.test(r.body?.errors?.ends_on ?? '')
+		);
+		await check(
+			'nor start after it began',
+			'PATCH',
+			at,
+			{ fields: { starts_on: on(m - 1, 2) } },
+			(r) => r.status === 400 && /at the latest/.test(r.body?.errors?.starts_on ?? '')
+		);
+		await check('it ends on the tenth', 'PATCH', at, { fields: { ends_on: tenth } }, 200);
+		const note = (
+			await db.query(
+				`select n.reason, l.amount::text as amount from credit_note n
+				   join credit_note_line l on l.credit_note_id = n.id
+				  where l.invoice_line_id = $1`,
+				[rows[2].line]
+			)
+		).rows;
+		rows = await charges(id);
+		said(
+			note.length === 1 &&
+				Number(note[0].amount) === Number(share) &&
+				/ended/.test(note[0].reason) &&
+				rows[2].e === tenth,
+			`the days after it are given back by a credit note, ${share}`,
+			JSON.stringify({ note, row: rows[2] })
+		);
+		await check('it carries on', 'PATCH', at, { fields: { ends_on: '' } }, 200);
+		rows = await charges(id);
+		said(
+			rows.length === 4 &&
+				rows[3].s === on(m - 1, 11) &&
+				rows[3].e === ends &&
+				rows[3].amount === share &&
+				rows[3].status === 'draft' &&
+				rows[3].invoice !== draft,
+			'the days it adds back are charged as a line of their own, on a new draft',
+			JSON.stringify(rows[3])
+		);
+		await check(
+			'and with a charge gone out it cannot be deleted',
+			'DELETE',
+			at,
+			undefined,
+			(r) => r.status === 409 && /went out on/.test(r.body?.detail ?? '')
 		);
 		await db.end();
 	}
@@ -2760,6 +3005,7 @@ console.log('\n  mileage — reckon’s own, and its miles come from trips');
 			{
 				fields: {
 					entity_id: marisol,
+					sale_kind_id: helpDeskKind,
 					price: '100.00',
 					billing_interval: 'monthly',
 					starts_on: `${today.slice(0, 8)}01`

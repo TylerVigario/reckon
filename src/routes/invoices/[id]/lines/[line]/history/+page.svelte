@@ -19,7 +19,8 @@
 	const unit = $derived(data.line?.unit ?? text(whole.at(-1)?.unit) ?? '');
 	const of = $derived(`${data.draft.status === 'draft' ? 'Draft ' : ''}${data.draft.number}`);
 
-	const who = (id: string | null) => (id ? (data.people[id] ?? 'Someone') : 'Someone');
+	// Nobody named is reckon itself, as an agreement's charge is put on (#lib/server/charges).
+	const who = (id: string | null) => (id ? (data.people[id] ?? 'Someone') : 'reckon');
 	/** "9:50 AM", or "Oct 2, 2026, 9:50 AM" on another day. */
 	const when = (at: string) => {
 		const zone = personalZone();

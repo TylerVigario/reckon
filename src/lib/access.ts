@@ -180,6 +180,8 @@ export const REACH = {
 	'/api/agreements': 'full',
 	'/api/agreements/[id]': 'full',
 	'/api/agreements/[id]/coverage/[service]': 'full',
+	'/api/agreements/[id]/charges/[period]/give': 'full',
+	'/api/agreements/[id]/charges/[period]/put-on': 'full',
 	'/catalogue/services': 'full',
 	'/catalogue/services/[id]': 'full',
 	'/catalogue/services/[id]/details': 'full',

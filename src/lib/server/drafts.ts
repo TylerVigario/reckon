@@ -13,12 +13,16 @@ import { numberFrom } from '../numbering.ts';
  */
 
 /** The business has no operator row, so there is no number to take. */
-class NoOperator extends Error {}
+export class NoOperator extends Error {}
 
-/** Takes the next number and starts the draft, in a transaction already open. */
+/**
+ * Takes the next number and starts the draft, in a transaction already open:
+ * started by `userId`, or by reckon where that is null, to put an agreement's
+ * charge on (#lib/server/charges).
+ */
 export async function startIn(
 	tx: Tx,
-	input: { entityId: string; userId: string; clientUuid?: string | null }
+	input: { entityId: string; userId: string | null; clientUuid?: string | null }
 ): Promise<{ id: string; number: string }> {
 	// The row held while the number is taken and moved on, so nobody else takes
 	// the same one in between.

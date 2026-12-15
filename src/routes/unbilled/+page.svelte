@@ -2,7 +2,7 @@
 	import Top from '#lib/Top.svelte';
 	import Segmented from '#lib/Segmented.svelte';
 	import { page } from '$app/state';
-	import { count, day, hours, miles, names, radius } from '#lib/format.ts';
+	import { count, day, hours, miles, names, periodSaid, radius } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
@@ -26,8 +26,9 @@
 		days: number;
 	};
 
-	// Time and travel in one list, oldest first, because age is the only thing
-	// that decides which to chase and it does not care which kind it is.
+	// Time, travel and agreements' charges taken off a draft in one list, oldest
+	// first, because age is the only thing that decides which to chase and it
+	// does not care which kind it is. A charge is put back on from its agreement.
 	const rows = $derived<Row[]>(
 		[
 			...data.work.map((w) => ({
@@ -57,6 +58,16 @@
 				worth: m.worth,
 				measure: Number(m.hours) > 0 ? `${miles(m.miles)} · ${hours(m.hours)}` : miles(m.miles),
 				days: m.days
+			})),
+			...data.charges.map((c) => ({
+				key: `c${c.id}`,
+				href: resolve('/catalogue/agreements/[id]/charged', { id: c.agreement_id }),
+				title: c.who,
+				aside: `${c.kind} agreement${c.site ? ` · ${c.site}` : ''}`,
+				detail: `${periodSaid({ start: c.period_start, end: c.period_end })} · taken off a draft`,
+				worth: c.amount,
+				measure: 'charged',
+				days: c.days
 			}))
 		].sort((a, b) => b.days - a.days)
 	);
@@ -86,7 +97,7 @@
 		].sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0))
 	);
 
-	const sub = $derived(`${money(data.total)} worked, not yet sent`);
+	const sub = $derived(`${money(data.total)} not yet sent`);
 </script>
 
 <Top title="Unbilled work" {sub} back={resolve('/')} backLabel="Today" />
@@ -129,11 +140,13 @@
 					</span>
 				</svelte:element>
 			{:else}
-				<p class="box-row muted">Nothing waiting: everything worked has been put on an invoice.</p>
+				<p class="box-row muted">
+					Nothing waiting: everything worked or charged has been put on an invoice.
+				</p>
 			{/each}
 			{#if rows.length}
 				<div class="box-row line tot">
-					<span class="what"><span class="n">Worked, not yet billed</span></span>
+					<span class="what"><span class="n">Not yet billed</span></span>
 					<span class="v">{money(data.total)}</span>
 				</div>
 			{/if}

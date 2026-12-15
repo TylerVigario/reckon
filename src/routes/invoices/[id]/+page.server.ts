@@ -9,7 +9,7 @@ import { moneyPlaces } from '#lib/server/business.ts';
 import { lineTax, TAX_ROUNDING } from '#lib/server/tax-rules.ts';
 import { claimsResold } from '#lib/server/tax-registrations.ts';
 import type { TaxPiece } from '#lib/server/db/tax-pieces.ts';
-import { day, monthName, names } from '#lib/format.ts';
+import { day, names, periodSaid } from '#lib/format.ts';
 import { crewNames } from '#lib/server/choices.ts';
 import { kindChoices } from '#lib/server/sale-kinds.ts';
 import { clientLink } from '#lib/client-link.ts';
@@ -62,7 +62,9 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 			// A moment: drawn on the page, in the person's own zone.
 			'i.created_at as assembled',
 			'i.period_start',
-			'i.period_end'
+			'i.period_end',
+			// Started by reckon, to put an agreement's charge on (#lib/server/charges).
+			eb('i.created_by', 'is', null).as('by_reckon')
 		])
 		.where('i.id', '=', params.id)
 		.executeTakeFirst();
@@ -142,6 +144,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 					)
 					.as('supplier'),
 				'ap.period_start',
+				'ap.period_end',
 				'il.qty',
 				'il.unit',
 				'il.unit_price',
@@ -352,6 +355,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 				from_stock,
 				supplier,
 				period_start,
+				period_end,
 				...l
 			}) => ({
 				...l,
@@ -377,8 +381,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 								? `${day(travelled_on)} · leg of a trip`
 								: from_stock
 									? ['From stock', supplier].filter(Boolean).join(' · ')
-									: period_start !== null
-										? `Recurring · ${monthName(period_start)}`
+									: period_start !== null && period_end !== null
+										? `Agreement · ${periodSaid({ start: period_start, end: period_end })}`
 										: null
 			})
 		),

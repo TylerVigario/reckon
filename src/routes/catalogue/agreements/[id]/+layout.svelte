@@ -18,7 +18,8 @@
 	 * menu beside it, what it charges and this period in a line under it, then
 	 * its tabs, each its own address -- Covers, Charged, Pay and Terms, the most
 	 * used first (#lib/section-tabs). End, Carry on and Delete are in the menu,
-	 * each asking first in a dialog.
+	 * each asking first in a dialog: Delete while none of its charges has gone
+	 * out, taking those on drafts with it.
 	 */
 	let { data, children }: LayoutProps = $props();
 	const a = $derived(data.agreement);
@@ -64,21 +65,22 @@
 		else asking = 'idle';
 	}
 
-	const menu = $derived(
-		data.charged === 0
+	const menu = $derived([
+		a.ends_on
+			? { label: 'Carry on', onselect: (): void => void (asking = 'carry') }
+			: {
+					label: 'End',
+					onselect: (): void => {
+						endOn = data.today;
+						asking = 'end';
+					}
+				},
+		...(data.went === 0
 			? [{ label: 'Delete', danger: true, onselect: (): void => void (asking = 'delete') }]
-			: a.ends_on
-				? [{ label: 'Carry on', onselect: (): void => void (asking = 'carry') }]
-				: [
-						{
-							label: 'End',
-							onselect: (): void => {
-								endOn = data.today;
-								asking = 'end';
-							}
-						}
-					]
-	);
+			: [])
+	]);
+	// What ending it inside a period does to that period's charge, as its terms say.
+	const daily = $derived(a.final_period_proration === 'daily');
 
 	const tabs = $derived([
 		{
@@ -155,8 +157,9 @@
 	onclose={() => (asking = 'idle')}
 >
 	<p>
-		The agreement for {a.site ? `${a.client} at ${a.site}` : a.client}, and what it covers. Nothing
-		has been charged under it. This can’t be undone.
+		The agreement for {a.site ? `${a.client} at ${a.site}` : a.client}, and what it covers. {data.charged
+			? 'What it charged comes off the drafts it is on: none of it has gone out.'
+			: 'Nothing has been charged under it.'} This can’t be undone.
 	</p>
 </Dialog>
 
@@ -174,7 +177,11 @@
 	<div class="fc">
 		<label class="fc-l" for="a-end">Its last day</label>
 		<input id="a-end" class="ti" type="date" min={a.starts_on} bind:value={endOn} />
-		<p class="fc-c">Work after this day is billed by the hour.</p>
+		<p class="fc-c">
+			Work after this day is billed by the hour. {daily
+				? 'The period it ends in charges the days it ran: cut on a draft, and gone out, the days after given back by a credit note.'
+				: 'The period it ends in still charges in full, as its terms say.'}
+		</p>
 	</div>
 </Dialog>
 
@@ -188,7 +195,8 @@
 	onclose={() => (asking = 'idle')}
 >
 	<p>
-		Work after that day is covered by it again rather than billed by the hour. Ending it again means
-		choosing the day again.
+		Work after that day is covered by it again rather than billed by the hour, and charged for: days
+		a charge gone out did not cover are charged on their own. Ending it again means choosing the day
+		again.
 	</p>
 </Dialog>

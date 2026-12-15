@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { dated, day, percent, quantity } from '#lib/format.ts';
+	import { dated, day, percent, periodSaid, quantity } from '#lib/format.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
 	import Octicon from '#lib/Octicon.svelte';
 	import { resolve } from '$app/paths';
@@ -55,7 +55,11 @@
 				<div class="box-row line">
 					<span class="what">
 						<span class="n">{l.description}</span>
-						{#if l.on}<span class="sub">{day(l.on)}</span>{/if}
+						{#if l.on}
+							<span class="sub">{day(l.on)}</span>
+						{:else if l.covers_from && l.covers_to}
+							<span class="sub">{periodSaid({ start: l.covers_from, end: l.covers_to })}</span>
+						{/if}
 					</span>
 					<span class="fig">
 						<span class="v">{money(l.amount)}</span>
