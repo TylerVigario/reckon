@@ -125,8 +125,10 @@ export interface Agreement {
   final_period_proration: Generated<FinalPeriodProration>;
   id: Generated<string>;
   price: NumericColumn;
+  sale_kind_id: string;
   site_id: string | null;
   starts_on: string;
+  taxed_at_site_id: string | null;
 }
 
 export interface AgreementPeriod {
@@ -255,7 +257,10 @@ export interface Integration {
 export interface Invoice {
   client_uuid: string | null;
   created_at: Generated<Timestamp>;
-  created_by: string;
+  /**
+   * Who started it. Null: reckon did, to put an agreement's charge on.
+   */
+  created_by: string | null;
   due_on: string | null;
   entity_id: string;
   id: Generated<string>;

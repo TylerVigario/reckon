@@ -7,8 +7,8 @@ import type { LayoutServerLoad } from './$types';
 /**
  * One agreement as a record -- a client's, or one of its sites' -- what it
  * charges and when it runs, what this period came to, and whether anything
- * has been charged under it: what its head and its menu say, whichever tab is
- * open. Each tab loads its own part.
+ * has been charged under it, or gone out: what its head and its menu say,
+ * whichever tab is open. Each tab loads its own part.
  */
 export const load: LayoutServerLoad = async ({ params }) => {
 	if (!UUID.test(params.id)) error(404, 'no such agreement');
@@ -31,6 +31,9 @@ export const load: LayoutServerLoad = async ({ params }) => {
 			'a.ends_on',
 			'a.final_period_proration',
 			'a.contact_id',
+			'a.site_id',
+			'a.sale_kind_id',
+			'a.taxed_at_site_id',
 			eb.fn
 				.coalesce(eb('a.ends_on', '<', today), eb.lit(false))
 				.$castTo<boolean>()
@@ -40,11 +43,20 @@ export const load: LayoutServerLoad = async ({ params }) => {
 		.executeTakeFirst();
 	if (!agreement) error(404, 'no such agreement');
 
-	const [charged, now] = await Promise.all([
+	const [charged, went, now] = await Promise.all([
 		db
 			.selectFrom('agreement_period')
 			.select((eb) => eb.cast<number>(eb.fn.countAll(), 'integer').as('n'))
 			.where('agreement_id', '=', agreement.id)
+			.executeTakeFirstOrThrow(),
+		// Its charges gone out, which keep it from being deleted.
+		db
+			.selectFrom('agreement_period as p')
+			.innerJoin('invoice_line as il', 'il.agreement_period_id', 'p.id')
+			.innerJoin('invoice as i', 'i.id', 'il.invoice_id')
+			.select((eb) => eb.cast<number>(eb.fn.countAll(), 'integer').as('n'))
+			.where('p.agreement_id', '=', agreement.id)
+			.where('i.status', '<>', 'draft')
 			.executeTakeFirstOrThrow(),
 		// This period, if it has been charged: what it came to, or given freely.
 		db
@@ -55,5 +67,5 @@ export const load: LayoutServerLoad = async ({ params }) => {
 			.where('period_end', '>=', today)
 			.executeTakeFirst()
 	]);
-	return { agreement, charged: charged.n, now: now ?? null, today };
+	return { agreement, charged: charged.n, went: went.n, now: now ?? null, today };
 };

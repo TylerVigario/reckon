@@ -31,6 +31,10 @@ import type { PageServerLoad } from './$types';
  *
  * NOR IS TRAVEL INSIDE THE FREE RADIUS (#lib/server/valuation/radius), which
  * bills nothing: it is counted with the hours given away, as not billable.
+ *
+ * AN AGREEMENT'S CHARGE TAKEN OFF A DRAFT IS HERE: its period stays charged,
+ * and it waits until someone puts it on a draft from its agreement
+ * (#lib/server/charges). Its age is the period's: it was due as it began.
  */
 export const load: PageServerLoad = async () => {
 	const day = businessToday();
@@ -53,7 +57,7 @@ export const load: PageServerLoad = async () => {
 		.subtract({ months: 1 })
 		.toString();
 
-	const [entries, legs, given, operator] = await Promise.all([
+	const [entries, legs, given, operator, waiting] = await Promise.all([
 		db
 			.selectFrom('time_entry')
 			.innerJoin('service', 'service.id', 'time_entry.service_id')
@@ -119,7 +123,36 @@ export const load: PageServerLoad = async () => {
 			.where('time_entry.worked_on', '>=', lastMonth)
 			.orderBy('time_entry.worked_on', 'desc')
 			.execute(),
-		db.selectFrom('operator').select('ageing_alert_days as days').executeTakeFirst()
+		db.selectFrom('operator').select('ageing_alert_days as days').executeTakeFirst(),
+		db
+			.selectFrom('agreement_period as p')
+			.innerJoin('agreement as a', 'a.id', 'p.agreement_id')
+			.innerJoin('entity as e', 'e.id', 'a.entity_id')
+			.innerJoin('sale_kind as k', 'k.id', 'a.sale_kind_id')
+			.leftJoin('site as s', 's.id', 'a.site_id')
+			.select((eb) => [
+				'p.id',
+				'a.id as agreement_id',
+				'e.name as who',
+				'k.name as kind',
+				's.display as site',
+				'p.period_start',
+				'p.period_end',
+				eb.cast<string>('p.amount', 'text').as('amount')
+			])
+			.where('p.given', '=', false)
+			.where((eb) =>
+				eb.not(
+					eb.exists(
+						eb
+							.selectFrom('invoice_line')
+							.select((eb) => eb.lit(1).as('x'))
+							.whereRef('invoice_line.agreement_period_id', '=', 'p.id')
+					)
+				)
+			)
+			.orderBy('p.period_start')
+			.execute()
 	]);
 	const [worth, legWorth, places] = await Promise.all([
 		valueEntries(db, entries),
@@ -218,17 +251,24 @@ export const load: PageServerLoad = async () => {
 		};
 	});
 
+	const charges = waiting.map((c) => ({
+		...c,
+		amount: Ratio.of(c.amount).round(places).toFixed(places),
+		days: daysSince(c.period_start)
+	}));
 	const total = sumMoney(
-		[...work, ...mileage].map((r) => r.worth),
+		[...work, ...mileage].map((r) => r.worth).concat(charges.map((c) => c.amount)),
 		places
 	);
 	const overdue =
 		work.filter((w) => w.days > alertDays).length +
-		mileage.filter((m) => m.days > alertDays).length;
+		mileage.filter((m) => m.days > alertDays).length +
+		charges.filter((c) => c.days > alertDays).length;
 
 	return {
 		work,
 		mileage,
+		charges,
 		given: given.map(({ seconds, ...g }) => ({ ...g, hours: hours(seconds) })),
 		free,
 		alertDays,

@@ -193,7 +193,7 @@
 	const KIND: Record<string, string> = {
 		service: 'services',
 		material: 'goods',
-		recurring: 'the retainer',
+		recurring: 'agreements',
 		adjustment: 'adjustments',
 		bought: 'goods',
 		paid_for: 'expenses'
@@ -290,6 +290,7 @@
 	<div class="state">
 		{#if i.status === 'draft'}
 			<span class="lab warn">Draft</span>
+			{#if i.by_reckon}<span class="lab">Started by reckon</span>{/if}
 			<span class="muted">
 				{money(t.due)} due · {i.terms
 					? `net ${i.terms}`
@@ -396,6 +397,22 @@
 					<span class="what">
 						<span class="n">{l.description}</span>
 						{#if l.detail}<span class="sub">{l.detail}</span>{/if}
+					</span>
+					<span class="fig">
+						<span class="v">{money(l.amount)}</span>
+						<span class="sub">{quantity(l.qty)} × {quantity(l.unit_price)}</span>
+					</span>
+				</a>
+			{:else if l.kind === 'recurring'}
+				<!-- An agreement's charge: its own screen gives the period, or takes it
+				     off to wait on Unbilled. -->
+				<a
+					class="box-row line"
+					href={resolve('/invoices/[id]/lines/[line]', { id: i.id, line: l.id })}
+				>
+					<span class="what">
+						<span class="n">{l.description}</span>
+						{#if l.detail}<span class="sub">{l.detail}{l.taxable ? ' · taxable' : ''}</span>{/if}
 					</span>
 					<span class="fig">
 						<span class="v">{money(l.amount)}</span>
@@ -636,7 +653,7 @@
 					<span class="what">
 						<span class="n">{g.description}</span>
 						<span class="sub">
-							{g.who ?? 'Someone'} · {datedAt(g.at, personalZone())}, {clock(g.at, personalZone())}
+							{g.who ?? 'reckon'} · {datedAt(g.at, personalZone())}, {clock(g.at, personalZone())}
 						</span>
 					</span>
 				</a>

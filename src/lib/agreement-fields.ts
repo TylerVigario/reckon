@@ -23,6 +23,12 @@
  * An agreement is a client's or one site's, and its price is what a period
  * charges: there is nothing to multiply by. There is no default allotment, so
  * an allotment is only ever set here.
+ *
+ * ITS CHARGE IS A KIND OF SALE, named with no default, as a service's is, and
+ * taxed where its kind is: at its site, or, for the client as a whole, at the
+ * site it names where its kind is taxed somewhere the business collects
+ * (#lib/server/agreements). Which kinds those are is the server's to say, and
+ * the page's to be told (taxedSomewhere).
  */
 import {
 	anId,
@@ -63,8 +69,15 @@ const dayOfMonth = (raw: string): Parsed => {
 	return Number(n.value) > 31 ? { ok: false, why: 'A day of the month: 1 to 31.' } : n;
 };
 
+/** What kind of sale its charge is, which each state collected in answers. */
+const kind = required('What kind of sale its charge is.', anId);
+/** Where the charge of one for the client as a whole is taxed; empty is nowhere named. */
+const taxedAt = optional(anId);
+
 export const AGREEMENT_FIELDS = {
 	price: required('What it charges.', money),
+	sale_kind_id: kind,
+	taxed_at_site_id: taxedAt,
 	billing_interval: oneOf(INTERVALS),
 	billing_anchor_day: required('Which day of the month it bills on.', dayOfMonth),
 	starts_on: required('The day it starts.', isoDate),
@@ -85,9 +98,21 @@ export const NEW_AGREEMENT_FIELDS = {
 	// Empty is the client as a whole; a site is that site alone.
 	site_id: optional(anId),
 	price: required('What it charges.', money),
+	sale_kind_id: kind,
+	taxed_at_site_id: taxedAt,
 	billing_interval: oneOf(INTERVALS),
 	starts_on: required('The day it starts.', isoDate)
 };
+
+/**
+ * Whether an agreement must name the site its charge is taxed at: one for the
+ * client as a whole, of a kind some state or area the business collects in
+ * taxes (`taxed`, the kinds the server says are).
+ */
+export const needsTaxedAt = (
+	a: { site_id: string | null; sale_kind_id: string | null },
+	taxed: readonly string[]
+) => !a.site_id && a.sale_kind_id !== null && taxed.includes(a.sale_kind_id);
 
 export function readNewAgreement(fields: Record<string, unknown>) {
 	return parseAll(NEW_AGREEMENT_FIELDS, fields);

@@ -112,6 +112,11 @@
   [A payout whose net ignores the fee], [`net = gross - fees`],
   [Two prices for one service, client and day], [one price per day],
   [Two agreements covering a service for one client and place from the same day], [nothing would choose which covers an hour],
+  [An agreement that says no kind of sale], [its charge is taxed as one],
+  [A site's agreement taxed at another site], [it is taxed where it is],
+  [An agreement's charge that is not its period's amount, once, at that price], [a charge is drawn from its period],
+  [A period given while its charge is on an invoice], [it is taken off first],
+  [Changing a period whose charge went out, but to end it sooner], [the days after an early end are given back by a credit note],
 )
 
 #v(12pt)

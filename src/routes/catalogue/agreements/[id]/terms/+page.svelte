@@ -3,14 +3,20 @@
 	import { dated } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { forInput } from '#lib/currency.ts';
-	import { parseAgreementField } from '#lib/agreement-fields.ts';
+	import { needsTaxedAt, parseAgreementField } from '#lib/agreement-fields.ts';
 	import { refreshAll } from '$app/navigation';
 	import type { PageProps } from './$types';
 
 	/**
-	 * An agreement's Terms tab: what it charges, how often, on which day, from
-	 * when, what happens to a part period at its end, and whom it was agreed
-	 * with -- each changed in place (#lib/Detail).
+	 * An agreement's Terms tab: what it charges, what kind of sale that is and
+	 * where it is taxed, how often, on which day, from when, what happens to a
+	 * part period at its end, and whom it was agreed with -- each changed in
+	 * place (#lib/Detail). Its charges not gone out follow what is saved
+	 * (#lib/server/charges).
+	 *
+	 * Where its charge is taxed is said of one for the whole client, where some
+	 * kind is taxed where the business collects; a site's is taxed at its site.
+	 * A kind taxed there needs the site first, which its choice says.
 	 */
 	let { data }: PageProps = $props();
 	const a = $derived(data.agreement);
@@ -21,6 +27,19 @@
 		{ value: 'quarterly', label: 'Quarter' },
 		{ value: 'annually', label: 'Year' }
 	];
+	const forWhole = $derived(a.site_id === null && data.taxed.length > 0);
+	const needsWhere = $derived(needsTaxedAt(a, data.taxed));
+	const siteName = (id: string | null) =>
+		id ? (data.sites.find((s) => s.id === id)?.display ?? 'A site since taken off') : 'No site';
+	const kindOrWhere = (name: string, raw: string) => {
+		const parsed = parseAgreementField(name, raw);
+		if (parsed.ok && !a.taxed_at_site_id && needsTaxedAt({ ...a, sale_kind_id: raw }, data.taxed))
+			return {
+				ok: false as const,
+				why: 'It is taxed where the business collects: choose the site its charge is taxed at first.'
+			};
+		return parsed;
+	};
 	const PRORATIONS = [
 		{ value: 'daily', label: 'Charge the days it ran' },
 		{ value: 'none', label: 'Charge the whole period' }
@@ -40,6 +59,35 @@
 		validate={parseAgreementField}
 		onsaved={() => refreshAll()}
 	/>
+	<Detail
+		name="sale_kind_id"
+		label="Kind of sale"
+		value={a.sale_kind_id}
+		shown={data.kinds.find((k) => k.id === a.sale_kind_id)?.name ?? 'A kind since removed'}
+		options={data.kinds.map((k) => ({ value: k.id, label: k.name }))}
+		hint="What its charge is sold as, which each state the business collects in taxes or not."
+		{endpoint}
+		validate={kindOrWhere}
+		onsaved={() => refreshAll()}
+	/>
+	{#if forWhole}
+		<Detail
+			name="taxed_at_site_id"
+			label="Taxed at"
+			value={a.taxed_at_site_id ?? ''}
+			shown={siteName(a.taxed_at_site_id)}
+			options={[
+				...(needsWhere ? [] : [{ value: '', label: 'No site' }]),
+				...data.sites.map((s) => ({ value: s.id, label: s.display ?? 'A site' }))
+			]}
+			hint={needsWhere
+				? 'Its kind is taxed where the business collects, so its charge is taxed at this site.'
+				: 'Needed only where its kind is taxed where the business collects.'}
+			{endpoint}
+			validate={parseAgreementField}
+			onsaved={() => refreshAll()}
+		/>
+	{/if}
 	<Detail
 		name="billing_interval"
 		label="Every"

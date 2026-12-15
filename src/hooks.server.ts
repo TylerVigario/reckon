@@ -20,6 +20,7 @@ import { startSyncingTax } from '#lib/server/tax-sync.ts';
 import { bringUpToDate, mustBeUpToDate } from '#lib/server/db/migrate.ts';
 import { building } from '$app/env';
 import { getRequestEvent } from '$app/server';
+import { startCharging } from '#lib/server/charges.ts';
 import { businessDefaults } from '#lib/server/business.ts';
 import { readLocaleFrom, todayIn } from '#lib/format.ts';
 import { readCurrencyFrom } from '#lib/currency.ts';
@@ -63,6 +64,8 @@ export const init: ServerInit = async () => {
 	startPruning();
 	// And every tax rate is kept as its authority says it (#lib/server/tax-sync).
 	startSyncingTax(db, async () => todayIn((await businessDefaults()).zone));
+	// And each agreement's period charged as it begins (#lib/server/charges).
+	startCharging();
 	// And the database's connections closed once it has stopped answering,
 	// as adapter-node's "Graceful shutdown" has it. The pool keeps an idle
 	// connection open for ten seconds, and the process would wait them out

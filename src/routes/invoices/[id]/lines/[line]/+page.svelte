@@ -16,7 +16,9 @@
 	} from '#lib/queue.ts';
 	import { Ratio } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
-	import { clock, datedAt, pct, quantity, todayIn } from '#lib/format.ts';
+	import { clock, datedAt, pct, periodSaid, quantity, todayIn } from '#lib/format.ts';
+	import { PERIOD_WORD } from '#lib/agreement-periods.ts';
+	import { readProblem } from '#lib/json.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import type { PageProps } from './$types';
@@ -35,8 +37,53 @@
 	const KIND: Record<string, string> = {
 		material: 'From stock',
 		bought: 'Bought',
-		paid_for: 'Paid for them'
+		paid_for: 'Paid for them',
+		recurring: 'Agreement'
 	};
+	// AN AGREEMENT'S CHARGE (#lib/server/charges): the period it is. On a draft,
+	// someone with Full gives the period, or takes the charge off to wait on
+	// Unbilled; gone out, a credit note on its invoice corrects it.
+	const charge = $derived(
+		l.kind === 'recurring' && l.period_id && l.agreement_id && l.period_start && l.period_end
+			? {
+					period: l.period_id,
+					agreement: l.agreement_id,
+					said: periodSaid({ start: l.period_start, end: l.period_end }),
+					word: l.interval ? PERIOD_WORD[l.interval] : 'period'
+				}
+			: null
+	);
+	const agreements = $derived(opens(data.user?.access, '/catalogue/agreements/[id]/charged'));
+	let doing = $state<'give' | 'off' | null>(null);
+	let asked = $state<'give' | 'off' | null>(null);
+	async function chargeAct(what: 'give' | 'off') {
+		if (!charge) return;
+		if (asked !== what) {
+			asked = what;
+			setTimeout(() => (asked = asked === what ? null : asked), 4000);
+			return;
+		}
+		why = '';
+		doing = what;
+		const r = await fetch(
+			what === 'give'
+				? `/api/agreements/${charge.agreement}/charges/${charge.period}/give`
+				: `/api/lines/${l.id}`,
+			{ method: what === 'give' ? 'POST' : 'DELETE' }
+		).catch(() => null);
+		doing = null;
+		asked = null;
+		if (!r) {
+			why = 'Not done — no connection.';
+			return;
+		}
+		if (!r.ok) {
+			const b = await readProblem(r);
+			why = b.detail ?? b.title ?? 'That was not done.';
+			return;
+		}
+		await goto(back, { refreshAll: true });
+	}
 	const back = $derived(resolve('/invoices/[id]', { id: l.invoice_id }));
 	const sub = $derived(
 		[KIND[l.kind], `${draft ? 'Draft ' : ''}${l.number}`, l.where].filter(Boolean).join(' · ')
@@ -410,6 +457,26 @@
 		</section>
 	{/if}
 
+	{#if charge}
+		<section class="box" aria-labelledby="agreement-h">
+			<div class="box-h"><h2 class="box-t" id="agreement-h">Agreement</h2></div>
+			<div class="box-row kv">
+				<span class="kv-l">Covers</span><span class="kv-v"><span>{charge.said}</span></span>
+			</div>
+			{#if agreements}
+				<a
+					class="box-row line"
+					href={resolve('/catalogue/agreements/[id]/charged', { id: charge.agreement })}
+				>
+					<span class="what">
+						<span class="n">What the agreement has charged</span>
+						<span class="sub">Each {charge.word}, and where its charge is</span>
+					</span>
+				</a>
+			{/if}
+		</section>
+	{/if}
+
 	<section class="box" aria-labelledby="billed-h">
 		<div class="box-h"><h2 class="box-t" id="billed-h">Billed</h2></div>
 		<div class="box-row kv">
@@ -464,7 +531,7 @@
 			<span class="n">History</span>
 			<span class="sub">
 				{data.added
-					? `Added by ${data.added.who ?? 'someone'}, ${when(data.added.at)}`
+					? `Added by ${data.added.who ?? 'reckon'}, ${when(data.added.at)}`
 					: 'Added before lines kept their history'}{data.changes
 					? ` · changed ${data.changes === 1 ? 'once' : `${data.changes} times`} since`
 					: ''}
@@ -483,6 +550,31 @@
 			<div class="box-row line">{@render whoAdded()}</div>
 		{/if}
 	</section>
+
+	{#if draft && charge && data.changeable && agreements}
+		<div class="acts">
+			<button
+				class="btn"
+				disabled={doing !== null}
+				onclick={() => chargeAct('give')}
+				{@attach busy(doing === 'give' && 'Giving it')}
+			>
+				{asked === 'give' ? `Tap again to give this ${charge.word}` : `Give this ${charge.word}`}
+			</button>
+			<button
+				class="btn danger"
+				disabled={doing !== null}
+				onclick={() => chargeAct('off')}
+				{@attach busy(doing === 'off' && 'Taking it off')}
+			>
+				{asked === 'off' ? 'Tap again to take it off' : 'Take it off the draft'}
+			</button>
+		</div>
+		<p class="muted small">
+			Given, it charges nothing and comes off. Taken off, it waits on Unbilled, still charged, until
+			it is put on a draft.
+		</p>
+	{/if}
 
 	{#if draft && byHand && !conflict && mine?.change.act !== 'remove' && data.changeable}
 		<div class="acts">
@@ -521,6 +613,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
+	}
+	.small {
+		margin: 0;
+		font-size: var(--text-body-size-small);
 	}
 	/* One of the values a field has held, to pick: Primer's radio, in a row. */
 	.opt {

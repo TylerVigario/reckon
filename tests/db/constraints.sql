@@ -474,9 +474,9 @@ VALUES ('b5000000-0000-4000-8000-000000000056',(SELECT id FROM role WHERE name =
 
 -- Kingfisher: $210 a month for help desk without limit, on the client rather
 -- than its site. What it covers is named service by service.
-INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000001','44444444-0000-4000-8000-000000000003',
-   NULL, 210.00, '2026-08-01', 1);
+   NULL, 210.00, '2026-08-01', 1, sold_as('repair'));
 INSERT INTO agreement_service (agreement_id, service_id, allotment) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000001','b5000000-0000-4000-8000-000000000056','unlimited');
 
@@ -499,11 +499,11 @@ INSERT INTO site (id, entity_id, label, slug, street, city, region, postcode,
   ('c5000000-0000-4000-8000-000000000003','bbbbbbbb-0000-4000-8000-000000000003','Site two','site-two',
    '526 C St','Marysville','CA','95901',
    ca_area('580604470000', 'MARYSVILLE', 7.2500, 1.0000), current_date);
-INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000004','bbbbbbbb-0000-4000-8000-000000000003', NULL,
-   260.00, '2026-09-01', 1),
+   260.00, '2026-09-01', 1, sold_as('repair')),
   ('bbbbbbbb-0000-4000-8000-000000000006','bbbbbbbb-0000-4000-8000-000000000003',
-   'c5000000-0000-4000-8000-000000000003', 85.00, '2026-09-12', 12);
+   'c5000000-0000-4000-8000-000000000003', 85.00, '2026-09-12', 12, sold_as('repair'));
 INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000004','b5000000-0000-4000-8000-000000000056','capped', 2.50, 'bill'),
   ('bbbbbbbb-0000-4000-8000-000000000006','b5000000-0000-4000-8000-000000000056','capped', 1.00, 'bill');
@@ -1761,8 +1761,8 @@ END $$;
 -- The charge falls on the agreement's own day, which is said when it is made
 -- -- the app takes it from the start day -- rather than guessed later.
 SELECT must_fail($$
-  INSERT INTO agreement (entity_id, price, starts_on)
-  VALUES ('44444444-0000-4000-8000-000000000003', 50.00, '2026-09-12')
+  INSERT INTO agreement (entity_id, price, starts_on, sale_kind_id)
+  VALUES ('44444444-0000-4000-8000-000000000003', 50.00, '2026-09-12', sold_as('repair'))
 $$, 'an agreement with no day to bill on');
 
 SELECT must_fail($$
@@ -1923,8 +1923,8 @@ $$, 'covered time paid 16% of the retainer');
 -- An unlimited retainer, charged for October, for the guards below.
 INSERT INTO entity (id, name, slug) VALUES
   ('44444444-0000-4000-8000-0000000000a1','Retained Co','retained-co');
-INSERT INTO agreement (id, entity_id, price, starts_on, billing_anchor_day) VALUES
-  ('bbbbbbbb-0000-4000-8000-0000000000a1','44444444-0000-4000-8000-0000000000a1',250.00,'2026-10-01',1);
+INSERT INTO agreement (id, entity_id, price, starts_on, billing_anchor_day, sale_kind_id) VALUES
+  ('bbbbbbbb-0000-4000-8000-0000000000a1','44444444-0000-4000-8000-0000000000a1',250.00,'2026-10-01',1, sold_as('repair'));
 INSERT INTO agreement_service (agreement_id, service_id, allotment) VALUES
   ('bbbbbbbb-0000-4000-8000-0000000000a1','b5000000-0000-4000-8000-0000000000a1','unlimited');
 INSERT INTO agreement_period (agreement_id, period_start, period_end, amount) VALUES
@@ -1949,15 +1949,15 @@ $$, 'November given');
 
 -- An agreement for Alder Street, at a site that belongs to Bluegill Accounting.
 SELECT must_fail($$
-  INSERT INTO agreement (entity_id, site_id, price, starts_on, billing_anchor_day)
+  INSERT INTO agreement (entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id)
   VALUES ('44444444-4444-4444-4444-444444444444','c5000000-0000-4000-8000-00000000000b',
-          100.00, '2026-11-01', 1)
+          100.00, '2026-11-01', 1, sold_as('repair'))
 $$, 'an agreement for another client''s site');
 
 SELECT must_pass($$
-  INSERT INTO agreement (entity_id, site_id, price, starts_on, billing_anchor_day)
+  INSERT INTO agreement (entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id)
   VALUES ('44444444-0000-4000-8000-000000000002','c5000000-0000-4000-8000-00000000000b',
-          100.00, '2026-11-01', 1)
+          100.00, '2026-11-01', 1, sold_as('repair'))
 $$, 'an agreement for one of its own client''s sites');
 
 -- Taking a role away from under the people who hold it would leave them paid
@@ -3787,15 +3787,15 @@ BEGIN
 END $$;
 
 -- Beside the client's own agreement, from 1 September, covering help desk.
-INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000a01','bbbbbbbb-0000-4000-8000-000000000003', NULL,
-   100.00, '2026-09-01', 1),
+   100.00, '2026-09-01', 1, sold_as('repair')),
   ('bbbbbbbb-0000-4000-8000-000000000a02','bbbbbbbb-0000-4000-8000-000000000003',
-   'c5000000-0000-4000-8000-000000000002', 100.00, '2026-09-01', 1),
+   'c5000000-0000-4000-8000-000000000002', 100.00, '2026-09-01', 1, sold_as('repair')),
   ('bbbbbbbb-0000-4000-8000-000000000a03','bbbbbbbb-0000-4000-8000-000000000003', NULL,
-   100.00, '2026-09-02', 2),
+   100.00, '2026-09-02', 2, sold_as('repair')),
   ('bbbbbbbb-0000-4000-8000-000000000a04','44444444-0000-4000-8000-000000000003', NULL,
-   100.00, '2026-08-01', 1);
+   100.00, '2026-08-01', 1, sold_as('repair'));
 SELECT must_tie(
   $q$INSERT INTO agreement_service (agreement_id, service_id, allotment)
      VALUES ('bbbbbbbb-0000-4000-8000-000000000a01','b5000000-0000-4000-8000-000000000056','unlimited')$q$,
@@ -4334,9 +4334,9 @@ END $$;
 INSERT INTO service (id, code, name, unit, sale_kind_id) VALUES
   ('b5000000-0000-4000-8000-0000000000e1','visit','Site visit','each', sold_as('repair')),
   ('b5000000-0000-4000-8000-0000000000e2','consult','Consulting','hour', sold_as('repair'));
-INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000e01','bbbbbbbb-0000-4000-8000-000000000003', NULL,
-   150.00, '2026-10-05', 5);
+   150.00, '2026-10-05', 5, sold_as('repair'));
 
 SELECT must_pass($q$
   INSERT INTO agreement_service (agreement_id, service_id, allotment, included, overage)
@@ -4455,9 +4455,9 @@ SELECT refused_by($q$
    WHERE client_uuid = 'f1000000-0000-4000-8000-000000000061'
 $q$, 'no_time_on_a_trips_service', 'an hour of field service moved to Mileage');
 
-INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000f01','bbbbbbbb-0000-4000-8000-000000000003', NULL,
-   150.00, '2026-10-05', 5);
+   150.00, '2026-10-05', 5, sold_as('repair'));
 SELECT refused_by($q$
   INSERT INTO agreement_service (agreement_id, service_id, allotment)
   VALUES ('bbbbbbbb-0000-4000-8000-000000000f01',
@@ -4550,9 +4550,9 @@ SELECT refused_by($q$
           '44444444-4444-4444-4444-444444444444',
           (SELECT id FROM service WHERE reckons_own = 'drive_time'))
 $q$, 'no_time_on_a_trips_service', 'half an hour of time entered as Drive time');
-INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day) VALUES
+INSERT INTO agreement (id, entity_id, site_id, price, starts_on, billing_anchor_day, sale_kind_id) VALUES
   ('bbbbbbbb-0000-4000-8000-000000000f02','bbbbbbbb-0000-4000-8000-000000000003', NULL,
-   150.00, '2026-10-05', 5);
+   150.00, '2026-10-05', 5, sold_as('repair'));
 SELECT refused_by($q$
   INSERT INTO agreement_service (agreement_id, service_id, allotment)
   VALUES ('bbbbbbbb-0000-4000-8000-000000000f02',
@@ -5315,5 +5315,150 @@ $$, 'what a void put back, given back again');
 SELECT refused_by($$
   UPDATE operator SET next_credit_note_number = 0
 $$, 'operator_next_credit_note_number_check', 'a credit note numbered nothing');
+
+\echo ''
+\echo '=== 70. a retainer''s period is charged (#256) ==='
+
+-- What kind of sale its charge is, which nothing supplies.
+SELECT must_fail($$
+  INSERT INTO agreement (entity_id, price, starts_on, billing_anchor_day)
+  VALUES ('44444444-0000-4000-8000-000000000002', 90.00, '2026-11-01', 1)
+$$, 'an agreement that says no kind of sale');
+
+-- Taxed at its own site, a site's agreement names no other.
+SELECT refused_by($$
+  INSERT INTO agreement (entity_id, site_id, taxed_at_site_id, price, starts_on,
+                         billing_anchor_day, sale_kind_id)
+  VALUES ('44444444-0000-4000-8000-000000000002','c5000000-0000-4000-8000-00000000000b',
+          'c5000000-0000-4000-8000-00000000000b', 90.00, '2026-11-01', 1, sold_as('repair'))
+$$, 'a_site_s_agreement_is_taxed_at_its_site', 'a site''s agreement taxed at a site of its own choosing');
+
+SELECT refused_by($$
+  INSERT INTO agreement (entity_id, taxed_at_site_id, price, starts_on, billing_anchor_day,
+                         sale_kind_id)
+  VALUES ('44444444-0000-4000-8000-000000000002','c5000000-0000-4000-8000-000000000003',
+          90.00, '2026-11-01', 1, sold_as('repair'))
+$$, 'agreement_taxed_at_site_is_the_clients', 'an agreement taxed at another client''s site');
+
+SELECT must_pass($$
+  INSERT INTO agreement (id, entity_id, taxed_at_site_id, price, starts_on, billing_anchor_day,
+                         sale_kind_id)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000701','44444444-0000-4000-8000-000000000002',
+          'c5000000-0000-4000-8000-00000000000b', 90.00, '2026-11-01', 1, sold_as('repair'))
+$$, 'an agreement for the whole client, taxed at one of its sites');
+
+INSERT INTO agreement_period (id, agreement_id, period_start, period_end, amount) VALUES
+  ('b7000000-0000-4000-8000-0000000000a1','bbbbbbbb-0000-4000-8000-000000000701',
+   '2026-11-01','2026-11-30', 90.00),
+  ('b7000000-0000-4000-8000-0000000000a2','bbbbbbbb-0000-4000-8000-000000000701',
+   '2026-12-01','2026-12-31', 90.00);
+
+-- A draft reckon started, to put a charge on, names nobody as its starter.
+SELECT must_pass($$
+  INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+    ('b7000000-0000-4000-8000-0000000000e1','KFS-0701','44444444-0000-4000-8000-000000000002', NULL)
+$$, 'a draft reckon started');
+
+SELECT refused_by($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount)
+  VALUES ('b7000000-0000-4000-8000-0000000000e1', 1, 'recurring', 'Repair agreement', 1, 90, 90)
+$$, 'a_charge_is_drawn_from_its_period', 'an agreement''s charge drawn from no period');
+
+SELECT refused_by($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            agreement_period_id)
+  VALUES ('b7000000-0000-4000-8000-0000000000e1', 1, 'adjustment', 'Repair agreement', 1, 90, 90,
+          'b7000000-0000-4000-8000-0000000000a1')
+$$, 'a_charge_is_drawn_from_its_period', 'a line other than a charge drawn from a period');
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                              agreement_period_id)
+    VALUES ('b7000000-0000-4000-8000-0000000000e1', 1, 'recurring', 'Repair agreement', 1, 95, 95,
+            'b7000000-0000-4000-8000-0000000000a1');
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a_charge_bills_its_period', 'a charge billing more than its period');
+
+SELECT must_pass($$
+  DO $x$ BEGIN
+    INSERT INTO invoice_line (id, invoice_id, seq, kind, description, qty, unit_price, amount,
+                              agreement_period_id)
+    VALUES ('b7000000-0000-4000-8000-0000000000f1','b7000000-0000-4000-8000-0000000000e1', 1,
+            'recurring', 'Repair agreement', 1, 90, 90, 'b7000000-0000-4000-8000-0000000000a1');
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a period''s charge on a draft, billing what the period does');
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    UPDATE agreement_period SET amount = 45 WHERE id = 'b7000000-0000-4000-8000-0000000000a1';
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a_charge_bills_its_period', 'a period charging less and its line not following');
+
+SELECT must_pass($$
+  DO $x$ BEGIN
+    UPDATE agreement_period SET amount = 45 WHERE id = 'b7000000-0000-4000-8000-0000000000a1';
+    UPDATE invoice_line SET unit_price = 45, amount = 45
+     WHERE id = 'b7000000-0000-4000-8000-0000000000f1';
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a period and its charge on a draft changed together');
+
+SELECT refused_by($$
+  UPDATE agreement_period SET given = true, amount = 0
+   WHERE id = 'b7000000-0000-4000-8000-0000000000a1'
+$$, 'a_given_period_is_on_no_invoice', 'a period given while its charge is on a draft');
+
+SELECT must_pass($$
+  DO $x$ BEGIN
+    DELETE FROM invoice_line WHERE id = 'b7000000-0000-4000-8000-0000000000f1';
+    UPDATE agreement_period SET given = true, amount = 0
+     WHERE id = 'b7000000-0000-4000-8000-0000000000a1';
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a period given once its charge is taken off');
+
+SELECT refused_by($$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            agreement_period_id)
+  VALUES ('b7000000-0000-4000-8000-0000000000e1', 2, 'recurring', 'Repair agreement', 1, 0, 0,
+          'b7000000-0000-4000-8000-0000000000a1')
+$$, 'a_given_period_is_on_no_invoice', 'a period given put on a draft');
+
+-- December's charge goes out.
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('b7000000-0000-4000-8000-0000000000e2','KFS-0702','44444444-0000-4000-8000-000000000002', NULL);
+INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                          agreement_period_id)
+VALUES ('b7000000-0000-4000-8000-0000000000e2', 1, 'recurring', 'Repair agreement', 1, 90, 90,
+        'b7000000-0000-4000-8000-0000000000a2');
+UPDATE invoice SET status = 'sent', issued_on = '2026-12-01', due_on = '2026-12-31', sent_at = now(),
+       public_token = gen_random_uuid()::text
+ WHERE id = 'b7000000-0000-4000-8000-0000000000e2';
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    UPDATE agreement_period SET amount = 80 WHERE id = 'b7000000-0000-4000-8000-0000000000a2';
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a_charge_gone_out_stays', 'a charge gone out, charging another amount');
+
+SELECT refused_by($$
+  UPDATE agreement_period SET period_start = '2026-12-02'
+   WHERE id = 'b7000000-0000-4000-8000-0000000000a2'
+$$, 'a_charge_gone_out_stays', 'a charge gone out, starting later');
+
+SELECT refused_by($$
+  UPDATE agreement_period SET period_end = '2027-01-05'
+   WHERE id = 'b7000000-0000-4000-8000-0000000000a2'
+$$, 'a_charge_gone_out_stays', 'a charge gone out, running longer');
+
+SELECT must_pass($$
+  UPDATE agreement_period SET period_end = '2026-12-15'
+   WHERE id = 'b7000000-0000-4000-8000-0000000000a2'
+$$, 'a charge gone out, ending with its agreement');
 
 \echo 'All guards hold.'

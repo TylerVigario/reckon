@@ -59,7 +59,7 @@ export function billingDate(month: string, anchorDay: number): string {
 }
 
 /** The period of the terms alone that `on` falls in, before anything cuts it. */
-function ruled(t: Terms, on: string): { start: string; end: string } {
+export function ruled(t: Terms, on: string): { start: string; end: string } {
 	const starts = day(t.startsOn);
 	const d = day(on);
 	if (t.interval === 'weekly') {

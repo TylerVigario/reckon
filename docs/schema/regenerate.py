@@ -326,6 +326,8 @@ T["agreement"] = [("","billing_interval","weekly|monthly|quarterly|annually"),
     ("","billing_anchor_day","1–31 · from starts_on"),
     ("","final_period_proration","none|daily"),("FK","contact_id","uuid · agreed with"),("PK","id","uuid"),("FK","entity_id","uuid"),
     ("FK","site_id","uuid · null = the whole client"),("","price","numeric · a period"),
+    ("FK","sale_kind_id","uuid · what kind of sale its charge is"),
+    ("FK","taxed_at_site_id","uuid · the whole client's, where its kind is taxed"),
     ("","starts_on","date"),("","ends_on","date")]
 T["agreement_service"] = [("PK","id","uuid"),("FK","agreement_id","uuid"),
     ("FK","service_id","uuid · once per agreement"),("","allotment","capped | unlimited"),
@@ -846,7 +848,10 @@ c += [note("n6", "With site_id empty the agreement is the client's; with it set,
                  "A retainer meters the billable work it covers, and an unlimited one "
                  "shows no cap. Work not billable draws nothing and is metered apart.\n\n"
                  "A period is charged when it begins, and can be given: covered, charged"
-                 " nothing, on purpose.\n\n"
+                 " nothing, on purpose. Its charge is a line of the kind of sale the "
+                 "agreement names, taxed at its site; one for the whole client names, "
+                 "where its kind is taxed somewhere the business collects, the site its "
+                 "charge is taxed at.\n\n"
                  "agreement_service lists what an agreement covers, service by service, "
                  "each with its own allotment. Any service charged by the hour or each "
                  "can be put on a retainer, and one the agreement does not list bills "

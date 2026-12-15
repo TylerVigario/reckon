@@ -459,7 +459,7 @@ async function siteOf(draft: { entity_id: string; who: string }, siteId: string 
  * A client's site, as a line taxed there reads it on `day`: its tax, its
  * state, and its area's name and pieces. Undefined where it is not theirs.
  */
-async function siteTaxOf(ex: Db, entityId: string, siteId: string, day: string) {
+export async function siteTaxOf(ex: Db, entityId: string, siteId: string, day: string) {
 	// Its area's rate today, and who levies it (#lib/server/tax-areas), where
 	// the business collects in its state; and its client's exemptions there.
 	const found = await ex
@@ -602,7 +602,7 @@ export async function taxDraftsAgain(
  * it, its state taxing the kind or its tax set by hand to the site's rate
  * (#lib/server/tax-areas piecesFor).
  */
-function taxedWhere(
+export function taxedWhere(
 	line: { taxable: boolean; taxSource: string; soldAs: string | null; byHand: boolean },
 	site: { state: string; jurisdiction: string | null; pieces: TaxPiece[] } | null,
 	taxes: Taxes
@@ -711,7 +711,7 @@ export async function addLine(input: {
 type TaxByHand = { byHand: ByHand | null; reason: string | null; errors: Errors };
 
 /** The next place on the draft. */
-const nextSeq = async (tx: Tx, invoiceId: string) => {
+export const nextSeq = async (tx: Tx, invoiceId: string) => {
 	const { seq } = await tx
 		.selectFrom('invoice_line')
 		.select((eb) =>
@@ -1390,6 +1390,9 @@ export async function restoreLine(input: {
 		/* nothing to put back from */
 	}
 	if (input.field && str(was.created_by) !== input.userId) return notTheirs;
+	// An agreement's charge is put on a draft from its period (#lib/server/charges).
+	if (was.kind === 'recurring')
+		return no({ kind: 'An agreement’s charge goes back on from Unbilled, or from its agreement.' });
 	// Its tax set by hand, as it was taken off with, where the change says
 	// nothing of it; and someone with Field puts it back as it was.
 	const before = formFieldsOf(was, await moneyPlaces());

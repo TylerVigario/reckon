@@ -222,6 +222,22 @@ credit on the return for the period it is given, and is owed again in the
 period it is voided; Schedule A takes what it gives back off the measure of the
 area each line was taxed in.
 
+**An agreement charges each period on the day it begins, in advance.** The
+charge goes on the client's oldest draft, and where they have none reckon starts
+one, which says reckon started it. The server charges as it starts, at the start
+of each business day, and as an agreement is made or saved; one entered with a
+past start charges each period begun since, each as its own line. An agreement
+names the kind of sale its charge is, so each state's answer decides its tax: a
+client-wide one whose kind is taxed where the business collects names the site
+it is taxed at, and a site's is taxed at its site. A charge not yet gone out
+follows its agreement when its terms change, and a part period charges by the
+day; one gone out stays as it went. Ended early after its charge went out, the
+days after the end are given back by a credit note; an end moved later charges
+the added days on their own. A charge taken off a draft waits on Unbilled,
+still charged, until it is put on a draft from its agreement, and a period is
+given, or charged after all, from the agreement's Charged tab or the charge's
+line.
+
 Timers run in `localStorage`, several at once — one person can be on a job
 while another is on something else, and one phone tracks both. They survive a
 refresh, because a timer a reload silently ends is worse than no timer: you find
