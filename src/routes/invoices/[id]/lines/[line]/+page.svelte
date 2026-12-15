@@ -478,12 +478,18 @@
 	{#if work}
 		<section class="box" aria-labelledby="work-h">
 			<div class="box-h"><h2 class="box-t" id="work-h">Drawn from</h2></div>
-			<a class="box-row line" href={work.href}>
+			{#snippet drawn()}
 				<span class="what">
 					<span class="n">{work.what}</span>
 					<span class="sub">{work.said}</span>
 				</span>
-			</a>
+			{/snippet}
+			<!-- With Field, the hour or trip opens only where it is their own. -->
+			{#if data.workOpens}
+				<a class="box-row line" href={work.href}>{@render drawn()}</a>
+			{:else}
+				<div class="box-row line">{@render drawn()}</div>
+			{/if}
 		</section>
 	{/if}
 

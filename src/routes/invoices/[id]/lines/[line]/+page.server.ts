@@ -4,7 +4,7 @@ import { claimsResold } from '#lib/server/tax-registrations.ts';
 import { UUID } from '#lib/field-rules.ts';
 import { formFieldsOf } from '#lib/server/lines.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
-import { fieldOnly } from '#lib/server/mine.ts';
+import { fieldOnly, theirTrips, theirWork } from '#lib/server/mine.ts';
 import { refusedForAccess } from '#lib/server/refused.ts';
 import type { PageServerLoad } from './$types';
 
@@ -96,6 +96,30 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 	}
 	// Whether this person can change it: with Field, only a line they added.
 	const changeable = !field || line.created_by === locals.user!.id;
+	// Whether the hour or trip it is drawn from opens for them: with Field, their
+	// own (#lib/server/mine), as those screens hold.
+	const me = locals.user!.id;
+	const workOpens = !field
+		? true
+		: line.time_entry_id
+			? Boolean(
+					await db
+						.selectFrom('time_entry')
+						.select('id')
+						.where('id', '=', line.time_entry_id)
+						.where((eb) => eb.or([eb('created_by', '=', me), theirWork(eb, me)]))
+						.executeTakeFirst()
+				)
+			: line.trip_id
+				? Boolean(
+						await db
+							.selectFrom('trip')
+							.select('id')
+							.where('id', '=', line.trip_id)
+							.where((eb) => theirTrips(eb, me))
+							.executeTakeFirst()
+					)
+				: false;
 
 	const [added, saves, sites, people, places] = await Promise.all([
 		db
@@ -129,6 +153,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 	return {
 		line,
 		changeable,
+		workOpens,
 		// As the form puts them: what a change made here begins from.
 		fields: formFieldsOf({ ...line, paid_by: line.paid_by_id }, places),
 		added: added ?? null,

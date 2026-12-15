@@ -672,6 +672,13 @@ if (phase === 'offline') {
 		(await heading()).startsWith('Draft INV-0212') && /Offline · as of/.test(await banner()),
 		`the draft opens with no server, saying how old it is (${before})`
 	);
+	// What it came to before the permit: reckon puts the client's work on it
+	// as the server starts (#lib/server/work), so it is read here, not known.
+	const dueBefore = /** @type {string} */ (await text()).match(/Due \$([\d,]+\.\d\d)/)?.[1] ?? '';
+	const dueAfter = (
+		(Math.round(Number(dueBefore.replaceAll(',', '')) * 100) + 3500) /
+		100
+	).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 	// A permit paid for the client, with its receipt: added with no signal.
 	await evaluate(
@@ -717,8 +724,10 @@ if (phase === 'offline') {
 		'the draft shows it, with its receipt, as on this phone'
 	);
 	check(
-		page.includes('Due $189.38') && /3 changes waiting to send/.test(await banner()),
-		`its total takes it in: $154.38 and $35.00 (${page.match(/Due \$[\d,.]+/g)?.join(', ') ?? ''})`
+		dueBefore !== '' &&
+			page.includes(`Due $${dueAfter}`) &&
+			/3 changes waiting to send/.test(await banner()),
+		`its total takes it in: $${dueBefore} and $35.00 (${page.match(/Due \$[\d,.]+/g)?.join(', ') ?? ''})`
 	);
 
 	// Raceway the shelf will not have when it arrives: 1,000 ft, of 60 or less.
