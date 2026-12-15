@@ -70,12 +70,15 @@
 						<span class="sub">The agreement names no service to meter</span>
 					{/each}
 					{#each r.responders as who (who.person)}
-						<span class="sub">
+						<!-- Pay not known says why: a rule to add, or the period to charge. -->
+						<span class="sub" class:warn={who.waits_on === 'rule'}>
 							{who.person} · {hours(who.hours, 'allotted')}, {percent(who.share)} of the covered time
 							·
-							{who.paid === null
-								? `pay not known until the ${word} is charged`
-								: `${money(who.paid)} for it`}
+							{who.waits_on === 'rule'
+								? 'no rule pays it'
+								: who.paid === null
+									? `pay not known until the ${word} is charged`
+									: `${money(who.paid)} for it`}
 						</span>
 					{/each}
 					{#if r.retainer.state === 'given' || r.retainer.state === 'uncharged' || r.services.some((m) => m.allotment === 'unlimited')}
@@ -93,8 +96,10 @@
 				</span>
 				<span class="fig">
 					<span class="v" class:muted={Number(r.charged) === 0}>{money(r.charged)}</span>
-					<span class="sub">
-						{#if r.paid === null}
+					<span class="sub" class:warn={r.waits_on === 'rule'}>
+						{#if r.waits_on === 'rule'}
+							no rule pays some
+						{:else if r.paid === null}
 							pay not known yet
 						{:else if Number(r.paid) > 0}
 							{money(r.paid)} paid out
@@ -113,11 +118,21 @@
 		{/each}
 		{#if data.rows.length}
 			<div class="box-row line tot">
-				<span class="what"><span class="n">Retainers</span></span>
+				<span class="what">
+					<span class="n">Retainers</span>
+					<!-- Why what is kept is not known, as Pay's total says it: beside the name. -->
+					{#if data.kept === null}
+						<span class="sub" class:warn={data.waits_on === 'rule'}>
+							{data.waits_on === 'rule'
+								? 'No rule pays some of it, so what is kept is not known'
+								: 'Some pay waits on a period being charged, so what is kept is not known yet'}
+						</span>
+					{/if}
+				</span>
 				<span class="fig">
 					<span class="v">{money(data.charged)}</span>
 					<span class="sub">
-						{data.kept === null ? 'what is kept is not known yet' : `${money(data.kept)} kept`}
+						{data.kept === null ? 'kept not known' : `${money(data.kept)} kept`}
 					</span>
 				</span>
 			</div>
@@ -148,6 +163,9 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
+	}
+	.sub.warn {
+		color: var(--fgColor-attention);
 	}
 	.labs {
 		display: flex;

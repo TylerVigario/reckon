@@ -6,6 +6,7 @@ import { db, type Reader } from './db/index.ts';
 import { businessDefaults, moneyPlaces } from './business.ts';
 import { businessDay } from './calendar.ts';
 import { entryColumns, loadCatalogue, valueEntries, valueLegs } from './valuation/load.ts';
+import type { PayWaitsOn } from './valuation/entries.ts';
 import { ruleOn, type PayRule } from './valuation/pay.ts';
 import { ridersOf, townsOf } from './trips.ts';
 
@@ -25,7 +26,10 @@ import { ridersOf, townsOf } from './trips.ts';
  * trip's miles pay back the vehicle's owner, whatever their role.
  */
 
-/** A piece of work a person is owed for. `amount` is null where no rule reaches them. */
+/**
+ * A piece of work a person is owed for. `amount` is null where it is not known,
+ * for what `waitsOn` says.
+ */
 export type Owed = {
 	/** A time entry, a trip's miles to the vehicle's owner, or a trip's time to someone in it. */
 	kind: 'time' | 'trip' | 'drive';
@@ -35,6 +39,8 @@ export type Owed = {
 	/** How the figure is reached: the work, and the rule, in words -- what a payment keeps. */
 	said: string;
 	amount: string | null;
+	/** What `amount` waits on where it is not known: a rule, or a retainer's period charged. */
+	waitsOn: PayWaitsOn | null;
 	/** What it pays; null where their role has not said, or they hold none. */
 	paidAs: PaidAs | null;
 };
@@ -140,7 +146,9 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 					? `${hoursOf(p.coveredSeconds)} hr a retainer covered${billedHours > 0 ? '' : crew}`
 					: null,
 				p.paid === null
-					? 'no rule pays it'
+					? p.waitsOn === 'charge'
+						? 'its retainer’s period is not charged yet'
+						: 'no rule pays it'
 					: rulesSaid([p.timeRule, p.coveredRule], roles, names, currency)
 			];
 			add(p.userId, {
@@ -150,6 +158,7 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 				place: e.place,
 				said: work.filter(Boolean).join(' · '),
 				amount: p.paid?.toString() ?? null,
+				waitsOn: p.paid === null ? p.waitsOn : null,
 				paidAs: paysAs.get(p.userId) ?? null
 			});
 		}
@@ -229,6 +238,7 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 					rule
 				].join(' · '),
 				amount: amount?.toString() ?? null,
+				waitsOn: amount === null ? 'rule' : null,
 				paidAs: 'reimbursement'
 			});
 		}
@@ -329,6 +339,7 @@ export async function owed(who?: readonly string[], r: Reader = db): Promise<Map
 						.filter(Boolean)
 						.join(' · '),
 					amount: amount?.toString() ?? null,
+					waitsOn: amount === null ? 'rule' : null,
 					paidAs: paysAs.get(u) ?? null
 				});
 			}

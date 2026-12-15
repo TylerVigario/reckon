@@ -4,7 +4,7 @@ import { db } from './db/index.ts';
 import { businessToday } from './calendar.ts';
 import { moneyPlaces } from './business.ts';
 import type { Period } from './periods.ts';
-import { team, type Agreement } from './valuation/entries.ts';
+import { team, type Agreement, type PayWaitsOn } from './valuation/entries.ts';
 import {
 	entryColumns,
 	fellUnder,
@@ -378,7 +378,9 @@ export type PayJob = {
 	heads: number;
 	hours: string;
 	earned: string | null;
+	/** Null where anyone's pay is not known, for what `waits_on` says. */
 	paid: string | null;
+	waits_on: PayWaitsOn | null;
 	kept: string | null;
 	/** Of `paid`, what payments recorded, at the figure they recorded. */
 	recorded: string | null;
@@ -396,8 +398,11 @@ export type PersonOwed = {
 	/** Of `owed`, what is for their work, and what pays back their vehicle. */
 	owed_work: string;
 	owed_vehicle: string;
-	/** Pieces of their work no rule pays: owed, at a figure nobody can say. */
-	unknown: number;
+	/**
+	 * Pieces of their work owed at a figure nobody can say yet, by what it waits
+	 * on: a rule that reaches them, or a retainer's period charged.
+	 */
+	unknown: Record<PayWaitsOn, number>;
 	last: { paid_on: string; total: string; how: string } | null;
 };
 
@@ -445,8 +450,8 @@ export type PayOwed = {
 	due_as: { paid_as: PaidAs | null; amount: string }[];
 	/** Null when any job's or trip's is not known. */
 	kept: string | null;
-	/** How many jobs and trips no rule pays: owed, at a figure nobody can say. */
-	unknown: number;
+	/** How many jobs and trips are owed at a figure nobody can say yet, by what they wait on. */
+	unknown: Record<PayWaitsOn, number>;
 	rates: HourNow[];
 };
 
@@ -462,6 +467,10 @@ const sumKnown = (xs: (Decimal | null)[]) => {
  */
 const sumAll = (xs: readonly (Decimal | string | null)[]) =>
 	xs.every((x) => x !== null) ? sum(xs) : null;
+
+/** What pay not known waits on, of several: a rule, if any does, since a charge would not tell it. */
+const waitsFirst = (xs: readonly (PayWaitsOn | null)[]): PayWaitsOn | null =>
+	xs.includes('rule') ? 'rule' : xs.includes('charge') ? 'charge' : null;
 
 /**
  * What the business owes its people for a month's work, resolved per job per day.
@@ -553,6 +562,7 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 		const shares = es.flatMap((e) =>
 			worth.get(e.id)!.people.map((p) => ({
 				live: p.paid,
+				waitsOn: p.waitsOn,
 				kept: recorded.get(`${p.userId}:${e.id}`),
 				userId: p.userId
 			}))
@@ -574,6 +584,7 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 				.toString(),
 			earned: earned?.toFixed(places) ?? null,
 			paid: paid?.toFixed(places) ?? null,
+			waits_on: waitsFirst(shares.map((x) => (x.kept ? null : x.waitsOn))),
 			kept: earned !== null && paid !== null ? earned.sub(paid).toFixed(places) : null,
 			recorded: kept.length ? sum(kept.map((k) => k.amount)).toFixed(places) : null,
 			paid_by: paidBy(kept, first)
@@ -605,7 +616,14 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 						.sort(([a], [b]) => orderOf(a) - orderOf(b))
 						.map(([paid_as, v]) => ({ paid_as, amount: v.toFixed(places) })),
 		kept: kept?.toFixed(places) ?? null,
-		unknown: all.filter((j) => j.paid === null).length,
+		// A trip not known is counted as it is shown: as no rule paying it. No
+		// retainer covers miles or drive time, so none waits on a charge.
+		unknown: {
+			rule:
+				jobs.filter((j) => j.waits_on === 'rule').length +
+				trips.filter((t) => t.paid === null).length,
+			charge: jobs.filter((j) => j.waits_on === 'charge').length
+		},
 		rates: await anHourNow()
 	};
 }
@@ -797,7 +815,10 @@ async function peopleOwed(places: number): Promise<PersonOwed[]> {
 				owed_vehicle: sum(
 					items.filter((i) => i.paidAs === 'reimbursement').map((i) => i.amount)
 				).toFixed(places),
-				unknown: items.filter((i) => i.amount === null).length,
+				unknown: {
+					rule: items.filter((i) => i.waitsOn === 'rule').length,
+					charge: items.filter((i) => i.waitsOn === 'charge').length
+				},
 				last: last
 					? {
 							paid_on: last.paid_on,
@@ -807,7 +828,7 @@ async function peopleOwed(places: number): Promise<PersonOwed[]> {
 					: null
 			};
 		})
-		.filter((x) => x.last || Number(x.owed) !== 0 || x.unknown)
+		.filter((x) => x.last || Number(x.owed) !== 0 || x.unknown.rule || x.unknown.charge)
 		.sort((a, b) => Number(b.owed) - Number(a.owed) || a.name.localeCompare(b.name));
 }
 
@@ -947,7 +968,9 @@ export type Responder = {
 	person: string;
 	hours: string;
 	share: string;
+	/** What the covered time pays them; null where it is not known, for what `waits_on` says. */
 	paid: string | null;
+	waits_on: PayWaitsOn | null;
 };
 
 export type MeterRow = {
@@ -969,7 +992,9 @@ export type MeterRow = {
 		charge: string;
 	};
 	charged: string;
+	/** All its work pays; null when any of it is not known, for what `waits_on` says. */
 	paid: string | null;
+	waits_on: PayWaitsOn | null;
 };
 
 export type RetainerMeter = {
@@ -977,6 +1002,8 @@ export type RetainerMeter = {
 	charged: string;
 	paid: string | null;
 	kept: string | null;
+	/** What `kept` waits on, where it is not known: a rule first. */
+	waits_on: PayWaitsOn | null;
 };
 
 /**
@@ -1001,8 +1028,10 @@ export type RetainerMeter = {
  *
  * WHO ANSWERED, AND WHAT SHARE. Covered time pays a percentage of the retainer,
  * split by each person's share of the covered hours -- so the share is shown,
- * because it is what their pay was worked out from. Pay that depends on a
- * period not yet charged is not known, and says so rather than reading $0.
+ * because it is what their pay was worked out from. Pay not known says what
+ * it waits on rather than reading $0: a rule that reaches them, or the period
+ * charged that their rule takes a share of. A figure any of whose pay is not
+ * known is not shown at all, rather than added up without it.
  */
 export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMeter> {
 	const today = businessToday();
@@ -1024,7 +1053,8 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 		const p = which === 'now' ? periodOn(a, a.periods, today) : lastClosed(a, a.periods, today);
 		if (p) windows.set(a.id, p);
 	}
-	if (!windows.size) return { rows: [], charged: '0.00', paid: '0.00', kept: '0.00' };
+	if (!windows.size)
+		return { rows: [], charged: '0.00', paid: '0.00', kept: '0.00', waits_on: null };
 
 	const [fell, meters, serviceNames, names, places] = await Promise.all([
 		fellUnder(db, agreements, windows),
@@ -1059,7 +1089,8 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 				},
 				billed: sum(es.filter((e) => e.billable).map((e) => worth.get(e.id)!.billed)),
 				paid: sum(ws.map((w) => w.paid)),
-				payUnknown: ws.some((w) => w.paid === null && (w.coveredSeconds ?? 0) > 0)
+				// Everyone's on every entry: one of a crew not known is the figure not known.
+				waits: ws.flatMap((w) => w.people.map((p) => p.waitsOn))
 			};
 		});
 
@@ -1072,14 +1103,18 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 
 		// Everyone who worked covered time under it, and their share of it in
 		// person-hours: a team hour is one each.
-		const byPerson = new Map<string, { seconds: number; paid: Decimal[]; unknown: boolean }>();
+		const byPerson = new Map<
+			string,
+			{ seconds: number; paid: Decimal[]; waits: (PayWaitsOn | null)[] }
+		>();
 		for (const e of mine)
 			for (const pp of worth.get(e.id)!.people) {
 				if (!pp.coveredSeconds || pp.coveredSeconds <= 0) continue;
 				const name = personName.get(pp.userId) ?? '';
-				const g = byPerson.get(name) ?? { seconds: 0, paid: [], unknown: false };
+				const g = byPerson.get(name) ?? { seconds: 0, paid: [], waits: [] };
 				g.seconds += pp.coveredSeconds;
-				if (pp.coveredPaid === null) g.unknown = true;
+				// Their covered pay alone: a rule for it, or the period charged.
+				if (pp.coveredPaid === null) g.waits.push(pp.coveredRule === null ? 'rule' : 'charge');
 				else g.paid.push(pp.coveredPaid);
 				byPerson.set(name, g);
 			}
@@ -1093,8 +1128,10 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 					.div(total)
 					.round(1)
 					.toString(),
-				paid: g.unknown ? null : sum(g.paid).toString()
+				paid: g.waits.length ? null : sum(g.paid).toString(),
+				waits_on: waitsFirst(g.waits)
 			}));
+		const waits = waitsFirst(lines.flatMap((l) => l.waits));
 
 		rows.push({
 			agreement_id: a.id,
@@ -1110,7 +1147,8 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 				charge: Decimal.from(r.price).toFixed(places)
 			},
 			charged: amount.add(sum(lines.map((l) => l.billed))).toFixed(places),
-			paid: lines.some((l) => l.payUnknown) ? null : sum(lines.map((l) => l.paid)).toFixed(places)
+			paid: waits ? null : sum(lines.map((l) => l.paid)).toFixed(places),
+			waits_on: waits
 		});
 	}
 	// By client, the client's own before its sites', and a client's renewals
@@ -1129,15 +1167,16 @@ export async function retainerMeter(which: 'now' | 'last'): Promise<RetainerMete
 	);
 
 	const charged = sum(rows.map((r) => r.charged));
-	// One agreement's pay not known yet is the total's not known yet: a sum that
-	// quietly counts it as nothing overstates what was kept.
+	// One agreement's pay not known is the total's not known: a sum that quietly
+	// counts it as nothing overstates what was kept.
 	const known = rows.every((r) => r.paid !== null);
 	const paid = sum(rows.map((r) => r.paid));
 	return {
 		rows,
 		charged: charged.toFixed(places),
 		paid: known ? paid.toFixed(places) : null,
-		kept: known ? charged.sub(paid).toFixed(places) : null
+		kept: known ? charged.sub(paid).toFixed(places) : null,
+		waits_on: waitsFirst(rows.map((r) => r.waits_on))
 	};
 }
 

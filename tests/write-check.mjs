@@ -2361,6 +2361,41 @@ console.log('\n  retainers — metered over a period of their own');
 			'and so does the client’s Overview',
 			overview
 		);
+		// Billable, so the quarter covers it: no rule pays covered time at
+		// Pinecrest, and charging the quarter would not tell what it pays.
+		const covered = await check(
+			'an hour of billable help desk today falls under it',
+			'POST',
+			'/api/time',
+			{
+				...entry,
+				client_uuid: crypto.randomUUID(),
+				worked_on: today,
+				minutes: 60,
+				billable: true,
+				worked_by: myId,
+				entity_id: pinecrest,
+				service_id: helpDesk,
+				note: 'write-check: covered, and no rule pays it'
+			},
+			200
+		);
+		const answered = await rowOf('/reports/retainers', 'Pinecrest Insurance');
+		said(
+			/of the covered time · no rule pays it/.test(answered) &&
+				answered.includes('no rule pays some') &&
+				!answered.includes('is charged'),
+			'the meter says no rule pays its covered time, not that it waits on the quarter charged',
+			answered
+		);
+		if (covered.body?.id)
+			await check(
+				'and the hour is removed',
+				'DELETE',
+				`/api/time/${covered.body.id}?version=1`,
+				undefined,
+				200
+			);
 		await check('the agreement is removed', 'DELETE', `/api/agreements/${quarter}`, undefined, 200);
 	}
 }

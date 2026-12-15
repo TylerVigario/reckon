@@ -592,10 +592,45 @@ describe('a retainer pays a share of itself, split by the hours each spent', () 
 		expect(w.paid).toBeNull();
 	});
 
+	it('pay not known says what it waits on: the period charged, or a rule', () => {
+		const waits = (c: Context, e: Entry) =>
+			worth(all, c)
+				.get(e.id)!
+				.people.map((p) => p.waitsOn);
+		const without = (drop: (r: PayRule) => boolean) =>
+			ctx({ rules: rules('percent', '15').filter((r) => !drop(r)) });
+		// November is not charged, and a rule takes 16% of it.
+		expect(waits(ctx(), r6)).toEqual(['charge']);
+		// With no rule for covered time, charging November would not tell it.
+		expect(
+			waits(
+				without((r) => r.paysFor === 'covered_time'),
+				r6
+			)
+		).toEqual(['rule']);
+		// Time billed past the cap, with no rule paying time.
+		expect(
+			waits(
+				without((r) => r.paysFor === 'time'),
+				c5
+			)
+		).toEqual(['rule']);
+		// Pay known waits on nothing.
+		expect(waits(ctx(), r1)).toEqual([null]);
+	});
+
 	it('capped and not yet charged: no pool to draw, so no value at all', () => {
 		const w = worth(all, ctx()).get(c7.id)!;
 		expect(w.coveredSeconds).toBeNull();
 		expect(w.billed).toBeNull();
+		// Nor what it pays: not nothing, but what the charge will tell.
+		expect(w.paid).toBeNull();
+		expect(w.people.map((p) => [p.paid, p.waitsOn, p.timeRule, p.coveredRule])).toEqual([
+			[null, 'charge', null, null]
+		]);
+		// Unless no rule would pay it however the pool is drawn.
+		const none = worth(all, ctx({ rules: [] })).get(c7.id)!;
+		expect(none.people.map((p) => p.waitsOn)).toEqual(['rule']);
 	});
 
 	it('a share of a charge not yet made is unknown; 0% or nothing of it is $0.00', () => {
