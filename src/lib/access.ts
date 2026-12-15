@@ -80,6 +80,7 @@ export const REACH = {
 	'/timesheet/start': 'field',
 	'/api/time': 'field',
 	'/api/time/[id]': 'field',
+	'/api/time/[id]/put-on': 'full',
 
 	// Trips they drove.
 	'/trips': 'field',
@@ -89,6 +90,7 @@ export const REACH = {
 	'/trips/driving': 'field',
 	'/api/trips': 'field',
 	'/api/trips/[id]': 'field',
+	'/api/trips/[id]/put-on': 'full',
 	'/api/trips/route': 'field',
 	'/api/trips/worth': 'field',
 

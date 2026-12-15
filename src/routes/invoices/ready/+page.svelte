@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import { count, day, daysAgo, pct } from '#lib/format.ts';
+	import { day, daysAgo, pct } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
@@ -52,7 +52,7 @@
 					{#if d.aged}
 						<span class="labs">
 							<span class="lab warn">
-								Worked {day(d.oldest_worked_on)}{d.days_waiting === null
+								Waiting since {day(d.oldest_worked_on)}{d.days_waiting === null
 									? ''
 									: `, ${daysAgo(d.days_waiting)}`}
 							</span>
@@ -66,10 +66,8 @@
 			</a>
 		{:else}
 			<p class="box-row muted">
-				Nothing drafted. Nothing builds drafts yet. Work unbilled for more than {count(
-					data.alertDays,
-					'day'
-				)} is flagged on Unbilled.
+				Nothing drafted. Work and agreements’ charges go on a client’s draft as they come; what
+				cannot yet waits on <a href={resolve('/unbilled')}>Unbilled</a>.
 			</p>
 		{/each}
 		{#if data.drafts.length}

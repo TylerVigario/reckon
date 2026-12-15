@@ -1,4 +1,5 @@
-import type { Reader } from './db/index.ts';
+import { sql } from 'kysely';
+import { asReckon, type Reader, type Tx } from './db/index.ts';
 import { pgError, refuse, refuseIfTheDatabaseSaidSo } from './field-errors.ts';
 import type { TripInput } from './trip-input.ts';
 import { driveTimeId, mileServiceFor } from './trip-worth.ts';
@@ -120,9 +121,38 @@ export const tripColumns = (trip: TripInput) => ({
 	zone: trip.zone
 });
 
-/** Writes a trip's stops, who each was for, and its legs of miles and of time, under it. */
-export async function writeStops(tx: Reader, tripId: string, trip: TripInput, worked: Worked) {
+/**
+ * Writes a trip's stops, who each was for, and its legs of miles and of time,
+ * under it: a new trip's, or a changed one's in place of what it had. A leg
+ * still there -- the same client's miles, or time, to the same site -- keeps
+ * its row, in the order they come, so the line drawn from it follows it
+ * (#lib/server/work) and one kept off a draft stays off. A leg no longer there
+ * goes, its line on a draft with it.
+ */
+export async function writeStops(tx: Tx, tripId: string, trip: TripInput, worked: Worked) {
 	const { legs, timeLegs, serviceId, driveTimeId } = worked;
+	const had = await tx
+		.selectFrom('trip_leg')
+		.select(['id', 'entity_id', 'site_id', 'miles'])
+		.where('trip_id', '=', tripId)
+		.orderBy('seq')
+		.execute();
+	const keyOf = (l: { time: boolean; entity_id: string | null; site_id: string | null }) =>
+		`${l.time ? 'time' : 'miles'}:${l.entity_id}:${l.site_id}`;
+	const kept = new Map<string, string[]>();
+	for (const l of had) {
+		const key = keyOf({ ...l, time: l.miles === null });
+		kept.set(key, [...(kept.get(key) ?? []), l.id]);
+	}
+	// Let go of the stops they went to, and of their places in order, while the
+	// trip's stops are written again.
+	if (had.length)
+		await tx
+			.updateTable('trip_leg')
+			.set({ to_stop_id: null, seq: sql<number>`-seq` })
+			.where('trip_id', '=', tripId)
+			.execute();
+	await tx.deleteFrom('trip_stop').where('trip_id', '=', tripId).execute();
 	const stops = await tx
 		.insertInto('trip_stop')
 		.values(
@@ -148,33 +178,63 @@ export async function writeStops(tx: Reader, tripId: string, trip: TripInput, wo
 	);
 	if (clients.length) await tx.insertInto('trip_stop_client').values(clients).execute();
 	const toStop = (drive: number) => (drive < ids.length ? ids[drive] : null);
-	await tx
-		.insertInto('trip_leg')
-		.values([
-			...legs.map((l, k) => ({
-				trip_id: tripId,
-				seq: k + 1,
-				miles: l.miles,
-				entity_id: l.entityId,
-				site_id: l.siteId,
-				rule: l.rule,
-				service_id: l.entityId ? serviceId : null,
-				to_stop_id: toStop(l.drive)
-			})),
-			// Time pays everyone in the vehicle, a client's or nobody's, so every leg of it
-			// names Drive time.
-			...timeLegs.map((l, k) => ({
-				trip_id: tripId,
-				seq: legs.length + k + 1,
-				seconds: l.seconds,
-				entity_id: l.entityId,
-				site_id: l.siteId,
-				rule: l.rule,
-				service_id: driveTimeId,
-				to_stop_id: toStop(l.drive)
-			}))
-		])
+	const rows = [
+		...legs.map((l, k) => ({
+			trip_id: tripId,
+			seq: k + 1,
+			miles: l.miles,
+			entity_id: l.entityId,
+			site_id: l.siteId,
+			rule: l.rule,
+			service_id: l.entityId ? serviceId : null,
+			to_stop_id: toStop(l.drive)
+		})),
+		// Time pays everyone in the vehicle, a client's or nobody's, so every leg of it
+		// names Drive time.
+		...timeLegs.map((l, k) => ({
+			trip_id: tripId,
+			seq: legs.length + k + 1,
+			seconds: l.seconds,
+			entity_id: l.entityId,
+			site_id: l.siteId,
+			rule: l.rule,
+			service_id: driveTimeId,
+			to_stop_id: toStop(l.drive)
+		}))
+	];
+	const fresh = [];
+	for (const r of rows) {
+		const id = kept
+			.get(keyOf({ time: !('miles' in r), entity_id: r.entity_id, site_id: r.site_id }))
+			?.shift();
+		if (!id) fresh.push(r);
+		else
+			await tx
+				.updateTable('trip_leg')
+				.set({ miles: null, seconds: null, ...r })
+				.where('id', '=', id)
+				.execute();
+	}
+	const gone = [...kept.values()].flat();
+	if (gone.length) {
+		await asReckon(tx, () =>
+			tx.deleteFrom('invoice_line').where('trip_leg_id', 'in', gone).execute()
+		);
+		await tx.deleteFrom('trip_leg').where('id', 'in', gone).execute();
+	}
+	if (fresh.length) await tx.insertInto('trip_leg').values(fresh).execute();
+}
+
+/** The clients a trip's legs are for, as they are now: whose work it is. */
+export async function clientsOf(tx: Reader, tripId: string): Promise<string[]> {
+	const rows = await tx
+		.selectFrom('trip_leg')
+		.select('entity_id')
+		.distinct()
+		.where('trip_id', '=', tripId)
+		.where('entity_id', 'is not', null)
 		.execute();
+	return rows.map((r) => r.entity_id!);
 }
 
 /**
@@ -192,8 +252,8 @@ export async function writeRiders(tx: Reader, tripId: string, riders: readonly s
 }
 
 /**
- * Whether a trip is settled, and how: any of its legs on an invoice, which
- * leaves it as billed, or in a payment -- its miles to its vehicle's owner
+ * Whether a trip is settled, and how: any of its legs on an invoice gone out,
+ * which leaves it as billed -- on a draft, its lines follow it -- or in a payment -- its miles to its vehicle's owner
  * (0026), or its time to anyone in it -- which leaves it as paid. Null
  * while it is neither, and may change.
  */
@@ -205,8 +265,10 @@ export async function settled(tx: Reader, tripId: string): Promise<'billed' | 'p
 					eb
 						.selectFrom('invoice_line as il')
 						.innerJoin('trip_leg as l', 'l.id', 'il.trip_leg_id')
+						.innerJoin('invoice as i', 'i.id', 'il.invoice_id')
 						.select(eb.lit(1).as('one'))
 						.where('l.trip_id', '=', tripId)
+						.where('i.status', '<>', 'draft')
 				)
 				.as('billed'),
 			eb

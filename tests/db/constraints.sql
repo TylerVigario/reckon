@@ -3687,6 +3687,7 @@ $$, 'someone history says made a change deleted: they are made inactive instead'
 
 \echo ''
 \echo '=== 56. a time entry changes after the fact, counting its saves, until it is billed or paid ==='
+-- Billed is gone out on an invoice: on a draft, its line follows it (section 71).
 
 DO $$
 DECLARE e uuid; v int; kept int;
@@ -3712,10 +3713,33 @@ BEGIN
   RAISE NOTICE '  counts    each save that changes an entry, and only those, outside its history';
 END $$;
 
+SELECT must_pass($$
+  UPDATE time_entry SET note = 'On a draft, then changed'
+   WHERE id = '7777cccc-7777-7777-7777-777777777777'
+$$, 'changing an entry on a draft: its line follows it');
+
+-- Built explicitly, and sent: a WHERE that matches nothing changes nothing.
+INSERT INTO time_entry (id, client_uuid, worked_on, seconds, crew, worked_by, created_by,
+                        entity_id, site_id, service_id)
+VALUES ('7777cccc-7777-7777-7777-777777777756', gen_random_uuid(),'2026-09-17',60 * 60,'one',
+        'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+        '44444444-4444-4444-4444-444444444444','33333333-3333-3333-3333-333333333333',
+        'b5000000-0000-4000-8000-000000000055');
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('7777dddd-7777-7777-7777-777777777756','KFS-0456',
+   '44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, unit, amount,
+                          time_entry_id, sale_kind_id)
+VALUES ('7777dddd-7777-7777-7777-777777777756',1,'service','Field service',1.00,95.00,'hour',95.00,
+        '7777cccc-7777-7777-7777-777777777756', NULL);
+UPDATE invoice SET status = 'sent', issued_on = '2026-09-18', due_on = '2026-10-18', sent_at = now(),
+       public_token = 'the-link-to-kfs-0456-an-hour-gone-out'
+ WHERE id = '7777dddd-7777-7777-7777-777777777756';
+
 SELECT must_fail($$
   UPDATE time_entry SET note = 'Billed, then changed'
-   WHERE id = (SELECT time_entry_id FROM invoice_line WHERE time_entry_id IS NOT NULL LIMIT 1)
-$$, 'changing an entry an invoice was built from');
+   WHERE id = '7777cccc-7777-7777-7777-777777777756'
+$$, 'changing an entry on an invoice gone out');
 
 SELECT must_fail($$
   UPDATE time_entry SET note = 'Paid, then changed'
@@ -4711,6 +4735,10 @@ INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, a
    '88888888-0000-4000-8000-0000000000b4', NULL),
   ('77777777-0000-4000-8000-000000000063', 2, 'service', 'Mileage', 12, 0.66, 7.92,
    '88888888-0000-4000-8000-0000000000b5', NULL);
+-- Billed is gone out: who rode a trip whose time is on a draft changes (section 71).
+UPDATE invoice SET status = 'sent', issued_on = '2026-10-12', due_on = '2026-11-11', sent_at = now(),
+       public_token = 'the-link-to-inv-0463-its-drive-gone-out'
+ WHERE id = '77777777-0000-4000-8000-000000000063';
 SELECT refused_by($q$
   DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000063'
 $q$, 'who_rode_stands', 'a rider taken off a trip whose time is paid');
@@ -5460,5 +5488,110 @@ SELECT must_pass($$
   UPDATE agreement_period SET period_end = '2026-12-15'
    WHERE id = 'b7000000-0000-4000-8000-0000000000a2'
 $$, 'a charge gone out, ending with its agreement');
+
+
+\echo ''
+\echo '=== 71. work on a draft follows it, and work taken off stays off until put back (#259) ==='
+-- Billable work goes on its client's draft as it is saved, a line drawn from
+-- it; on a draft the line follows it, so the hour and who rode change there
+-- (sections 56 and 63 hold once it is gone out). Taken off a draft by hand,
+-- work is kept off: on no invoice while it is, and put back by clearing it.
+INSERT INTO time_entry (id, client_uuid, worked_on, seconds, crew, worked_by, created_by,
+                        entity_id, site_id, service_id)
+VALUES ('7777cccc-7777-7777-7777-777777777771', gen_random_uuid(),'2026-12-01',60 * 60,'one',
+        'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+        '44444444-4444-4444-4444-444444444444','33333333-3333-3333-3333-333333333333',
+        'b5000000-0000-4000-8000-000000000055'),
+       ('7777cccc-7777-7777-7777-777777777772', gen_random_uuid(),'2026-12-02',60 * 60,'one',
+        'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+        '44444444-4444-4444-4444-444444444444','33333333-3333-3333-3333-333333333333',
+        'b5000000-0000-4000-8000-000000000055');
+INSERT INTO trip (id, travelled_on, driven_by, created_by) VALUES
+  ('88888888-0000-4000-8000-000000000071','2026-12-03',
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO trip_rider (trip_id, user_id) VALUES
+  ('88888888-0000-4000-8000-000000000071','a0a0a0a0-0000-4000-8000-0000000000a2');
+INSERT INTO trip_leg (id, trip_id, seq, seconds, entity_id, service_id) VALUES
+  ('88888888-0000-4000-8000-0000000000c1','88888888-0000-4000-8000-000000000071', 1, 1800,
+   '44444444-4444-4444-4444-444444444444',
+   (SELECT id FROM service WHERE reckons_own = 'drive_time'));
+INSERT INTO trip_leg (id, trip_id, seq, miles, entity_id, service_id) VALUES
+  ('88888888-0000-4000-8000-0000000000c2','88888888-0000-4000-8000-000000000071', 2, 9,
+   '44444444-4444-4444-4444-444444444444',
+   (SELECT id FROM service WHERE reckons_own = 'mileage'));
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('77777777-0000-4000-8000-000000000071','INV-0471',
+   '44444444-4444-4444-4444-444444444444', NULL);
+INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                          time_entry_id, trip_leg_id, sale_kind_id) VALUES
+  ('77777777-0000-4000-8000-000000000071', 1, 'service', 'Field service', 1, 95, 95,
+   '7777cccc-7777-7777-7777-777777777771', NULL, NULL),
+  ('77777777-0000-4000-8000-000000000071', 2, 'service', 'Drive time · 2 people', 0.5, 75, 37.50,
+   NULL, '88888888-0000-4000-8000-0000000000c1', NULL),
+  ('77777777-0000-4000-8000-000000000071', 3, 'service', 'Field service', 1, 95, 95,
+   '7777cccc-7777-7777-7777-777777777772', NULL, NULL);
+
+SELECT must_pass($q$
+  UPDATE time_entry SET seconds = 90 * 60, note = 'Ran long'
+   WHERE id = '7777cccc-7777-7777-7777-777777777771'
+$q$, 'an hour on a draft changed: its line follows it');
+SELECT must_pass($q$
+  DELETE FROM trip_rider WHERE trip_id = '88888888-0000-4000-8000-000000000071'
+$q$, 'a rider taken off a trip whose time is on a draft');
+
+SELECT refused_by($q$
+  UPDATE time_entry SET kept_off = true WHERE id = '7777cccc-7777-7777-7777-777777777771'
+$q$, 'kept_off_work_is_on_no_invoice', 'an hour kept off while its line is on a draft');
+SELECT refused_by($q$
+  UPDATE trip_leg SET kept_off = true WHERE id = '88888888-0000-4000-8000-0000000000c1'
+$q$, 'kept_off_work_is_on_no_invoice', 'a leg kept off while its line is on a draft');
+SELECT must_pass($q$
+  DO $x$ BEGIN
+    DELETE FROM invoice_line WHERE time_entry_id = '7777cccc-7777-7777-7777-777777777771';
+    UPDATE time_entry SET kept_off = true WHERE id = '7777cccc-7777-7777-7777-777777777771';
+  END $x$
+$q$, 'an hour taken off a draft, and kept off');
+SELECT must_pass($q$
+  UPDATE trip_leg SET kept_off = true WHERE id = '88888888-0000-4000-8000-0000000000c2'
+$q$, 'a leg on no invoice kept off');
+
+SELECT refused_by($q$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            time_entry_id, sale_kind_id)
+  VALUES ('77777777-0000-4000-8000-000000000071', 4, 'service', 'Field service', 1.5, 95, 142.50,
+          '7777cccc-7777-7777-7777-777777777771', NULL)
+$q$, 'kept_off_work_is_on_no_invoice', 'a line drawn from an hour kept off');
+SELECT refused_by($q$
+  INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                            trip_leg_id, sale_kind_id)
+  VALUES ('77777777-0000-4000-8000-000000000071', 4, 'service', 'Mileage', 9, 0.66, 5.94,
+          '88888888-0000-4000-8000-0000000000c2', NULL)
+$q$, 'kept_off_work_is_on_no_invoice', 'a line drawn from a leg kept off');
+SELECT refused_by($q$
+  UPDATE invoice_line SET time_entry_id = '7777cccc-7777-7777-7777-777777777771'
+   WHERE time_entry_id = '7777cccc-7777-7777-7777-777777777772'
+$q$, 'kept_off_work_is_on_no_invoice', 'a line moved onto an hour kept off');
+
+SELECT must_pass($q$
+  DO $x$ BEGIN
+    UPDATE time_entry SET kept_off = false WHERE id = '7777cccc-7777-7777-7777-777777777771';
+    INSERT INTO invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount,
+                              time_entry_id, sale_kind_id)
+    VALUES ('77777777-0000-4000-8000-000000000071', 4, 'service', 'Field service', 1.5, 95, 142.50,
+            '7777cccc-7777-7777-7777-777777777771', NULL);
+  END $x$
+$q$, 'an hour kept off, put back on a draft');
+
+-- Gone out, the hour and who rode stand (sections 56 and 63).
+UPDATE invoice SET status = 'sent', issued_on = '2026-12-05', due_on = '2027-01-04', sent_at = now(),
+       public_token = 'the-link-to-inv-0471-its-work-gone-out'
+ WHERE id = '77777777-0000-4000-8000-000000000071';
+SELECT refused_by($q$
+  UPDATE time_entry SET seconds = 120 * 60 WHERE id = '7777cccc-7777-7777-7777-777777777771'
+$q$, 'a_billed_hour_stands', 'an hour changed once its invoice has gone out');
+SELECT refused_by($q$
+  INSERT INTO trip_rider (trip_id, user_id)
+  VALUES ('88888888-0000-4000-8000-000000000071','a0a0a0a0-0000-4000-8000-0000000000a2')
+$q$, 'who_rode_stands', 'a rider added to a trip whose time has gone out');
 
 \echo 'All guards hold.'

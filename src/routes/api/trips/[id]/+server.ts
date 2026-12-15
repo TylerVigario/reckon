@@ -1,7 +1,11 @@
 import { asUser, db } from '#lib/server/db/index.ts';
 import { refuse, stillReferenced } from '#lib/server/field-errors.ts';
 import { readTrip } from '#lib/server/trip-input.ts';
+import { businessToday } from '#lib/server/calendar.ts';
+import { placeWork } from '#lib/server/work.ts';
+import { asReckon } from '#lib/server/db/index.ts';
 import {
+	clientsOf,
 	legsFor,
 	refuseTrip,
 	settled,
@@ -20,9 +24,10 @@ import type { RequestHandler } from './$types';
 /**
  * Changes a saved trip: everything about it, sent whole as the form sends a new
  * one, its legs worked out again by #lib/trip-legs and its stops, legs and
- * riders replaced. Its miles keep the service they bill as, though retired
- * since. Not once any of its legs are on an invoice: then it is as
- * billed, and a correction goes through the invoice. Someone with Field changes only a
+ * riders replaced -- a leg still there keeping its row, so the line drawn from
+ * it on a draft follows it (#lib/server/work). Its miles keep the service they
+ * bill as, though retired since. Not once any of its legs are on an invoice
+ * gone out: then it is as billed, and a correction goes through the invoice. Someone with Field changes only a
  * trip they drove and recorded, and it stays theirs (#lib/access).
  */
 export const PUT: RequestHandler = async ({ params, request, locals }) => {
@@ -50,12 +55,12 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 			if (field && held.createdBy !== me) return 'notYours' as const;
 			const done = await settled(tx, params.id);
 			if (done) return done;
+			const before = await clientsOf(tx, params.id);
 			await tx.deleteFrom('trip_rider').where('trip_id', '=', params.id).execute();
 			await tx.updateTable('trip').set(tripColumns(trip)).where('id', '=', params.id).execute();
-			await tx.deleteFrom('trip_leg').where('trip_id', '=', params.id).execute();
-			await tx.deleteFrom('trip_stop').where('trip_id', '=', params.id).execute();
 			await writeStops(tx, params.id, trip, worked);
 			await writeRiders(tx, params.id, trip.riders);
+			await placeWork(tx, [...before, ...(await clientsOf(tx, params.id))], businessToday());
 			return 'changed' as const;
 		});
 		if (outcome === 'gone') return problem('notFound', 'No trip with that id.');
@@ -71,9 +76,10 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 };
 
 /**
- * Removes a trip recorded wrongly, with its stops and legs. One whose miles are
- * on an invoice stays: the schema refuses to take a billed line's leg from it.
- * Someone with Field removes only a trip they recorded.
+ * Removes a trip recorded wrongly, with its stops and legs, and their lines on
+ * drafts. One whose legs are on an invoice gone out stays: the schema refuses
+ * to take a billed line's leg from it. Someone with Field removes only a trip
+ * they recorded.
  */
 export const DELETE: RequestHandler = async ({ params, locals }) => {
 	if (!UUID.test(params.id)) return problem('notFound', 'No trip with that id.');
@@ -91,9 +97,23 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 	const done = await settled(db, params.id);
 	if (done) return problem('notAsThingsStand', SETTLED[done]);
 	try {
-		const gone = await asUser(locals.user!.id, (tx) =>
-			tx.deleteFrom('trip').where('id', '=', params.id).returning('id').execute()
-		);
+		const gone = await asUser(locals.user!.id, async (tx) => {
+			const before = await clientsOf(tx, params.id);
+			await asReckon(tx, () =>
+				tx
+					.deleteFrom('invoice_line')
+					.where('trip_leg_id', 'in', (eb) =>
+						eb.selectFrom('trip_leg').select('id').where('trip_id', '=', params.id)
+					)
+					.where('invoice_id', 'in', (eb) =>
+						eb.selectFrom('invoice').select('id').where('status', '=', 'draft')
+					)
+					.execute()
+			);
+			const out = await tx.deleteFrom('trip').where('id', '=', params.id).returning('id').execute();
+			await placeWork(tx, before, businessToday());
+			return out;
+		});
 		if (gone.length === 0) return problem('notFound', 'No trip with that id.');
 	} catch (e) {
 		// Settled between the question and the delete.

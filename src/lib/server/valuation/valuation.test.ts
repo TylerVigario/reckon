@@ -5,7 +5,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Decimal, Ratio } from '#lib/decimal.ts';
-import { billedAmount, jobRate, priceOn, type Price, type ServiceTerms } from './pricing.ts';
+import {
+	billedAmount,
+	billedLine,
+	jobRate,
+	priceOn,
+	type Price,
+	type ServiceTerms
+} from './pricing.ts';
 import { coveredPay, ruleOn, timePay, vehiclePay, type PayRule } from './pay.ts';
 import {
 	agreementFor,
@@ -90,9 +97,9 @@ describe('a price counts heads', () => {
 
 describe('an entry bills to the increment, and never below the minimum', () => {
 	const rate = Decimal.from('95.00');
-	it('rounds 22 min 40 s to the nearest minute: 23 min, $36.42', () => {
+	it('rounds 22 min 40 s to the nearest minute: 23 min, 0.3833 hr, $36.41', () => {
 		expect(money(billedAmount(hourly('field'), rate, Ratio.of(1360).div(3600), CENTS))).toBe(
-			'36.42'
+			'36.41'
 		);
 	});
 	it('floors the same visit at a $50.00 minimum', () => {
@@ -114,6 +121,42 @@ describe('an entry bills to the increment, and never below the minimum', () => {
 	});
 	it('bills nothing without a price', () => {
 		expect(billedAmount(hourly('field'), null, Ratio.of(1), CENTS)).toBeNull();
+	});
+});
+
+describe('a line drawn from work multiplies out to what it bills', () => {
+	const rate = Decimal.from('95.00');
+	const line = (s: ServiceTerms, q: Ratio) =>
+		billedLine(s, rate, q, billedAmount(s, rate, q, CENTS)!, CENTS);
+	it('says 23 min as 0.3833 hr, which at $95.00 is $36.41', () => {
+		expect(line(hourly('field'), Ratio.of(1360).div(3600))).toEqual({
+			qty: '0.3833',
+			unitPrice: '95.00',
+			amount: '36.41',
+			minimum: false
+		});
+	});
+	it('says where its minimum charge is what it bills', () => {
+		expect(line(hourly('field', { minimumCharge: '50.00' }), Ratio.of(1360).div(3600))).toEqual({
+			qty: '0.3833',
+			unitPrice: '95.00',
+			amount: '50.00',
+			minimum: true
+		});
+	});
+	it('keeps miles to the hundredth', () => {
+		const miles: ServiceTerms = {
+			id: 'm',
+			unit: 'mile',
+			billToNearestSeconds: null,
+			minimumCharge: null
+		};
+		expect(line(miles, Ratio.of('12.35'))).toEqual({
+			qty: '12.35',
+			unitPrice: '95.00',
+			amount: '1173.25',
+			minimum: false
+		});
 	});
 });
 
@@ -1203,9 +1246,9 @@ describe("every amount is rounded to its currency's places", () => {
 		expect(money(jobRate(price('field', '12.345', '4.5'), 2))).toBe('16.845');
 	});
 
-	it('23 minutes billed: ¥3,641.67 is ¥3,642, and 4.73225 dinars is 4.732', () => {
+	it('23 minutes billed, 0.3833 hr: ¥3,641.35 is ¥3,641, and 4.73184 dinars is 4.732', () => {
 		const q = Ratio.of(1360).div(3600);
-		expect(money(billedAmount(hourly('field'), Decimal.from('9500'), q, YEN))).toBe('3642');
+		expect(money(billedAmount(hourly('field'), Decimal.from('9500'), q, YEN))).toBe('3641');
 		expect(money(billedAmount(hourly('field'), Decimal.from('12.345'), q, DINARS))).toBe('4.732');
 	});
 

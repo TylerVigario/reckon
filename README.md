@@ -174,8 +174,23 @@ started, the other's, and their own (`src/lib/entry-merge.ts`). History keeps
 every field changed, who changed it, and when it was made on the phone. An hour
 on an invoice, or in a recorded payment, stays as it was — the database refuses
 changing it as it refuses removing it — and its screen says where to put it
-right: taken off the draft, credited on the invoice, or corrected on the next
-payment.
+right: credited on the invoice, or corrected on the next payment.
+
+**Billable work goes on the client's draft as it is saved.** An hour, and each
+leg of a trip driven for a client, is a line on the client's oldest draft, and
+where they have none reckon starts one; the server places it in the same save,
+as a part is, and again as each business day begins. Its line follows it until
+the invoice goes out: the hour or the trip changed, a price, the free radius or
+an agreement's coverage changed, and the line says what the work bills now;
+work that bills nothing now comes off, and work moved to another client goes on
+theirs. An hour on a draft, and who rode a trip, change as anything on a draft
+does. Work that cannot go on yet — no price for its day, a period its
+agreement has not charged, a site in no tax area — waits on Unbilled with why,
+and goes on once what it needs is there. Work taken off a draft by hand waits
+on Unbilled too, and reckon leaves it there until someone with Full puts it
+back on; work never to be billed is made not billable on its entry. An hour is
+billed to the ten-thousandth of an hour its line shows, so a line's quantity
+times its rate is what it bills.
 
 A draft is sent from its own Send screen, which dates it, gives it its due date
 and its link, and hands the link to the phone's share sheet or the clipboard.

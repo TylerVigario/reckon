@@ -1,3 +1,4 @@
+import { placeWork } from '#lib/server/work.ts';
 import type { Updateable } from 'kysely';
 import { asUser, db } from '#lib/server/db/index.ts';
 import type { Site } from '#lib/server/db/database.ts';
@@ -172,6 +173,8 @@ export const PATCH: RequestHandler = async (event) => {
 					by: locals.user!.id,
 					note: 'asked because the address changed'
 				});
+			// Work there taxed, and its travel measured, as the site is now (#lib/server/work).
+			if (saved) await placeWork(tx, [client.id], businessToday());
 			return saved;
 		});
 	} catch (e) {

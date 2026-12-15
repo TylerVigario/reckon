@@ -210,7 +210,7 @@
 	{#if data.trip.billed !== null}
 		<div class="state">
 			<span class="lab {data.trip.invoiced ? 'good' : ''}">
-				{data.trip.invoiced ? 'Invoiced' : 'Not yet billed'}
+				{data.trip.invoiced ? 'Invoiced' : data.trip.on_draft ? 'On a draft' : 'Not yet billed'}
 			</span>
 			<span class="muted">
 				{money(data.trip.billed)} for {miles(data.trip.miles)}{data.trip.drive?.billed

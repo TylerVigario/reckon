@@ -1,6 +1,8 @@
 import { crewChange } from '#lib/crew-change.ts';
 import { names } from '#lib/format.ts';
-import { asUser, db } from '#lib/server/db/index.ts';
+import { asReckon, asUser, db } from '#lib/server/db/index.ts';
+import { businessToday } from '#lib/server/calendar.ts';
+import { placeWork } from '#lib/server/work.ts';
 import type { RequestHandler } from './$types';
 import { problem } from '#lib/server/problem.ts';
 import { UUID } from '#lib/field-rules.ts';
@@ -8,16 +10,22 @@ import { fieldOnly } from '#lib/server/mine.ts';
 import { readBody } from '#lib/json.ts';
 import { madeAt } from '#lib/server/made-at.ts';
 import { GONE, readTimeEntry, TIME_FIELDS } from '#lib/server/time-input.ts';
-import { pgError, refuse, refuseIfTheDatabaseSaidSo } from '#lib/server/field-errors.ts';
+import {
+	pgError,
+	refuse,
+	refuseIfTheDatabaseSaidSo,
+	stillReferenced
+} from '#lib/server/field-errors.ts';
 import type { EntryFields } from '#lib/entry-form.ts';
 import { fieldsOfEntry, mergeEntry, type EntryConflict } from '#lib/entry-merge.ts';
 
 /**
  * An entry the server has, as its form sends it (#lib/entry-merge
- * fieldsOfEntry), and whether it is still its own to change: one an invoice
- * was built from, or a payment recorded, stays as it was, and is put right
- * where it was used -- credited on the invoice, or corrected on the next
- * payment. The database holds to the same (0051, and ON DELETE RESTRICT).
+ * fieldsOfEntry), and whether it is still its own to change: one on an invoice
+ * gone out, or in a payment, stays as it was, and is put right where it was
+ * used -- credited on the invoice, or corrected on the next payment. The
+ * database holds to the same (a_billed_hour_stands). One on a draft changes,
+ * and its line follows it (#lib/server/work).
  */
 async function found(id: string) {
 	const entry = await db
@@ -74,14 +82,12 @@ async function found(id: string) {
 }
 type Found = NonNullable<Awaited<ReturnType<typeof found>>>;
 
-/** Why an entry used on an invoice or in a payment stays as it is, and what to do instead. */
-function inUse(entry: Found, what: string) {
-	if (entry.status)
+/** Why an entry on an invoice gone out or in a payment stays as it is, and what to do instead. */
+function inUse(entry: Found) {
+	if (entry.status && entry.status !== 'draft')
 		return problem(
 			'notAsThingsStand',
-			entry.status === 'draft'
-				? `That hour is on ${entry.number ? `draft ${entry.number}` : 'a draft'}. Take it off the draft to ${what} it.`
-				: `That hour is on invoice ${entry.number}. Credit the invoice instead.`
+			`That hour is on invoice ${entry.number}. Credit the invoice instead.`
 		);
 	if (entry.paidTo.length)
 		return problem(
@@ -166,8 +172,9 @@ function fieldsIn(v: unknown): EntryFields | null {
  * (`version`) and its fields then (`base`). Saved by someone else meanwhile,
  * the two are merged part by part (#lib/entry-merge); a part both changed
  * differently is a collision, kept on the phone for a person to pick. One on
- * an invoice or in a payment stays as it was. `made_at` is when it was made on
- * a phone with no signal, which its history keeps.
+ * an invoice gone out or in a payment stays as it was; one on a draft changes,
+ * its line following. `made_at` is when it was made on a phone with no
+ * signal, which its history keeps.
  *
  * Its crew goes with it: a team entry's is replaced, and one made one person's
  * loses it. History keeps every field changed, and who changed it.
@@ -196,7 +203,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 				: problem('notFound', 'No entry with that id.');
 		}
 		if (fieldOnly(locals) && entry.createdBy !== locals.user!.id) return notYours('changes');
-		const used = inUse(entry, 'change');
+		const used = inUse(entry);
 		if (used) return used;
 
 		// Saved meanwhile: merged with the change, part by part, against what the
@@ -271,6 +278,9 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 							.insertInto('time_entry_crew')
 							.values(joined.map((user_id) => ({ time_entry_id: params.id, user_id })))
 							.execute();
+					// Its line follows it: onto another client's draft, or off one
+					// where it bills nothing now (#lib/server/work).
+					await placeWork(tx, [entry.entity_id, e.entityId], businessToday());
 					return row;
 				},
 				when
@@ -308,9 +318,12 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
  * It says the save it was removed at (`version`): one changed since is asked
  * about, unless `force`. One already removed is done.
  *
- * The database refuses one an invoice was built from -- invoice_line
- * .time_entry_id is ON DELETE RESTRICT -- and records what went, so the answer
- * to "where did that hour go" is in record_history rather than a backup.
+ * One on an invoice gone out stays -- invoice_line.time_entry_id is ON DELETE
+ * RESTRICT -- and so does one in a payment. One on a draft goes, its line with
+ * it, and the client's other work is priced again without it: an hour an
+ * agreement covered may now be another's. The database records what went, so
+ * the answer to "where did that hour go" is in record_history rather than a
+ * backup.
  */
 export const DELETE: RequestHandler = async ({ params, url, locals }) => {
 	if (!UUID.test(params.id)) return problem('notFound', 'No entry with that id.');
@@ -322,7 +335,7 @@ export const DELETE: RequestHandler = async ({ params, url, locals }) => {
 			? Response.json({ deleted: params.id })
 			: problem('notFound', 'No entry with that id.');
 	if (fieldOnly(locals) && entry.createdBy !== locals.user!.id) return notYours('removes');
-	const used = inUse(entry, 'remove');
+	const used = inUse(entry);
 	if (used) return used;
 	if (entry.version !== Number(v) && url.searchParams.get('force') !== '1') {
 		const last = await lastChanged(params.id);
@@ -332,10 +345,38 @@ export const DELETE: RequestHandler = async ({ params, url, locals }) => {
 		);
 	}
 	// asUser so record_history names who removed it, rather than nobody.
-	await asUser(
-		locals.user!.id,
-		(tx) => tx.deleteFrom('time_entry').where('id', '=', params.id).execute(),
-		madeAt(url.searchParams.get('made_at') ?? '')
-	);
+	try {
+		await asUser(
+			locals.user!.id,
+			async (tx) => {
+				await asReckon(tx, () =>
+					tx
+						.deleteFrom('invoice_line')
+						.where('time_entry_id', '=', params.id)
+						.where((eb) =>
+							eb.exists(
+								eb
+									.selectFrom('invoice')
+									.select(eb.lit(1).as('x'))
+									.whereRef('invoice.id', '=', 'invoice_line.invoice_id')
+									.where('invoice.status', '=', 'draft')
+							)
+						)
+						.execute()
+				);
+				await tx.deleteFrom('time_entry').where('id', '=', params.id).execute();
+				await placeWork(tx, [entry.entity_id], businessToday());
+			},
+			madeAt(url.searchParams.get('made_at') ?? '')
+		);
+	} catch (err) {
+		// Gone out or paid between the look above and the removal.
+		if (stillReferenced(err) || pgError(err).code === '23000')
+			return problem(
+				'notAsThingsStand',
+				'That hour was billed or paid meanwhile, so it stays as it was.'
+			);
+		throw err;
+	}
 	return Response.json({ deleted: params.id });
 };

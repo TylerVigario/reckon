@@ -1,3 +1,5 @@
+import { businessToday } from '#lib/server/calendar.ts';
+import { placeAllWork } from '#lib/server/work.ts';
 import type { Updateable } from 'kysely';
 import { asUser, db } from '#lib/server/db/index.ts';
 import type { Service } from '#lib/server/db/database.ts';
@@ -116,13 +118,15 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	try {
 		// asUser so the history names who changed what a client is charged,
 		// rather than recording that somebody did.
-		await asUser(locals.user!.id, (tx) =>
-			tx
+		await asUser(locals.user!.id, async (tx) => {
+			await tx
 				.updateTable('service')
 				.set(row as Updateable<Service>)
 				.where('id', '=', params.id)
-				.execute()
-		);
+				.execute();
+			// What work not gone out bills, as it is charged now (#lib/server/work).
+			await placeAllWork(tx, businessToday());
+		});
 	} catch (e) {
 		const why = {
 			a_count_is_whole:

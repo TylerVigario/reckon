@@ -298,8 +298,8 @@
 
 		<section class="box" aria-labelledby="age-h">
 			<div class="box-h">
-				<h2 class="box-t" id="age-h">Unbilled work, by age</h2>
-				<a class="lk" href={resolve('/unbilled')}>Unbilled</a>
+				<h2 class="box-t" id="age-h">Work not yet sent, by age</h2>
+				<a class="lk" href={resolve('/invoices/ready')}>Drafts</a>
 			</div>
 			{#each AGES as b (b.key)}
 				{@const row = byBucket[b.key]}
@@ -328,9 +328,21 @@
 				</div>
 			{/each}
 			<div class="box-row line tot">
-				<span class="what"><span class="n">Worked, not yet billed</span></span>
+				<span class="what"><span class="n">Worked, not yet sent</span></span>
 				<span class="fig"><span class="v">{money(unbilled)}</span></span>
 			</div>
+			{#if data.waiting}
+				<a class="box-row line" href={resolve('/unbilled')}>
+					<span class="what">
+						<span class="n">Of it, on no draft</span>
+						<span class="sub">
+							{data.waiting.n}
+							{Number(data.waiting.n) === 1 ? 'entry' : 'entries'} waiting on Unbilled
+						</span>
+					</span>
+					<span class="fig"><span class="v">{money(data.waiting.worth)}</span></span>
+				</a>
+			{/if}
 		</section>
 	{/if}
 </div>

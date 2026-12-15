@@ -315,7 +315,9 @@ SELECT 'f13e8550-7aec-431c-86e5-856cb36910d7', (SELECT id FROM role WHERE name =
 -- ------------------------------------------------------------- the work --
 
 -- Dates count back from today. Field work not yet invoiced, four, nineteen and
--- thirty-three days old; the oldest took the whole team. The newest was timed, so
+-- thirty-three days old; the oldest took the whole team. reckon puts it on its
+-- clients' drafts as it starts (#lib/server/work), all but the nineteen-day-old
+-- hour, taken off a draft by hand, which waits on Unbilled. The newest was timed, so
 -- it keeps its start and end, 9:00 to 11:20 in the morning where it was worked.
 INSERT INTO time_entry (client_uuid, worked_on, seconds, started_at, ended_at, zone, crew,
                         worked_by, created_by, entity_id, site_id, service_id, billable, note)
@@ -362,6 +364,9 @@ INSERT INTO time_entry (client_uuid, worked_on, seconds, crew, worked_by, create
   (gen_random_uuid(), (date_trunc('month', current_date) - interval '15 days')::date, 40 * 60, 'one',
    'c41b2fab-5b71-4954-bb86-1bc803daf7ee','c41b2fab-5b71-4954-bb86-1bc803daf7ee', NULL, NULL,'423bddde-4f8e-4e98-aabc-529a817a57a0', false,
    'Writing the new-client onboarding checklist');
+
+-- Taken off a draft by hand: it waits on Unbilled until someone puts it back on.
+UPDATE time_entry SET kept_off = true WHERE note = 'Mounted and patched two access points';
 
 -- The rack move took the whole team: everyone holding a role.
 INSERT INTO time_entry_crew (time_entry_id, user_id)

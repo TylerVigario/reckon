@@ -1,3 +1,4 @@
+import { placeWorkOfAgreement } from '#lib/server/work.ts';
 import { asUser, db } from '#lib/server/db/index.ts';
 import { refusedSale } from '#lib/server/agreements.ts';
 import { reckonCharges } from '#lib/server/charges.ts';
@@ -64,6 +65,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				.returning('id')
 				.executeTakeFirstOrThrow();
 			await reckonCharges(tx, made.id, { by, today, places });
+			// What it covers from its start bills under it (#lib/server/work).
+			await placeWorkOfAgreement(tx, made.id, today);
 			return made;
 		});
 		return Response.json({ id: made.id }, { status: 201 });

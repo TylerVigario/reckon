@@ -66,13 +66,42 @@ export function billedAmount(
 	places: number
 ): Decimal | null {
 	if (rate === null) return null;
-	let q = quantity;
-	if (service.unit === 'hour' && service.billToNearestSeconds !== null) {
-		const step = BigInt(service.billToNearestSeconds);
-		const steps = q.mul(3600n).div(step).toBigInt();
-		q = Ratio.of(steps * step).div(3600n);
-	}
-	const amount = q.mul(rate).round(places);
+	const amount = billedQuantity(service, quantity).mul(rate).round(places);
 	const floor = Decimal.from(service.minimumCharge ?? '0');
 	return Decimal.max(amount, floor).round(places);
+}
+
+/**
+ * The quantity billed: time rounded to the service's increment, and then to
+ * the ten-thousandth of an hour an invoice line keeps, so the line's quantity
+ * times its rate is what it bills; anything else as it is.
+ */
+export function billedQuantity(service: ServiceTerms, quantity: Ratio): Ratio {
+	if (service.unit !== 'hour') return quantity;
+	const step = service.billToNearestSeconds === null ? null : BigInt(service.billToNearestSeconds);
+	const stepped =
+		step === null ? quantity : Ratio.of(quantity.mul(3600n).div(step).toBigInt() * step).div(3600n);
+	return Ratio.of(stepped.round(4));
+}
+
+/**
+ * What a line drawn from work says it bills: the quantity billed, which is a
+ * mile's hundredths or an hour's ten-thousandths; the rate; and the amount,
+ * which is what the work bills (billedAmount): the quantity times the rate, or
+ * its minimum charge where that is more, which the line says.
+ */
+export function billedLine(
+	service: ServiceTerms,
+	rate: Decimal,
+	quantity: Ratio,
+	amount: Decimal,
+	places: number
+): { qty: string; unitPrice: string; amount: string; minimum: boolean } {
+	const q = billedQuantity(service, quantity);
+	return {
+		qty: q.round(service.unit === 'mile' ? 2 : 4).toFixed(service.unit === 'mile' ? 2 : 4),
+		unitPrice: rate.toString(),
+		amount: amount.toFixed(places),
+		minimum: amount.gt(q.mul(rate).round(places))
+	};
 }

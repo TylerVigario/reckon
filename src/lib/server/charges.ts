@@ -1,7 +1,6 @@
 import { sql } from 'kysely';
 import { Ratio } from '#lib/decimal.ts';
-import { dated, todayIn } from '#lib/format.ts';
-import { asItsKind } from '#lib/passed-on.ts';
+import { dated } from '#lib/format.ts';
 import {
 	chargeFor,
 	nextCharge,
@@ -9,15 +8,13 @@ import {
 	type ChargedRow,
 	type ChargeTerms
 } from '#lib/agreement-charges.ts';
-import { db, type Reader, type Tx } from './db/index.ts';
-import type { TaxSource } from './db/database.ts';
-import { businessDefaults, moneyPlaces } from './business.ts';
+import { asReckon, db, type Reader, type Tx } from './db/index.ts';
+import { moneyPlaces } from './business.ts';
 import { holdClient } from './client-credit.ts';
 import { creditableOf, issueIn } from './credit-notes.ts';
-import { startIn } from './drafts.ts';
-import { nextSeq, siteTaxOf, taxedWhere } from './lines.ts';
+import { draftFor, taxedAs, taxTerms, type DrawnTax, type TaxTerms } from './drawn.ts';
+import { nextSeq } from './lines.ts';
 import { log } from './log.ts';
-import { areaTaxesByState, taxesByState } from './sale-kinds.ts';
 
 /**
  * AN AGREEMENT'S CHARGES, brought to what its terms say (#lib/agreement-charges):
@@ -31,9 +28,10 @@ import { areaTaxesByState, taxesByState } from './sale-kinds.ts';
  * taxed where the business collects and no site named, or a site in no tax area
  * -- is not charged, and the agreement says why, until what it needs is there.
  *
- * What reckon puts on a draft on its own names nobody: the draft it started,
- * the line, and their history. Saved with an agreement, the history names who
- * saved it.
+ * What reckon puts on a draft names nobody: the draft it started, the line,
+ * and their history, though someone's save of an agreement set it going --
+ * whose own history says so. A credit note giving back the days after an early
+ * end is the one thing in the saver's name.
  *
  * Taken off a draft, a charge waits on Unbilled, its period still charged, until
  * it is put on a draft by hand (putOn). Given, its period charges nothing and
@@ -117,69 +115,28 @@ export async function chargesOf(q: Reader, agreementId: string): Promise<Charge[
 }
 
 /** What a line of an agreement's charge says, and how it is taxed. */
-type LineOf = {
-	description: string;
-	site_id: string | null;
-	sale_kind_id: string;
-	taxable: boolean;
-	tax_rate_pct: string;
-	tax_source: TaxSource;
-	tax_exemption_id: string | null;
-	tax_jurisdiction: string | null;
-	tax_state: string | null;
-	tax_pieces: string | null;
-};
+type LineOf = DrawnTax & { description: string };
 
 /** What a line of the agreement's charge says, and how it is taxed: or why it cannot be yet. */
 async function lineOf(
 	tx: Reader,
 	a: Agreement,
-	today: string
+	terms: TaxTerms
 ): Promise<{ line: LineOf } | { why: string }> {
-	const siteId = a.site_id ?? a.taxed_at_site_id;
-	const [taxes, areaTaxes, site] = await Promise.all([
-		taxesByState(tx),
-		areaTaxesByState(tx, today),
-		siteId ? siteTaxOf(tx, a.entity_id, siteId, today) : Promise.resolve(undefined)
-	]);
-	const here = site ?? null;
-	const now = asItsKind(a.sale_kind_id, { taxes, areaTaxes, site: here?.tax ?? null });
-	if (now.needsASite)
+	const taxed = await taxedAs(
+		tx,
+		{ entityId: a.entity_id, siteId: a.site_id ?? a.taxed_at_site_id, kindId: a.sale_kind_id },
+		terms
+	);
+	if ('needsASite' in taxed)
 		return {
 			why: `${a.kind} is taxed where the business collects: name the site its charge is taxed at, on Terms.`
 		};
-	if (now.needsPlacing)
-		return { why: `${here?.label ?? 'Its site'} is in no tax area yet, so its rate is not known.` };
+	if ('needsPlacing' in taxed)
+		return { why: `${taxed.needsPlacing} is in no tax area yet, so its rate is not known.` };
 	return {
-		line: {
-			description: `${a.kind} agreement${a.site ? ` · ${a.site}` : ''}`,
-			site_id: siteId,
-			sale_kind_id: a.sale_kind_id,
-			taxable: now.taxable,
-			tax_rate_pct: now.taxRatePct,
-			tax_source: now.taxSource,
-			tax_exemption_id: now.taxExemption,
-			...taxedWhere(now, here, taxes)
-		}
+		line: { description: `${a.kind} agreement${a.site ? ` · ${a.site}` : ''}`, ...taxed.tax }
 	};
-}
-
-/** The client's oldest draft, held so it cannot go out while a charge goes on; or one reckon starts. */
-async function draftFor(tx: Tx, entityId: string): Promise<{ id: string } | { why: string }> {
-	const had = await tx
-		.selectFrom('invoice')
-		.select('id')
-		.where('entity_id', '=', entityId)
-		.where('status', '=', 'draft')
-		.orderBy('created_at')
-		.orderBy('id')
-		.limit(1)
-		.forNoKeyUpdate()
-		.executeTakeFirst();
-	if (had) return had;
-	const op = await tx.selectFrom('operator').select('id').executeTakeFirst();
-	if (!op) return { why: 'Name the business in Settings first, so a draft can be numbered.' };
-	return startIn(tx, { entityId, userId: null });
 }
 
 /** A period's charge put on a draft: a line of its own, drawn from it. */
@@ -247,7 +204,6 @@ export async function reckonCharges(
 	const rows = await chargesOf(tx, agreementId);
 	const plan = planCharges(termsOf(a), rows, opts.today, opts.places);
 	const byId = new Map(rows.map((r) => [r.id, r]));
-	const onDraft = (r: Charge | undefined) => (r?.line && !r.line.sent ? r.line.id : null);
 
 	if (plan.giveBack && opts.by) {
 		const r = byId.get(plan.giveBack.id)!;
@@ -276,6 +232,19 @@ export async function reckonCharges(
 			.execute();
 	}
 
+	return asReckon(tx, () => follow(tx, a, rows, plan, opts));
+}
+
+/** The periods and their lines brought to the plan, as reckon (reckonCharges). */
+async function follow(
+	tx: Tx,
+	a: Agreement,
+	rows: Charge[],
+	plan: ReturnType<typeof planCharges>,
+	opts: { today: string; again?: boolean }
+): Promise<Reckoned> {
+	const byId = new Map(rows.map((r) => [r.id, r]));
+	const onDraft = (r: Charge | undefined) => (r?.line && !r.line.sent ? r.line.id : null);
 	for (const id of plan.drop) {
 		const line = onDraft(byId.get(id));
 		if (line) await tx.deleteFrom('invoice_line').where('id', '=', line).execute();
@@ -296,7 +265,7 @@ export async function reckonCharges(
 				.execute();
 	}
 
-	const made = await lineOf(tx, a, opts.today);
+	const made = await lineOf(tx, a, await taxTerms(tx, opts.today));
 	if (opts.again && 'line' in made) {
 		const dropped = new Set(plan.drop);
 		const lines = rows.filter((r) => !dropped.has(r.id)).map(onDraft);
@@ -336,7 +305,7 @@ export async function chargingOf(q: Reader, agreementId: string, today: string, 
 	const rows = await chargesOf(q, agreementId);
 	const t = termsOf(a);
 	const plan = planCharges(t, rows, today, places);
-	const made = await lineOf(q, a, today);
+	const made = await lineOf(q, a, await taxTerms(q, today));
 	return {
 		rows,
 		due: plan.charge,
@@ -376,7 +345,7 @@ export async function putOn(
 	if (!r) return null;
 	if (r.line) return { ok: false, why: `It is on ${r.number} already.` };
 	const a = (await agreementOf(tx, r.agreement_id))!;
-	const made = await lineOf(tx, a, opts.today);
+	const made = await lineOf(tx, a, await taxTerms(tx, opts.today));
 	if ('why' in made) return { ok: false, why: made.why };
 	let amount = r.amount;
 	if (r.given) {
@@ -463,36 +432,4 @@ export async function chargeEveryAgreement(today: string) {
 	}
 	if (charged) log.info({ charged }, `Agreements charged ${charged} periods`);
 	return charged;
-}
-
-/**
- * Charges as the server starts and as each business day begins after, until
- * it stops: the timer keeps nothing running, so adapter-node's shutdown waits
- * for nothing of it.
- */
-export function startCharging() {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	let stopped = false;
-	const zone = async () => (await businessDefaults()).zone;
-	const run = async () => {
-		try {
-			await chargeEveryAgreement(todayIn(await zone()));
-		} catch (e) {
-			log.error({ err: e }, 'Charging agreements failed');
-		}
-	};
-	// Just past the business's next midnight, worked out again each day, so a
-	// change of zone or of the clocks is followed.
-	const arm = async () => {
-		if (stopped) return;
-		const now = Temporal.Now.zonedDateTimeISO(await zone());
-		const next = now.toPlainDate().add({ days: 1 }).toZonedDateTime(now.timeZoneId);
-		timer = setTimeout(() => void run().then(arm), now.until(next).total('milliseconds') + 1000);
-		timer.unref();
-	};
-	void run().then(arm);
-	process.once('sveltekit:shutdown', () => {
-		stopped = true;
-		clearTimeout(timer);
-	});
 }

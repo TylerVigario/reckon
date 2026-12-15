@@ -476,7 +476,7 @@
 				</span>
 				<span class="fig">
 					<span class="v">{hhmm(e.seconds)}</span>
-					<span class="sub">{e.invoiced ? 'billed' : 'unbilled'}</span>
+					<span class="sub">{e.invoiced ? 'billed' : e.on_draft ? 'on a draft' : 'unbilled'}</span>
 				</span>
 			</a>
 		{/each}

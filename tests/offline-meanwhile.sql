@@ -39,8 +39,19 @@ UPDATE time_entry SET note = 'Checked the wiring closet, by Sam'
    AND created_by = (SELECT id FROM "user" WHERE email = 'avery@kestrel.example');
 COMMIT;
 
--- And removes the third, which the phone changed.
+-- And removes the third, which the phone changed. Its line comes off
+-- Pinecrest's draft first, by reckon, as api/time/[id] does: the line holds
+-- the hour it is drawn from. What else his saves would bring Pinecrest's
+-- draft to, reckon does as the server starts again (#lib/server/builder).
 BEGIN;
+DO $$ BEGIN
+  PERFORM set_config('reckon.user_id', '', true);
+END $$;
+DELETE FROM invoice_line
+ WHERE time_entry_id = (SELECT id FROM time_entry
+                         WHERE note = 'Labelled the patch panel'
+                           AND created_by = (SELECT id FROM "user" WHERE email = 'avery@kestrel.example'))
+   AND invoice_id IN (SELECT id FROM invoice WHERE status = 'draft');
 DO $$ BEGIN
   PERFORM set_config('reckon.user_id',
                      (SELECT id::text FROM "user" WHERE email = 'sam@kestrel.example'), true);

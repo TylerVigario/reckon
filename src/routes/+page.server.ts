@@ -145,6 +145,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			// What each draft comes to is the business's figure, not the day's work.
 			drafts: offline ? drafts.map((d) => ({ ...d, gross: null })) : drafts,
 			ageing: [],
+			waiting: null,
 			names,
 			me,
 			mine: { monthSeconds: Number(month.seconds), pay, work },
@@ -388,23 +389,36 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const drafts = await recentDrafts();
 
-	// Work done and not yet put on an invoice, by how long it has waited.
-	// Worth what the valuation says it bills: the price in force on the day it
-	// was worked, rounded to the service's increment and never below its
-	// minimum -- the same rule an invoice line will use when it is drawn. An hour
-	// a retainer covers is not waiting on anything: the retainer has charged
-	// for it.
+	// Work done and not yet sent, by how long it has waited: on a draft, or
+	// waiting on Unbilled (#lib/server/work). Worth what the valuation says it
+	// bills: the price in force on the day it was worked, rounded to the
+	// service's increment and never below its minimum -- the rule its line is
+	// drawn by. An hour a retainer covers is not waiting on anything: the
+	// retainer has charged for it.
 	const unbilled = await db
 		.selectFrom('time_entry')
-		.select(entryColumns)
+		.select((eb) => [
+			...entryColumns,
+			eb
+				.exists(
+					eb
+						.selectFrom('invoice_line')
+						.select((eb) => eb.lit(1).as('x'))
+						.whereRef('invoice_line.time_entry_id', '=', 'time_entry.id')
+				)
+				.$castTo<boolean>()
+				.as('onDraft')
+		])
 		.where('time_entry.billable', '=', true)
 		.where((eb) =>
 			eb.not(
 				eb.exists(
 					eb
 						.selectFrom('invoice_line')
+						.innerJoin('invoice', 'invoice.id', 'invoice_line.invoice_id')
 						.select((eb) => eb.lit(1).as('x'))
 						.whereRef('invoice_line.time_entry_id', '=', 'time_entry.id')
+						.where('invoice.status', '<>', 'draft')
 				)
 			)
 		)
@@ -412,9 +426,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const worth = await valueEntries(db, unbilled);
 	const daysAgo = (d: string) => Temporal.PlainDate.from(d).until(today).days;
 	const buckets = new Map<Age, { n: number; worth: (string | null)[]; oldest: number }>();
+	// Of it, what is on no draft: taken off one, or waiting to go on.
+	const off = { n: 0, worth: [] as (string | null)[] };
 	for (const entry of unbilled) {
 		const w = worth.get(entry.id)!;
 		if (w.coveredSeconds !== null && w.coveredSeconds >= entry.seconds) continue;
+		if (!entry.onDraft) {
+			off.n += 1;
+			off.worth.push(w.billed?.toString() ?? null);
+		}
 		const days = daysAgo(entry.workedOn);
 		const bucket = ageOf(days);
 		const b = buckets.get(bucket) ?? { n: 0, worth: [], oldest: 0 };
@@ -436,6 +456,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		decisions,
 		drafts,
 		ageing,
+		waiting: off.n ? { n: String(off.n), worth: sum(off.worth).toFixed(places) } : null,
 		names: await timerNames(),
 		me: locals.user!.id,
 		mine: null,

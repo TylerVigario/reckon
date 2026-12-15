@@ -1,4 +1,6 @@
 import { asUser } from '#lib/server/db/index.ts';
+import { businessToday } from '#lib/server/calendar.ts';
+import { placeWork } from '#lib/server/work.ts';
 import {
 	pgError,
 	refuse as refuseFields,
@@ -26,6 +28,10 @@ import { GONE, readTimeEntry, TIME_FIELDS } from '#lib/server/time-input.ts';
  *
  * An entry queued before entries kept their times carries minutes and the day
  * instead, and is taken as that length, with no times.
+ *
+ * Billable, it goes on the client's oldest draft in the same transaction, as
+ * parts do (#lib/server/work); one that cannot yet waits on Unbilled, and goes
+ * on once what it needs is there.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const body = await readBody(request);
@@ -78,6 +84,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					.values(e.crewIds.map((user_id) => ({ time_entry_id: added.id, user_id })))
 					.onConflict((oc) => oc.doNothing())
 					.execute();
+			// Billable, it goes on the client's draft (#lib/server/work).
+			await placeWork(tx, [e.entityId], businessToday());
 			return added;
 		});
 	} catch (err) {
