@@ -7,14 +7,17 @@ import { crewNames } from '#lib/server/choices.ts';
 import { ridersOf } from '#lib/server/trips.ts';
 import { entryColumns, valueEntries, valueLegs } from '#lib/server/valuation/load.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
+import { NO_BUSINESS } from '#lib/server/drawn.ts';
+import { planWork } from '#lib/server/work.ts';
 import type { PageServerLoad } from './$types';
 
 /**
- * Work done and not yet asked for.
+ * Work done and on no invoice: what waits to be asked for.
  *
- * Today's tiles say how much and roughly how old. This says which -- because
- * the thing a reader does about an ageing figure is find the entry behind it,
- * and a bucket cannot be chased.
+ * Billable work goes on the client's draft as it is saved (#lib/server/work),
+ * so what is here is what is not: work taken off a draft by hand, which waits
+ * until someone puts it on one, and work that cannot go on yet -- no price for
+ * its day, a site in no tax area -- which says why, and goes on once it can.
  *
  * Oldest first, always. The order is the argument: the top row is the one that
  * should already have gone out.
@@ -31,6 +34,9 @@ import type { PageServerLoad } from './$types';
  *
  * NOR IS TRAVEL INSIDE THE FREE RADIUS (#lib/server/valuation/radius), which
  * bills nothing: it is counted with the hours given away, as not billable.
+ *
+ * Travel is by trip and client, as it goes on the client's invoice, a leg to
+ * a line, and as it is put back on.
  *
  * AN AGREEMENT'S CHARGE TAKEN OFF A DRAFT IS HERE: its period stays charged,
  * and it waits until someone puts it on a draft from its agreement
@@ -57,7 +63,7 @@ export const load: PageServerLoad = async () => {
 		.subtract({ months: 1 })
 		.toString();
 
-	const [entries, legs, given, operator, waiting] = await Promise.all([
+	const [entries, legs, given, operator, waiting, places] = await Promise.all([
 		db
 			.selectFrom('time_entry')
 			.innerJoin('service', 'service.id', 'time_entry.service_id')
@@ -71,7 +77,8 @@ export const load: PageServerLoad = async () => {
 				'u.name as workedByName',
 				// A team entry names its crew (0023), and the row says who was there.
 				crewNames(eb.ref('time_entry.id')).as('teamNames'),
-				'site.display as site'
+				'site.display as site',
+				'time_entry.kept_off as keptOff'
 			])
 			.where('time_entry.billable', '=', true)
 			.where((eb) => notOnAnInvoice('invoice_line.time_entry_id', eb.ref('time_entry.id')))
@@ -97,7 +104,8 @@ export const load: PageServerLoad = async () => {
 				ridersOf(eb.ref('trip.id')).as('riders'),
 				'entity.name as who',
 				'site.display as site',
-				'd.name as driver'
+				'd.name as driver',
+				'trip_leg.kept_off as keptOff'
 			])
 			.where('trip_leg.entity_id', 'is not', null)
 			.where((eb) => notOnAnInvoice('invoice_line.trip_leg_id', eb.ref('trip_leg.id')))
@@ -152,17 +160,33 @@ export const load: PageServerLoad = async () => {
 				)
 			)
 			.orderBy('p.period_start')
-			.execute()
+			.execute(),
+		moneyPlaces()
 	]);
-	const [worth, legWorth, places] = await Promise.all([
+	const [worth, legWorth] = await Promise.all([
 		valueEntries(db, entries),
 		// Its time at the head count: everyone in the vehicle.
 		valueLegs(
 			db,
 			legs.map((l) => ({ ...l, aboard: [l.driverId, ...l.riders] }))
-		),
-		moneyPlaces()
+		)
 	]);
+	// Why work not kept off waits: what the builder makes of each client's work.
+	const waits = new Set([
+		...entries.filter((e) => !e.keptOff).map((e) => e.entityId!),
+		...legs.filter((l) => !l.keptOff).map((l) => l.entityId!)
+	]);
+	const why = new Map<string, string | null>();
+	for (const client of waits)
+		for (const p of await planWork(db, client, day))
+			if (p.why) why.set(`${p.source.kind}:${p.source.id}`, p.why);
+	const stateOf = (keptOff: boolean, key: string) =>
+		keptOff
+			? 'Taken off a draft.'
+			: (why.get(key) ??
+				(operator
+					? 'Not on a draft yet: it goes on as the next business day begins.'
+					: NO_BUSINESS));
 	const alertDays = operator?.days ?? 30;
 	const daysSince = (d: string) => Temporal.PlainDate.from(d).until(day).days;
 	const hours = (seconds: number) => Ratio.of(seconds).div(3600).round(4).toFixed(4);
@@ -190,11 +214,13 @@ export const load: PageServerLoad = async () => {
 	const work = entries.flatMap((e) => {
 		const w = worth.get(e.id)!;
 		// The hours still to be asked for: a retainer has charged for any it
-		// covered.
+		// covered, and work that bills nothing is not waiting on anything.
 		if (w.coveredSeconds !== null && w.coveredSeconds >= e.seconds) return [];
+		if (w.billed !== null && !w.billed.gt(0)) return [];
 		return [
 			{
 				id: e.id,
+				entity_id: e.entityId!,
 				who: e.who,
 				service: e.service,
 				worked_by: e.workedByName,
@@ -205,51 +231,66 @@ export const load: PageServerLoad = async () => {
 				hours: hours(e.seconds - (w.coveredSeconds ?? 0)),
 				worth: w.billed?.toString() ?? null,
 				heads: w.heads,
-				days: daysSince(e.workedOn)
+				days: daysSince(e.workedOn),
+				kept_off: e.keptOff,
+				state: stateOf(e.keptOff, `time:${e.id}`)
 			}
 		];
 	});
 
-	// Travel by the day it was driven: its miles, and its time where it was
-	// recorded. One drive can carry legs for several clients, and two drives on
-	// one day are one morning's driving -- so the day is the row, and the trip
-	// screen is where it comes apart.
-	const days = [...new Set(billable.map((l) => l.travelledOn))].sort();
-	const placeNames = days.length
-		? await db
-				.selectFrom('trip_stop')
-				.innerJoin('trip', 'trip.id', 'trip_stop.trip_id')
-				.leftJoin('site', 'site.id', 'trip_stop.site_id')
-				.select((eb) => [
-					'trip.id as tripId',
-					'trip.travelled_on as day',
-					eb.fn.coalesce('site.city', 'site.label', 'trip_stop.address').as('place')
-				])
-				.where('trip.travelled_on', '=', (eb) => eb.fn.any(eb.val(days)))
-				.execute()
-		: [];
-	const mileage = days.map((d) => {
-		const mine = billable.filter((l) => l.travelledOn === d);
-		const trips = new Set(mine.map((l) => l.tripId));
-		const worths = mine.map((l) => legWorth.get(l.id)?.billed ?? null).filter((x) => x !== null);
-		const named = [
-			...new Set(
-				placeNames
-					.filter((p) => p.day === d && trips.has(p.tripId) && p.place !== null)
-					.map((p) => p.place)
-			)
-		].sort();
+	// Travel by trip and client, as it goes on their invoice and is put back
+	// on: its miles, and its time where it was recorded.
+	const groups = new Map<string, typeof billable>();
+	for (const l of billable) {
+		const key = `${l.tripId}:${l.entityId}:${l.keptOff ? 'off' : 'waits'}`;
+		groups.set(key, [...(groups.get(key) ?? []), l]);
+	}
+	const travel = [...groups].map(([key, mine]) => {
+		const [l] = mine;
+		const worths = mine.map((m) => legWorth.get(m.id)?.billed ?? null).filter((x) => x !== null);
+		const sites = [...new Set(mine.map((m) => m.site).filter((x) => x !== null))];
+		const whys = [...new Set(mine.map((m) => stateOf(m.keptOff, `leg:${m.id}`)))];
 		return {
-			travelled_on: d,
-			trips: trips.size,
-			miles: sum(mine.map((l) => l.miles)).toFixed(2),
-			// Hours of drive time a client caused, to bill.
-			hours: hours(mine.reduce((n, l) => n + (l.seconds ?? 0), 0)),
+			id: key,
+			trip_id: l.tripId,
+			entity_id: l.entityId!,
+			who: l.who,
+			site: sites.length ? sites.join(' and ') : null,
+			driver: l.driver,
+			travelled_on: l.travelledOn,
+			miles: sum(mine.map((m) => m.miles)).toFixed(2),
+			// Hours of drive time the client caused, to bill.
+			hours: hours(mine.reduce((n, m) => n + (m.seconds ?? 0), 0)),
 			worth: worths.length ? sum(worths).toFixed(places) : null,
-			places: named.length ? named.join(' and ') : null,
-			days: daysSince(d)
+			days: daysSince(l.travelledOn),
+			kept_off: l.keptOff,
+			state: whys.join(' ')
 		};
 	});
+	travel.sort(
+		(a, b) => a.travelled_on.localeCompare(b.travelled_on) || a.who!.localeCompare(b.who!)
+	);
+
+	// The draft work taken off goes on, put back: each client's oldest.
+	const off = [
+		...new Set([
+			...work.filter((w) => w.kept_off).map((w) => w.entity_id),
+			...travel.filter((t) => t.kept_off).map((t) => t.entity_id)
+		])
+	];
+	const drafts = off.length
+		? await db
+				.selectFrom('invoice')
+				.select(['entity_id', 'number'])
+				.distinctOn('entity_id')
+				.where('status', '=', 'draft')
+				.where('entity_id', 'in', off)
+				.orderBy('entity_id')
+				.orderBy('created_at')
+				.orderBy('id')
+				.execute()
+		: [];
+	const draftOf = Object.fromEntries(drafts.map((d) => [d.entity_id, d.number]));
 
 	const charges = waiting.map((c) => ({
 		...c,
@@ -257,18 +298,19 @@ export const load: PageServerLoad = async () => {
 		days: daysSince(c.period_start)
 	}));
 	const total = sumMoney(
-		[...work, ...mileage].map((r) => r.worth).concat(charges.map((c) => c.amount)),
+		[...work, ...travel].map((r) => r.worth).concat(charges.map((c) => c.amount)),
 		places
 	);
 	const overdue =
 		work.filter((w) => w.days > alertDays).length +
-		mileage.filter((m) => m.days > alertDays).length +
+		travel.filter((m) => m.days > alertDays).length +
 		charges.filter((c) => c.days > alertDays).length;
 
 	return {
 		work,
-		mileage,
+		travel,
 		charges,
+		draftOf,
 		given: given.map(({ seconds, ...g }) => ({ ...g, hours: hours(seconds) })),
 		free,
 		alertDays,

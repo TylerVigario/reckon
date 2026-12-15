@@ -117,6 +117,8 @@
   [An agreement's charge that is not its period's amount, once, at that price], [a charge is drawn from its period],
   [A period given while its charge is on an invoice], [it is taken off first],
   [Changing a period whose charge went out, but to end it sooner], [the days after an early end are given back by a credit note],
+  [Changing an hour, or who rode a trip, once its invoice has gone out], [on a draft its line follows it; gone out, it is credited],
+  [Work taken off a draft on an invoice while it is kept off], [it waits on Unbilled until someone puts it back on],
 )
 
 #v(12pt)

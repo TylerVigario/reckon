@@ -56,6 +56,25 @@ export const actingAs = (tx: Tx, userId: string) =>
 	sql`select set_config('reckon.user_id', ${userId}, true)`.execute(tx);
 
 /**
+ * Runs `fn` inside a transaction already open as reckon itself: what it
+ * changes, record_history puts against nobody, which is reckon -- a line it
+ * draws on its own (#lib/server/drawn), though someone's save set it going,
+ * whose own history says so. Whoever was acting is acting again after.
+ */
+export async function asReckon<T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+	const { rows } = await sql<{ who: string | null; made: string | null }>`
+		select current_setting('reckon.user_id', true) as who,
+		       current_setting('reckon.made_at', true) as made`.execute(tx);
+	await sql`select set_config('reckon.user_id', '', true), set_config('reckon.made_at', '', true)`.execute(
+		tx
+	);
+	const out = await fn();
+	await sql`select set_config('reckon.user_id', ${rows[0]?.who ?? ''}, true),
+		set_config('reckon.made_at', ${rows[0]?.made ?? ''}, true)`.execute(tx);
+	return out;
+}
+
+/**
  * Runs `fn` in a transaction whose changes record_history puts against this
  * person, and rolls back everything if it throws.
  */

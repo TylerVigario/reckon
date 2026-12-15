@@ -411,18 +411,20 @@ if (serviceId) {
 		);
 	} else failures.push(`could not make an entry to change: ${made.status}`);
 
-	// One an invoice was built from, and one a payment was recorded for, stay as they were.
+	// One on an invoice gone out, and one a payment was recorded for, stay as
+	// they were; one on a draft changes, its line following (below).
 	const [billed] = (
 		await db.query(
 			`select l.time_entry_id as id, i.status from invoice_line l join invoice i on i.id = l.invoice_id
-			  where l.time_entry_id is not null limit 1`
+			  where l.time_entry_id is not null and i.status <> 'draft' limit 1`
 		)
 	).rows;
 	const [paid] = (
 		await db.query(
 			`select p.time_entry_id as id from person_payment_item p
 			  where p.time_entry_id is not null
-			    and not exists (select 1 from invoice_line l where l.time_entry_id = p.time_entry_id)
+			    and not exists (select 1 from invoice_line l join invoice i on i.id = l.invoice_id
+			                     where l.time_entry_id = p.time_entry_id and i.status <> 'draft')
 			  limit 1`
 		)
 	).rows;
@@ -438,8 +440,7 @@ if (serviceId) {
 				`/api/time/${row.id}`,
 				{ ...was, version: 1, base: {} },
 				(r) =>
-					refused(AS_IT_STANDS)(r) &&
-					/draft|Credit the invoice|next payment/.test(r.body?.detail ?? '')
+					refused(AS_IT_STANDS)(r) && /Credit the invoice|next payment/.test(r.body?.detail ?? '')
 			);
 		else console.log(`  · no ${what} in this business to try`);
 }
@@ -5177,6 +5178,283 @@ console.log('\n  kinds of sale — added, answered, given, retired, and let go')
 	}
 }
 await kindsDb.end();
+
+// ---------------------------------------------------------------------------
+console.log('\n  work — on its client’s draft as it is saved, following it until it goes out');
+{
+	const db = new pg.Client(database());
+	await db.connect();
+	const row = async (/** @type {string} */ q, /** @type {unknown[]} */ args = []) =>
+		(await db.query(q, args)).rows[0];
+	const holds = (/** @type {string} */ label, /** @type {boolean} */ ok, said = '') => {
+		if (ok) passed++;
+		else failures.push(`${label}${said ? `: ${said}` : ''}`);
+		console.log(`  ${ok ? '✓' : '✗'} ${label}`);
+	};
+	// The demo's Harbor Light Dental and its Main Street office, Pinecrest
+	// Insurance and its suite, and Field service by the hour.
+	const HARBOR = 'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e';
+	const HARBOR_SITE = '4c42978a-ace1-4a79-a7f0-0d9e7efed2da';
+	const PINECREST = 'b652b696-5037-4fe8-822c-9caed8f21c68';
+	const PINECREST_SITE = '0ab3a11c-d59e-4526-a132-402a4bc9d9ca';
+	const FIELD = '2d15bc02-d08e-4242-860c-5d461bf2b1c2';
+	const me = (await row(`select id from "user" where email = $1`, [email]))?.id;
+	const today = (await row(`select (now() at time zone timezone)::date::text as d from operator`))
+		?.d;
+	const oldest = async (/** @type {string} */ client) =>
+		(
+			await row(
+				`select id from invoice where entity_id = $1 and status = 'draft' order by created_at, id limit 1`,
+				[client]
+			)
+		)?.id;
+	const lineOf = (/** @type {string} */ id) =>
+		row(
+			`select il.id, il.invoice_id, il.qty::text, il.unit_price::text, il.amount::text, il.created_by
+			   from invoice_line il where il.time_entry_id = $1`,
+			[id]
+		);
+	const keptOff = async (/** @type {string} */ id) =>
+		(await row(`select kept_off from time_entry where id = $1`, [id]))?.kept_off;
+
+	const was = {
+		worked_on: today,
+		minutes: 60,
+		crew: 'one',
+		worked_by: me,
+		entity_id: HARBOR,
+		site_id: HARBOR_SITE,
+		service_id: FIELD,
+		billable: true,
+		note: 'write-check, on a draft'
+	};
+	const made = await check(
+		'billable time is saved',
+		'POST',
+		'/api/time',
+		{ ...was, client_uuid: crypto.randomUUID() },
+		200
+	);
+	const id = /** @type {string | undefined} */ (made.body?.id);
+	if (id && me && today) {
+		const at = `/api/time/${id}`;
+		let version = 1;
+		let from = was;
+		/** A change to the entry, from its last save. */
+		const change = async (/** @type {string} */ label, /** @type {object} */ to) => {
+			const fields = { ...from, ...to };
+			const r = await check(label, 'PATCH', at, { ...fields, version, base: from }, 200);
+			if (r.status === 200) [version, from] = [r.body?.version ?? version + 1, fields];
+		};
+
+		let l = await lineOf(id);
+		const harborDraft = await oldest(HARBOR);
+		holds(
+			'it is on the client’s oldest draft, a line reckon drew from it',
+			l?.invoice_id === harborDraft && l?.created_by === null && l?.qty === '1.0000',
+			JSON.stringify(l)
+		);
+		const added = await row(
+			`select changed_by from record_history where table_name = 'invoice_line' and row_id = $1
+			   and field = '(added)'`,
+			[l?.id]
+		);
+		holds('its history names reckon, not whoever saved the hour', added?.changed_by === null);
+
+		await change('the hour on its draft changes', { minutes: 90 });
+		l = await lineOf(id);
+		holds(
+			'and its line follows: an hour and a half, at its price',
+			l?.qty === '1.5000' &&
+				Number(l?.amount).toFixed(2) === (Number(l?.unit_price) * 1.5).toFixed(2),
+			JSON.stringify(l)
+		);
+
+		await check('its line is taken off the draft', 'DELETE', `/api/lines/${l?.id}`, undefined, 200);
+		holds(
+			'the hour is kept off, on no invoice',
+			(await keptOff(id)) === true && !(await lineOf(id))
+		);
+		await change('kept off, the hour changes', { note: 'write-check, kept off' });
+		holds('and reckon leaves it off', !(await lineOf(id)));
+		const unbilled = await (await fetch(`${base}/unbilled`, { headers: { cookie } })).text();
+		holds(
+			'Unbilled lists it, taken off a draft',
+			unbilled.includes(`/timesheet/${id}`) && unbilled.includes('Taken off a draft.')
+		);
+		{
+			// As a phone sends one taken off there: the line's fields, as a form.
+			const form = new FormData();
+			form.set('kind', 'service');
+			const r = await fetch(`${base}/api/lines/${l?.id}/restore`, {
+				method: 'POST',
+				headers: { cookie, origin: base, ...PROXY },
+				body: form
+			});
+			const said = JSON.stringify(await r.json().catch(() => null));
+			holds(
+				'a line drawn from work is not put back from its history',
+				r.status === 400 && /Unbilled/.test(said),
+				`${r.status} ${said}`
+			);
+		}
+
+		await check(
+			'it is put back on a draft from Unbilled',
+			'POST',
+			`${at}/put-on`,
+			{},
+			(r) => r.status === 200 && r.body?.why === null
+		);
+		l = await lineOf(id);
+		holds(
+			'on the client’s oldest draft again',
+			l?.invoice_id === (await oldest(HARBOR)) && (await keptOff(id)) === false,
+			JSON.stringify(l)
+		);
+		await check(
+			'one not kept off is not put on twice',
+			'POST',
+			`${at}/put-on`,
+			{},
+			refused(AS_IT_STANDS)
+		);
+
+		await change('made not billable', { billable: false });
+		holds('it comes off its draft', !(await lineOf(id)));
+		await change('billable again, and Pinecrest’s', {
+			billable: true,
+			entity_id: PINECREST,
+			site_id: PINECREST_SITE
+		});
+		l = await lineOf(id);
+		holds(
+			'it goes on Pinecrest’s oldest draft',
+			l !== undefined && l.invoice_id === (await oldest(PINECREST)),
+			JSON.stringify(l)
+		);
+
+		const prices = `/api/services/${FIELD}/prices`;
+		const priced = await check(
+			'Pinecrest is given its own price from today',
+			'POST',
+			prices,
+			{ fields: { rate: '123.00', effective_from: today, entity_id: PINECREST } },
+			201
+		);
+		l = await lineOf(id);
+		holds('the line is priced again at it', l?.unit_price === '123.0000', JSON.stringify(l));
+		if (priced.body?.id) {
+			await check(
+				'that price is taken back',
+				'DELETE',
+				`${prices}/${priced.body.id}`,
+				undefined,
+				200
+			);
+			l = await lineOf(id);
+			holds('and the line is priced as before', l?.unit_price !== '123.0000', JSON.stringify(l));
+		}
+
+		const lineId = l?.id;
+		await check('the hour is removed', 'DELETE', `${at}?version=${version}`, undefined, 200);
+		holds(
+			'its line on the draft goes with it',
+			!(await row(`select 1 from invoice_line where id = $1`, [lineId]))
+		);
+	} else failures.push(`could not make billable time to place: ${made.status}`);
+
+	// A trip's legs for a client, each a line, kept as the trip changes.
+	const legsOf = async (/** @type {string} */ trip) =>
+		(
+			await db.query(
+				`select tl.id, tl.miles::text, tl.kept_off, il.id as line, il.invoice_id, il.qty::text
+				   from trip_leg tl left join invoice_line il on il.trip_leg_id = tl.id
+				  where tl.trip_id = $1 and tl.entity_id is not null order by tl.seq`,
+				[trip]
+			)
+		).rows;
+	const drive = (/** @type {string} */ miles) => ({
+		travelled_on: today,
+		driven_by: me,
+		vehicle_id: null,
+		stops: [{ address: 'Write check yard', clients: [{ entity_id: HARBOR, asked_there: false }] }],
+		drives: [{ miles }, { miles }]
+	});
+	const uuid = crypto.randomUUID();
+	const trip = await check(
+		'a trip for a client is recorded',
+		'POST',
+		'/api/trips',
+		{ ...drive('12.5'), client_uuid: uuid },
+		201
+	);
+	const tripId = /** @type {string | undefined} */ (trip.body?.id);
+	if (tripId) {
+		const at = `/api/trips/${tripId}`;
+		let legs = await legsOf(tripId);
+		const draft = await oldest(HARBOR);
+		holds(
+			'each leg is a line on the client’s oldest draft',
+			legs.length === 2 && legs.every((g) => g.invoice_id === draft && g.qty === '12.5000'),
+			JSON.stringify(legs)
+		);
+		const ids = legs.map((g) => g.id).join();
+		await check(
+			'the trip is changed',
+			'PUT',
+			at,
+			{ ...drive('15'), client_uuid: uuid },
+			(r) => r.status === 200
+		);
+		legs = await legsOf(tripId);
+		holds(
+			'its legs are the same legs, and their lines follow them',
+			legs.map((g) => g.id).join() === ids && legs.every((g) => g.qty === '15.0000'),
+			JSON.stringify(legs)
+		);
+		await check(
+			'one leg’s line is taken off',
+			'DELETE',
+			`/api/lines/${legs[0]?.line}`,
+			undefined,
+			200
+		);
+		await check(
+			'the trip is changed again',
+			'PUT',
+			at,
+			{ ...drive('16'), client_uuid: uuid },
+			(r) => r.status === 200
+		);
+		legs = await legsOf(tripId);
+		holds(
+			'the leg taken off stays off, and the other follows',
+			legs[0]?.kept_off === true && !legs[0]?.line && legs[1]?.qty === '16.0000',
+			JSON.stringify(legs)
+		);
+		await check(
+			'its travel is put back on from Unbilled',
+			'POST',
+			`${at}/put-on`,
+			{ entity_id: HARBOR },
+			(r) => r.status === 200 && r.body?.why === null
+		);
+		legs = await legsOf(tripId);
+		holds(
+			'both legs are on the draft again',
+			legs.every((g) => !g.kept_off && g.invoice_id === draft),
+			JSON.stringify(legs)
+		);
+		const lines = legs.map((g) => g.line);
+		await check('the trip is removed', 'DELETE', at, undefined, 200);
+		holds(
+			'its lines on the draft go with it',
+			!(await row(`select 1 from invoice_line where id = any($1::uuid[])`, [lines]))
+		);
+	}
+	await db.end();
+}
 
 console.log('');
 if (failures.length) {

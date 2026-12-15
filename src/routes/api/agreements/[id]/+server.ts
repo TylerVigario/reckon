@@ -1,3 +1,4 @@
+import { placeWork, placeWorkOfAgreement } from '#lib/server/work.ts';
 import type { Updateable } from 'kysely';
 import { asUser, db, type Tx } from '#lib/server/db/index.ts';
 import { refusedSale } from '#lib/server/agreements.ts';
@@ -132,6 +133,8 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 				.where('id', '=', params.id)
 				.execute();
 			await reckonCharges(tx, params.id, { by, today, places, again: true });
+			// What its periods cover, and so what the client's work bills (#lib/server/work).
+			await placeWorkOfAgreement(tx, params.id, today);
 		});
 	} catch (e) {
 		if (e instanceof Refusal) return refuse(e.errors);
@@ -176,8 +179,15 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 			if (went) return went;
 			const lines = charges.flatMap((r) => (r.line ? [r.line.id] : []));
 			if (lines.length) await tx.deleteFrom('invoice_line').where('id', 'in', lines).execute();
+			const client = await tx
+				.selectFrom('agreement')
+				.select('entity_id')
+				.where('id', '=', params.id)
+				.executeTakeFirstOrThrow();
 			await tx.deleteFrom('agreement_period').where('agreement_id', '=', params.id).execute();
 			await tx.deleteFrom('agreement').where('id', '=', params.id).execute();
+			// What it covered bills now (#lib/server/work).
+			await placeWork(tx, [client.entity_id], businessToday());
 			return 'removed';
 		});
 		if (gone === 'none') return problem('notFound', 'No agreement with that id.');

@@ -13,8 +13,9 @@ import type { PageServerLoad } from './$types';
  * Sending is a decision, and this is the screen it is meant to be made from,
  * so each row carries enough to make it without opening the draft -- who it is
  * for, who receives it, what tax it charges, what it is made of, and whether
- * the work on it has been waiting too long. Nothing builds or sends a draft
- * yet.
+ * the work on it has been waiting too long. reckon builds them: work and
+ * agreements' charges go on a client's oldest draft as they come
+ * (#lib/server/work, #lib/server/charges); a person sends them.
  *
  * Work ageing past the operator's own alert figure is the loud case: that is
  * money worked for and not asked for, and the row says so in the loudest way
@@ -121,16 +122,22 @@ export const load: PageServerLoad = async () => {
 					.groupBy('il.invoice_id')
 			)
 			// How long the oldest thing on it has been waiting. Time has a worked-on
-			// date of its own; a leg takes its trip's.
+			// date of its own; a leg takes its trip's; an agreement's charge was
+			// due as its period began.
 			.with('waiting', (qc) =>
 				qc
 					.selectFrom('invoice_line as il')
 					.leftJoin('time_entry as te', 'te.id', 'il.time_entry_id')
 					.leftJoin('trip_leg as tl', 'tl.id', 'il.trip_leg_id')
 					.leftJoin('trip as tr', 'tr.id', 'tl.trip_id')
+					.leftJoin('agreement_period as ap', 'ap.id', 'il.agreement_period_id')
 					.select((eb) => [
 						'il.invoice_id',
-						eb.fn.min<string | null>(eb.fn.coalesce('te.worked_on', 'tr.travelled_on')).as('oldest')
+						eb.fn
+							.min<string | null>(
+								eb.fn.coalesce('te.worked_on', 'tr.travelled_on', 'ap.period_start')
+							)
+							.as('oldest')
 					])
 					.groupBy('il.invoice_id')
 			)

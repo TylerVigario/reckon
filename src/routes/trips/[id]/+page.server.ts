@@ -55,16 +55,32 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			'trip.departed_at',
 			'trip.arrived_at',
 			'trip.zone',
+			// On an invoice gone out, it stays as billed; on a draft, its lines
+			// follow it (#lib/server/work).
 			eb
 				.exists(
 					eb
 						.selectFrom('invoice_line as il')
 						.innerJoin('trip_leg as l', 'l.id', 'il.trip_leg_id')
+						.innerJoin('invoice as i', 'i.id', 'il.invoice_id')
 						.select(eb.lit(1).as('one'))
 						.whereRef('l.trip_id', '=', 'trip.id')
+						.where('i.status', '<>', 'draft')
 				)
 				.$castTo<boolean>()
 				.as('invoiced'),
+			eb
+				.exists(
+					eb
+						.selectFrom('invoice_line as il')
+						.innerJoin('trip_leg as l', 'l.id', 'il.trip_leg_id')
+						.innerJoin('invoice as i', 'i.id', 'il.invoice_id')
+						.select(eb.lit(1).as('one'))
+						.whereRef('l.trip_id', '=', 'trip.id')
+						.where('i.status', '=', 'draft')
+				)
+				.$castTo<boolean>()
+				.as('on_draft'),
 			eb
 				.exists(
 					eb

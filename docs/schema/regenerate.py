@@ -293,6 +293,7 @@ T["time_entry"] = [("PK","id","uuid"),("UK","client_uuid","uuid · from the phon
     ("FK","worked_by","uuid · null when team"),("FK","created_by","uuid · ran the timer"),
     ("FK","entity_id","uuid · null = internal"),
     ("FK","site_id","uuid"),("FK","service_id","uuid"),("","billable","bool"),
+    ("","kept_off","bool · taken off a draft, waits"),
     ("","note","text"),("","version","int · its saves, 1 when made"),("","created_at","timestamptz")]
 T["time_entry_crew"] = [("PK","time_entry_id","uuid · a team entry"),
     ("PK","user_id","uuid · one of its crew")]
@@ -320,7 +321,8 @@ T["trip_leg"] = [("PK","id","uuid"),("FK","trip_id","uuid"),("","seq","int"),
     ("","miles","numeric · a leg of miles, or"),("","seconds","int · a leg of its time"),
     ("FK","entity_id","uuid · who caused it"),
     ("FK","site_id","uuid"),("FK","service_id","uuid · what it bills as"),("","rule","trip_leg_rule"),
-    ("FK","to_stop_id","uuid · null = the way back")]
+    ("FK","to_stop_id","uuid · null = the way back"),
+    ("","kept_off","bool · taken off a draft, waits")]
 
 T["agreement"] = [("","billing_interval","weekly|monthly|quarterly|annually"),
     ("","billing_anchor_day","1–31 · from starts_on"),
@@ -737,7 +739,7 @@ c += [note("n4", "A stock_receipt is what was bought on one receipt or supplier'
 files.append(write("04-stock.drawio", "Stock", c, 1620, 1130))
 
 # 05 -- work captured
-c = at("time_entry",40,60) + at("user",40,480) + at("time_entry_crew",480,480) \
+c = at("time_entry",40,60) + at("user",40,500) + at("time_entry_crew",480,480) \
   + at("vehicle",480,600) + at("trip_rider",480,790) + at("trip",880,60) \
   + at("trip_stop",880,440) + at("trip_stop_client",880,660) + at("trip_leg",1280,60) \
   + at("entity",1280,330) + at("free_radius",1280,600)
@@ -780,6 +782,10 @@ c += [note("n5", "started_at and ended_at are when the work was done and zone is
                  "worked_by is who worked the hour, and crew says whether it bills at one "
                  "person's rate or the team's; created_by is who entered it, which is how the row "
                  "is explained later.\n\n"
+                 "Billable work goes on the client's oldest draft as it is saved, a line "
+                 "drawn from it that follows it until the invoice goes out. kept_off is "
+                 "work taken off a draft by hand: it waits on Unbilled until someone puts "
+                 "it on a draft. An hour or a leg on a draft changes; gone out, it stays.\n\n"
                  "client_uuid is made on the phone: the offline queue retries, "
                  "and without it a retry that timed out enters the hour twice.\n\n"
                  "Work done by the whole crew is one row with crew = team, so its "
@@ -958,7 +964,7 @@ files.append(write("08-money-in.drawio", "Money in", c, 1260, 800))
 
 # 09 -- pay, as it was paid
 c = at("person_payment",40,60) + at("person_payment_item",480,60) + at("user",40,330) \
-  + at("time_entry",880,60) + at("trip",880,480)
+  + at("time_entry",880,60) + at("trip",880,500)
 c += [edge("e90","user","person_payment","is paid",
            S_EDGE.replace("exitX=1;exitY=0.5","exitX=0.5;exitY=0")
                  .replace("entryX=0;entryY=0.5","entryX=0.5;entryY=1")),

@@ -1,7 +1,10 @@
+import { businessToday } from '#lib/server/calendar.ts';
+import { placeWork } from '#lib/server/work.ts';
 import { asUser } from '#lib/server/db/index.ts';
 import { refuse } from '#lib/server/field-errors.ts';
 import { readTrip } from '#lib/server/trip-input.ts';
 import {
+	clientsOf,
 	legsFor,
 	refuseTrip,
 	tripColumns,
@@ -37,7 +40,8 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 /**
  * Records a trip: its stops, who each was for, its legs, each given to
  * whoever caused it by #lib/trip-legs -- worked out here from what was sent,
- * not taken from the page -- and who rode in it beside whoever drove. A trip
+ * not taken from the page -- and who rode in it beside whoever drove; each leg
+ * for a client goes on their oldest draft (#lib/server/work). A trip
  * sent twice with one id is one trip. Someone with Field records only a trip
  * they drove, and names whoever rode with them (#lib/access).
  */
@@ -74,6 +78,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			}
 			await writeStops(tx, row.id, trip, worked);
 			await writeRiders(tx, row.id, trip.riders);
+			// Its legs go on their clients' drafts (#lib/server/work).
+			await placeWork(tx, await clientsOf(tx, row.id), businessToday());
 			return { id: row.id, repeat: false };
 		});
 		return Response.json({ id: made.id }, { status: made.repeat ? 200 : 201 });

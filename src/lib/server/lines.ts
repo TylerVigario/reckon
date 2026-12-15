@@ -5,6 +5,7 @@ import type { ReceiptType } from './db/database.ts';
 import type { TaxPiece } from './db/tax-pieces.ts';
 import { moneyPlaces } from './business.ts';
 import { businessToday } from './calendar.ts';
+import { holdClient } from './client-credit.ts';
 import { pgError, type Errors } from './field-errors.ts';
 import { problem } from './problem.ts';
 import { shelves } from './stock.ts';
@@ -1288,8 +1289,10 @@ export async function changeLine(
 /**
  * Takes a line off its draft. What one from stock drew goes back to the shelf
  * with it (0017), and what it was goes into its history, receipt and all (0021,
- * 0022). A line already gone is what was asked for. Taken off on a phone and
- * changed by someone meanwhile, it is asked about first, unless `force`.
+ * 0022). One drawn from work keeps the work off drafts: it waits on Unbilled
+ * until someone puts it on one (#lib/server/work). A line already gone is what
+ * was asked for. Taken off on a phone and changed by someone meanwhile, it is
+ * asked about first, unless `force`.
  */
 export async function removeLine(input: {
 	lineId: string;
@@ -1308,7 +1311,10 @@ export async function removeLine(input: {
 			'invoice_line.created_by',
 			'invoice_line.version',
 			'invoice_line.invoice_id',
-			'invoice.number'
+			'invoice_line.time_entry_id',
+			'invoice_line.trip_leg_id',
+			'invoice.number',
+			'invoice.entity_id as client'
 		])
 		.where('invoice_line.id', '=', input.lineId)
 		.executeTakeFirst();
@@ -1341,6 +1347,27 @@ export async function removeLine(input: {
 		return await asUser(
 			input.userId,
 			async (tx): Promise<Added> => {
+				// Drawn from work: the work held first, then its client and the
+				// draft's, as a change to the work holds them before its draft
+				// (#lib/server/work).
+				const work = line.time_entry_id
+					? await tx
+							.selectFrom('time_entry')
+							.select('entity_id')
+							.where('id', '=', line.time_entry_id)
+							.forNoKeyUpdate()
+							.executeTakeFirst()
+					: line.trip_leg_id
+						? await tx
+								.selectFrom('trip_leg')
+								.select('entity_id')
+								.where('id', '=', line.trip_leg_id)
+								.forNoKeyUpdate()
+								.executeTakeFirst()
+						: undefined;
+				if (work)
+					for (const c of [...new Set([line.client, work.entity_id])].sort())
+						if (c) await holdClient(tx, c);
 				const now = await tx
 					.selectFrom('invoice')
 					.select('status')
@@ -1349,6 +1376,20 @@ export async function removeLine(input: {
 					.executeTakeFirst();
 				if (now?.status !== 'draft') return goneOut;
 				await tx.deleteFrom('invoice_line').where('id', '=', line.id).execute();
+				// Work taken off is kept off: it waits on Unbilled until someone puts
+				// it on a draft, and reckon leaves it there (#lib/server/work).
+				if (line.time_entry_id)
+					await tx
+						.updateTable('time_entry')
+						.set({ kept_off: true })
+						.where('id', '=', line.time_entry_id)
+						.execute();
+				if (line.trip_leg_id)
+					await tx
+						.updateTable('trip_leg')
+						.set({ kept_off: true })
+						.where('id', '=', line.trip_leg_id)
+						.execute();
 				return { ok: true, id: line.id };
 			},
 			input.madeAt
@@ -1393,6 +1434,9 @@ export async function restoreLine(input: {
 	// An agreement's charge is put on a draft from its period (#lib/server/charges).
 	if (was.kind === 'recurring')
 		return no({ kind: 'An agreement’s charge goes back on from Unbilled, or from its agreement.' });
+	// And work, from Unbilled, where it waits (#lib/server/work).
+	if (was.time_entry_id || was.trip_leg_id)
+		return no({ kind: 'Work taken off a draft goes back on from Unbilled.' });
 	// Its tax set by hand, as it was taken off with, where the change says
 	// nothing of it; and someone with Field puts it back as it was.
 	const before = formFieldsOf(was, await moneyPlaces());

@@ -13,7 +13,8 @@ import type { PageServerLoad } from './$types';
  * from stock as, its receipt, what it bills, and its history -- as the mock's
  * line screen has them. A line added by hand can be changed or taken off here
  * while its draft is a draft; an agreement's charge given, or taken off to wait
- * on Unbilled (#lib/server/charges). Someone with Field opens a line on a draft, and
+ * on Unbilled (#lib/server/charges); one drawn from work says which, and is
+ * taken off to wait there too (#lib/server/work). Someone with Field opens a line on a draft, and
  * changes one they added (#lib/access).
  */
 export const load: PageServerLoad = async ({ params, locals, route, request }) => {
@@ -29,6 +30,11 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 		.leftJoin('tax_exemption as x', 'x.id', 'il.tax_exemption_id')
 		.leftJoin('agreement_period as ap', 'ap.id', 'il.agreement_period_id')
 		.leftJoin('agreement as ag', 'ag.id', 'ap.agreement_id')
+		.leftJoin('time_entry as te', 'te.id', 'il.time_entry_id')
+		.leftJoin('user as wb', 'wb.id', 'te.worked_by')
+		.leftJoin('trip_leg as tl', 'tl.id', 'il.trip_leg_id')
+		.leftJoin('trip as tr', 'tr.id', 'tl.trip_id')
+		.leftJoin('user as dr', 'dr.id', 'tr.driven_by')
 		.select((eb) => [
 			'il.id',
 			'il.version',
@@ -69,7 +75,15 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 			'ap.period_start',
 			'ap.period_end',
 			'ag.id as agreement_id',
-			'ag.billing_interval as interval'
+			'ag.billing_interval as interval',
+			// Drawn from work: the hour, or the trip, it follows.
+			'il.time_entry_id',
+			'te.worked_on',
+			'te.crew',
+			'wb.name as worker',
+			'tl.trip_id',
+			'tr.travelled_on',
+			'dr.name as driver'
 		])
 		.where('il.id', '=', params.line)
 		.where('il.invoice_id', '=', params.id)

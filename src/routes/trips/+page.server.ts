@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { monthOf } from '#lib/format.ts';
 import { sum } from '#lib/decimal.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -84,6 +85,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 				.selectFrom('trip_leg')
 				.innerJoin('trip', 'trip.id', 'trip_leg.trip_id')
 				.leftJoin('invoice_line', 'invoice_line.trip_leg_id', 'trip_leg.id')
+				.leftJoin('invoice', 'invoice.id', 'invoice_line.invoice_id')
 				.select((eb) => [
 					'trip_leg.id',
 					'trip_leg.trip_id as tripId',
@@ -95,7 +97,9 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 					'trip.travelled_on as travelledOn',
 					'trip.driven_by as driverId',
 					ridersOf(eb.ref('trip.id')).as('riders'),
-					eb('invoice_line.invoice_id', 'is not', null).$castTo<boolean>().as('invoiced')
+					// Billed is gone out on an invoice; on a draft, it is not yet.
+					sql<boolean>`coalesce(invoice.status <> 'draft', false)`.as('invoiced'),
+					sql<boolean>`coalesce(invoice.status = 'draft', false)`.as('on_draft')
 				])
 				.where('trip_leg.trip_id', '=', (eb) => eb.fn.any(eb.val(found.map((f) => f.id))))
 				.execute()

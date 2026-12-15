@@ -1,3 +1,4 @@
+import { placeEveryClientsWork } from '#lib/server/work.ts';
 import type { Updateable } from 'kysely';
 import { businessToday } from '#lib/server/calendar.ts';
 import type { Operator } from '#lib/server/db/database.ts';
@@ -160,6 +161,8 @@ export const PATCH: RequestHandler = async ({ request, locals }) => {
 				.insertInto('operator')
 				.values({ ...values, trading_name: String(row.trading_name), singleton: true })
 				.execute();
+			// Drafts can be numbered now: work waiting for one goes on (#lib/server/work).
+			await placeEveryClientsWork(businessToday());
 		}
 	} catch (e) {
 		const refused = refuseIfTheDatabaseSaidSo(e, names, 'operator');

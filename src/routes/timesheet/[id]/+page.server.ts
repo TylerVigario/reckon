@@ -46,6 +46,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 			'time_entry.service_id',
 			'service.name as service',
 			'time_entry.billable',
+			'time_entry.kept_off',
 			'time_entry.note',
 			'invoice_line.invoice_id',
 			'invoice.number as invoice_number',
@@ -97,14 +98,16 @@ export const load: PageServerLoad = async ({ params, locals, route, request }) =
 	return {
 		entry,
 		base: fieldsOfEntry(entry),
-		/** Why it stays as it is, where it does: on an invoice, or in a payment. */
-		used: found.invoice_id
-			? {
-					invoice: found.invoice_id,
-					number: found.invoice_number,
-					draft: found.invoice_status === 'draft'
-				}
-			: null,
+		/** Why it stays as it is, where it does: on an invoice gone out, or in a payment. */
+		used:
+			found.invoice_id && found.invoice_status !== 'draft'
+				? { invoice: found.invoice_id, number: found.invoice_number }
+				: null,
+		/** The draft its line is on, which follows a change to it (#lib/server/work). */
+		onDraft:
+			found.invoice_id && found.invoice_status === 'draft'
+				? { invoice: found.invoice_id, number: found.invoice_number }
+				: null,
 		paidTo: paid.map((p) => p.name),
 		/** Whether the person signed in may change it: whoever entered it, or Full. */
 		mayChange: !fieldOnly(locals) || found.created_by === me,

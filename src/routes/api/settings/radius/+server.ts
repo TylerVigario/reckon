@@ -1,3 +1,4 @@
+import { placeAllWork } from '#lib/server/work.ts';
 import { businessToday } from '#lib/server/calendar.ts';
 import { asUser, db } from '#lib/server/db/index.ts';
 import { refuse, refuseIfTheDatabaseSaidSo } from '#lib/server/field-errors.ts';
@@ -37,8 +38,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				'A free radius already starts that day, and the day has passed. Start the change on another day.'
 		});
 	try {
-		const row = await asUser(locals.user!.id, (tx) =>
-			same
+		const row = await asUser(locals.user!.id, async (tx) => {
+			const saved = await (same
 				? tx
 						.updateTable('free_radius')
 						.set({ miles })
@@ -49,8 +50,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						.insertInto('free_radius')
 						.values({ effective_from: effectiveFrom, miles })
 						.returning('id')
-						.executeTakeFirstOrThrow()
-		);
+						.executeTakeFirstOrThrow());
+			// Travel not gone out on a day it frees is billed again, or not (#lib/server/work).
+			await placeAllWork(tx, businessToday());
+			return saved;
+		});
 		return Response.json({ id: row.id, replaced: Boolean(same) }, { status: same ? 200 : 201 });
 	} catch (e) {
 		const refused = refuseIfTheDatabaseSaidSo(e, Object.keys(RADIUS_FIELDS), 'free_radius');

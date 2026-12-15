@@ -16,7 +16,7 @@
 	} from '#lib/queue.ts';
 	import { Ratio } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
-	import { clock, datedAt, pct, periodSaid, quantity, todayIn } from '#lib/format.ts';
+	import { clock, datedAt, day, pct, periodSaid, quantity, todayIn } from '#lib/format.ts';
 	import { PERIOD_WORD } from '#lib/agreement-periods.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
@@ -40,6 +40,24 @@
 		paid_for: 'Paid for them',
 		recurring: 'Agreement'
 	};
+	// DRAWN FROM WORK (#lib/server/work): the hour or the trip it follows until
+	// its invoice goes out. On a draft, someone with Full takes it off to wait on
+	// Unbilled; it changes as the work does.
+	const work = $derived(
+		l.time_entry_id && l.worked_on
+			? {
+					href: resolve('/timesheet/[id]', { id: l.time_entry_id }),
+					what: 'The hour',
+					said: `${l.crew === 'team' ? 'The team' : (l.worker ?? 'Nobody recorded')} · ${day(l.worked_on)}`
+				}
+			: l.trip_id && l.travelled_on
+				? {
+						href: resolve('/trips/[id]', { id: l.trip_id }),
+						what: 'The trip',
+						said: `${l.driver ?? 'Nobody recorded'} · ${day(l.travelled_on)}`
+					}
+				: null
+	);
 	// AN AGREEMENT'S CHARGE (#lib/server/charges): the period it is. On a draft,
 	// someone with Full gives the period, or takes the charge off to wait on
 	// Unbilled; gone out, a credit note on its invoice corrects it.
@@ -57,7 +75,7 @@
 	let doing = $state<'give' | 'off' | null>(null);
 	let asked = $state<'give' | 'off' | null>(null);
 	async function chargeAct(what: 'give' | 'off') {
-		if (!charge) return;
+		if (what === 'give' && !charge) return;
 		if (asked !== what) {
 			asked = what;
 			setTimeout(() => (asked = asked === what ? null : asked), 4000);
@@ -67,7 +85,7 @@
 		doing = what;
 		const r = await fetch(
 			what === 'give'
-				? `/api/agreements/${charge.agreement}/charges/${charge.period}/give`
+				? `/api/agreements/${charge!.agreement}/charges/${charge!.period}/give`
 				: `/api/lines/${l.id}`,
 			{ method: what === 'give' ? 'POST' : 'DELETE' }
 		).catch(() => null);
@@ -457,6 +475,18 @@
 		</section>
 	{/if}
 
+	{#if work}
+		<section class="box" aria-labelledby="work-h">
+			<div class="box-h"><h2 class="box-t" id="work-h">Drawn from</h2></div>
+			<a class="box-row line" href={work.href}>
+				<span class="what">
+					<span class="n">{work.what}</span>
+					<span class="sub">{work.said}</span>
+				</span>
+			</a>
+		</section>
+	{/if}
+
 	{#if charge}
 		<section class="box" aria-labelledby="agreement-h">
 			<div class="box-h"><h2 class="box-t" id="agreement-h">Agreement</h2></div>
@@ -573,6 +603,23 @@
 		<p class="muted small">
 			Given, it charges nothing and comes off. Taken off, it waits on Unbilled, still charged, until
 			it is put on a draft.
+		</p>
+	{/if}
+
+	{#if draft && work && data.changeable}
+		<div class="acts">
+			<button
+				class="btn danger"
+				disabled={doing !== null}
+				onclick={() => chargeAct('off')}
+				{@attach busy(doing === 'off' && 'Taking it off')}
+			>
+				{asked === 'off' ? 'Tap again to take it off' : 'Take it off the draft'}
+			</button>
+		</div>
+		<p class="muted small">
+			It changes as {work.what.toLowerCase()} does, until the invoice goes out. Taken off, it waits on
+			Unbilled until someone puts it on a draft.
 		</p>
 	{/if}
 

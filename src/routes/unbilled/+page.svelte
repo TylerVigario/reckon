@@ -1,9 +1,12 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
+	import Octicon from '#lib/Octicon.svelte';
 	import Segmented from '#lib/Segmented.svelte';
 	import { page } from '$app/state';
 	import { count, day, hours, miles, names, periodSaid, radius } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
+	import { readProblem } from '#lib/json.ts';
+	import { refreshAll } from '$app/navigation';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
 
@@ -17,23 +20,60 @@
 
 	type Row = {
 		key: string;
-		href: string | null;
+		/** Where its row opens: the hour, the trip, or the agreement's Charged tab. */
+		to: {
+			route: '/timesheet/[id]' | '/trips/[id]' | '/catalogue/agreements/[id]/charged';
+			id: string;
+		};
 		title: string;
 		aside: string;
 		detail: string;
+		state: string | null;
+		/** Where work taken off goes back on, and the draft it goes on. */
+		putOn: { url: string; body?: object; onto: string | null } | null;
 		worth: string | null;
 		measure: string;
 		days: number;
 	};
 
-	// Time, travel and agreements' charges taken off a draft in one list, oldest
-	// first, because age is the only thing that decides which to chase and it
-	// does not care which kind it is. A charge is put back on from its agreement.
+	let working = $state<string | null>(null);
+	let problem = $state('');
+	/** Why work put back on waits all the same, by row. */
+	let waits = $state<Record<string, string>>({});
+
+	async function putOn(r: Row) {
+		if (!r.putOn) return;
+		problem = '';
+		working = r.key;
+		const res = await fetch(r.putOn.url, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(r.putOn.body ?? {})
+		}).catch(() => null);
+		working = null;
+		if (!res) {
+			problem = 'Not put on — no connection.';
+			return;
+		}
+		if (!res.ok) {
+			const b = await readProblem(res);
+			problem = b.detail ?? b.title ?? 'That was not put on.';
+			return;
+		}
+		const done = (await res.json()) as { why: string | null };
+		if (done.why) waits = { ...waits, [r.key]: done.why };
+		await refreshAll();
+	}
+
+	// Time, travel and agreements' charges in one list, oldest first, because
+	// age is the only thing that decides which to chase and it does not care
+	// which kind it is. Work taken off a draft is put back on here; a charge,
+	// from its agreement.
 	const rows = $derived<Row[]>(
 		[
 			...data.work.map((w) => ({
 				key: `t${w.id}`,
-				href: null,
+				to: { route: '/timesheet/[id]' as const, id: w.id },
 				title: w.who,
 				aside: w.service,
 				detail: [
@@ -43,28 +83,40 @@
 				]
 					.filter(Boolean)
 					.join(' · '),
+				state: w.state,
+				putOn: w.kept_off
+					? { url: `/api/time/${w.id}/put-on`, onto: data.draftOf[w.entity_id] ?? null }
+					: null,
 				worth: w.worth,
 				measure: `${hours(w.hours)}${w.heads > 1 ? ` ×${w.heads}` : ''}`,
 				days: w.days
 			})),
-			...data.mileage.map((m) => ({
-				key: `m${m.travelled_on}`,
-				href: '/trips',
-				title: Number(m.hours) > 0 ? 'Mileage and drive time' : 'Mileage',
-				aside: `${m.trips} ${m.trips === 1 ? 'trip' : 'trips'}`,
-				detail: [day(m.travelled_on), m.places ? `legs assigned across ${m.places}` : null]
-					.filter(Boolean)
-					.join(' · '),
-				worth: m.worth,
-				measure: Number(m.hours) > 0 ? `${miles(m.miles)} · ${hours(m.hours)}` : miles(m.miles),
-				days: m.days
+			...data.travel.map((t) => ({
+				key: `m${t.id}`,
+				to: { route: '/trips/[id]' as const, id: t.trip_id },
+				title: t.who ?? 'Travel',
+				aside: Number(t.hours) > 0 ? 'Mileage and drive time' : 'Mileage',
+				detail: [t.driver, day(t.travelled_on), t.site].filter(Boolean).join(' · '),
+				state: t.state,
+				putOn: t.kept_off
+					? {
+							url: `/api/trips/${t.trip_id}/put-on`,
+							body: { entity_id: t.entity_id },
+							onto: data.draftOf[t.entity_id] ?? null
+						}
+					: null,
+				worth: t.worth,
+				measure: Number(t.hours) > 0 ? `${miles(t.miles)} · ${hours(t.hours)}` : miles(t.miles),
+				days: t.days
 			})),
 			...data.charges.map((c) => ({
 				key: `c${c.id}`,
-				href: resolve('/catalogue/agreements/[id]/charged', { id: c.agreement_id }),
+				to: { route: '/catalogue/agreements/[id]/charged' as const, id: c.agreement_id },
 				title: c.who,
 				aside: `${c.kind} agreement${c.site ? ` · ${c.site}` : ''}`,
-				detail: `${periodSaid({ start: c.period_start, end: c.period_end })} · taken off a draft`,
+				detail: periodSaid({ start: c.period_start, end: c.period_end }),
+				state: 'Taken off a draft: it goes back on from its agreement.',
+				putOn: null,
 				worth: c.amount,
 				measure: 'charged',
 				days: c.days
@@ -113,6 +165,13 @@
 		/>
 	{/if}
 
+	{#if problem}
+		<div class="banner crit" role="alert">
+			<Octicon name="alert" />
+			<div class="banner-m"><p class="banner-t">{problem}</p></div>
+		</div>
+	{/if}
+
 	{#if !given || !givenRows.length}
 		<section class="box" aria-labelledby="bill-h">
 			<div class="box-h">
@@ -124,25 +183,44 @@
 				{/if}
 			</div>
 			{#each rows as r (r.key)}
-				<svelte:element this={r.href ? 'a' : 'div'} class="box-row line" href={r.href}>
-					<span class="what">
-						<span class="n">{r.title}{r.aside ? ` · ${r.aside}` : ''}</span>
-						<span class="sub">{r.detail}</span>
-						{#if r.days > data.alertDays}
-							<span class="labs">
-								<span class="lab warn">Past {count(data.alertDays, 'day')}</span>
-							</span>
-						{/if}
-					</span>
-					<span class="fig">
-						<span class="v">{money(r.worth)}</span>
-						<span class="sub">{r.measure} · {count(r.days, 'day', 'narrow')}</span>
-					</span>
-				</svelte:element>
+				<div class="box-row item">
+					<div class="line">
+						<span class="what">
+							<a class="n" href={resolve(r.to.route, { id: r.to.id })}>
+								{r.title}{r.aside ? ` · ${r.aside}` : ''}
+							</a>
+							<span class="sub">{r.detail}</span>
+							{#if r.state}<span class="sub why">{waits[r.key] ?? r.state}</span>{/if}
+							{#if r.days > data.alertDays}
+								<span class="labs">
+									<span class="lab warn">Past {count(data.alertDays, 'day')}</span>
+								</span>
+							{/if}
+						</span>
+						<span class="fig">
+							<span class="v">{money(r.worth)}</span>
+							<span class="sub">{r.measure} · {count(r.days, 'day', 'narrow')}</span>
+						</span>
+					</div>
+					{#if r.putOn}
+						<div class="acts">
+							<button
+								type="button"
+								class="btn sm pri"
+								disabled={working !== null}
+								onclick={() => putOn(r)}
+							>
+								{working === r.key
+									? 'Putting it on…'
+									: r.putOn.onto
+										? `Put on ${r.putOn.onto}`
+										: 'Put on a new draft'}
+							</button>
+						</div>
+					{/if}
+				</div>
 			{:else}
-				<p class="box-row muted">
-					Nothing waiting: everything worked or charged has been put on an invoice.
-				</p>
+				<p class="box-row muted">Nothing waiting: everything worked or charged is on an invoice.</p>
 			{/each}
 			{#if rows.length}
 				<div class="box-row line tot">
@@ -171,6 +249,31 @@
 </div>
 
 <style>
+	.item {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin: 0;
+	}
+	.item .line {
+		padding: 0;
+	}
+	a.n {
+		color: inherit;
+		text-decoration: none;
+	}
+	a.n:hover {
+		text-decoration: underline;
+	}
+	.why {
+		color: var(--fgColor-attention);
+	}
+	.acts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		justify-content: flex-end;
+	}
 	.line {
 		display: flex;
 		align-items: center;

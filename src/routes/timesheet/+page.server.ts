@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { db } from '#lib/server/db/index.ts';
 import { personalToday } from '#lib/server/calendar.ts';
 import { clientsAndSites, crewNames, theTeam, timedServices } from '#lib/server/choices.ts';
@@ -46,6 +47,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			.leftJoin('entity', 'entity.id', 'time_entry.entity_id')
 			.leftJoin('site', 'site.id', 'time_entry.site_id')
 			.leftJoin('invoice_line', 'invoice_line.time_entry_id', 'time_entry.id')
+			.leftJoin('invoice', 'invoice.id', 'invoice_line.invoice_id')
 			.select((eb) => [
 				'time_entry.id',
 				'time_entry.seconds',
@@ -63,7 +65,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				'service.name as service',
 				// A moment: drawn on the page, in the person's own zone.
 				'time_entry.created_at as at',
-				eb('invoice_line.invoice_id', 'is not', null).$castTo<boolean>().as('invoiced')
+				// Billed is gone out on an invoice; on a draft, it is not yet.
+				sql<boolean>`coalesce(invoice.status <> 'draft', false)`.as('invoiced'),
+				sql<boolean>`coalesce(invoice.status = 'draft', false)`.as('on_draft')
 			])
 			.where('time_entry.worked_on', '=', day)
 			.$if(mine, (qb) => qb.where((eb) => theirWork(eb, me)))

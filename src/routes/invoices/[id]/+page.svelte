@@ -392,8 +392,13 @@
 	<section class="box" aria-labelledby="lines-h">
 		<div class="box-h"><h2 class="box-t" id="lines-h">Lines</h2></div>
 		{#each data.lines as l (l.id)}
-			{#if l.trip_leg_id}
-				<a class="box-row line" href={resolve('/trips')}>
+			{#if l.trip_leg_id || l.time_entry_id}
+				<!-- Drawn from work: its own screen says which, and takes it off to
+				     wait on Unbilled. -->
+				<a
+					class="box-row line"
+					href={resolve('/invoices/[id]/lines/[line]', { id: i.id, line: l.id })}
+				>
 					<span class="what">
 						<span class="n">{l.description}</span>
 						{#if l.detail}<span class="sub">{l.detail}</span>{/if}

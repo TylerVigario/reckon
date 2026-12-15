@@ -1,3 +1,4 @@
+import { placeAllWork } from '#lib/server/work.ts';
 import { businessToday } from '#lib/server/calendar.ts';
 import { asUser } from '#lib/server/db/index.ts';
 import { UUID } from '#lib/field-rules.ts';
@@ -13,15 +14,18 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 	if (!UUID.test(params.id) || !UUID.test(params.price))
 		return problem('notFound', 'No such price.');
 
-	const gone = await asUser(locals.user!.id, (tx) =>
-		tx
+	const gone = await asUser(locals.user!.id, async (tx) => {
+		const out = await tx
 			.deleteFrom('service_price')
 			.where('id', '=', params.price)
 			.where('service_id', '=', params.id)
 			.where('effective_from', '>=', businessToday())
 			.returning('id')
-			.execute()
-	);
+			.execute();
+		// Work not gone out on a day it priced is priced again (#lib/server/work).
+		if (out.length) await placeAllWork(tx, businessToday());
+		return out;
+	});
 	if (gone.length === 0)
 		return problem(
 			'notAsThingsStand',

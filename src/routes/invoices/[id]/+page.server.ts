@@ -154,6 +154,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 				// Its tax set by hand, by someone with Full, rather than its kind's.
 				eb('il.tax_override_reason', 'is not', null).$castTo<boolean>().as('tax_by_hand'),
 				'il.trip_leg_id',
+				'il.time_entry_id',
 				eb.fn.coalesce('si.display', eb.val('')).as('where_from'),
 				'il.bought_from',
 				'payer.name as paid_by',

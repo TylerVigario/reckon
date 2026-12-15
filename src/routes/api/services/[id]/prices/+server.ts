@@ -1,3 +1,4 @@
+import { placeAllWork } from '#lib/server/work.ts';
 import { businessToday } from '#lib/server/calendar.ts';
 import { asUser, db } from '#lib/server/db/index.ts';
 import { refuse, refuseIfTheDatabaseSaidSo } from '#lib/server/field-errors.ts';
@@ -53,8 +54,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 
 	try {
 		const price = { rate: String(values.rate), additional_rate: String(values.additional_rate) };
-		const row = await asUser(locals.user!.id, (tx) =>
-			same
+		const row = await asUser(locals.user!.id, async (tx) => {
+			const saved = await (same
 				? tx
 						.updateTable('service_price')
 						.set(price)
@@ -70,8 +71,11 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 							...price
 						})
 						.returning('id')
-						.executeTakeFirstOrThrow()
-		);
+						.executeTakeFirstOrThrow());
+			// Work not gone out on a day it prices is priced again (#lib/server/work).
+			await placeAllWork(tx, businessToday());
+			return saved;
+		});
 		return Response.json({ id: row.id, replaced: Boolean(same) }, { status: same ? 200 : 201 });
 	} catch (e) {
 		const refused = refuseIfTheDatabaseSaidSo(e, Object.keys(PRICE_FIELDS), 'service_price');

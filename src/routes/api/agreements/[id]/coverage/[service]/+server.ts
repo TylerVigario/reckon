@@ -1,3 +1,5 @@
+import { businessToday } from '#lib/server/calendar.ts';
+import { placeWorkOfAgreement } from '#lib/server/work.ts';
 import { asUser, db } from '#lib/server/db/index.ts';
 import type { Allotment, Overage } from '#lib/server/db/database.ts';
 import { isTie, placeOf, tiedWith } from '#lib/server/agreement-tie.ts';
@@ -59,8 +61,8 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 			carries_for: values.carries_for === null ? null : Number(values.carries_for),
 			carried_first: values.carried_first === null ? null : values.carried_first === true
 		};
-		await asUser(locals.user!.id, (tx) =>
-			tx
+		await asUser(locals.user!.id, async (tx) => {
+			await tx
 				.insertInto('agreement_service')
 				.values({ agreement_id: params.id, service_id: params.service, ...allotment })
 				.onConflict((oc) =>
@@ -72,8 +74,10 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 						carried_first: eb.ref('excluded.carried_first')
 					}))
 				)
-				.execute()
-		);
+				.execute();
+			// What it covers, and so what the client's work bills (#lib/server/work).
+			await placeWorkOfAgreement(tx, params.id, businessToday());
+		});
 	} catch (e) {
 		// Another of the client's agreements, for the same place and from the
 		// same day, covers it: named, so it can be found and one of them put right.
@@ -103,14 +107,17 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 export const DELETE: RequestHandler = async ({ params, locals }) => {
 	if (!UUID.test(params.id) || !UUID.test(params.service))
 		return problem('notFound', 'No such agreement or service.');
-	const gone = await asUser(locals.user!.id, (tx) =>
-		tx
+	const gone = await asUser(locals.user!.id, async (tx) => {
+		const out = await tx
 			.deleteFrom('agreement_service')
 			.where('agreement_id', '=', params.id)
 			.where('service_id', '=', params.service)
 			.returning('id')
-			.execute()
-	);
+			.execute();
+		// What it covered bills now (#lib/server/work).
+		if (out.length) await placeWorkOfAgreement(tx, params.id, businessToday());
+		return out;
+	});
 	if (gone.length === 0) return problem('notFound', 'The agreement does not cover that service.');
 	return Response.json({ removed: params.service });
 };

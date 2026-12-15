@@ -769,6 +769,10 @@ export interface TimeEntry {
   ended_at: Timestamp | null;
   entity_id: string | null;
   id: Generated<string>;
+  /**
+   * Taken off a draft by hand: it waits on Unbilled until someone puts it on a draft, and reckon leaves it there.
+   */
+  kept_off: Generated<boolean>;
   note: string | null;
   seconds: number;
   service_id: string;
@@ -806,6 +810,10 @@ export interface Trip {
 export interface TripLeg {
   entity_id: string | null;
   id: Generated<string>;
+  /**
+   * Taken off a draft by hand: it waits on Unbilled until someone puts it on a draft, and reckon leaves it there.
+   */
+  kept_off: Generated<boolean>;
   miles: NumericColumn | null;
   rule: TripLegRule | null;
   seconds: number | null;

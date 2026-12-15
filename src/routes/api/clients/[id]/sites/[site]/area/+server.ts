@@ -1,3 +1,4 @@
+import { placeWork } from '#lib/server/work.ts';
 import { Decimal } from '#lib/decimal.ts';
 import { asUser, db } from '#lib/server/db/index.ts';
 import { businessToday } from '#lib/server/calendar.ts';
@@ -90,6 +91,8 @@ export const POST: RequestHandler = async ({ params, locals }) => {
 				by: locals.user!.id,
 				note: 'asked again'
 			});
+		// Work there taxed as its area says; any waiting on it goes on (#lib/server/work).
+		if (row) await placeWork(tx, [params.id], today);
 		return row;
 	});
 	if (!saved)
@@ -154,6 +157,8 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 				by: locals.user!.id,
 				note: 'chosen'
 			});
+		// Work there taxed as its area says; any waiting on it goes on (#lib/server/work).
+		if (row) await placeWork(tx, [params.id], today);
 		return row;
 	});
 	if (!saved)

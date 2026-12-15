@@ -36,8 +36,9 @@
 	 * too, the entry removed meanwhile, or changed after it was removed here --
 	 * is kept with it until a person decides, here.
 	 *
-	 * One on an invoice or in a payment says where, instead; one someone else
-	 * entered says who changes it.
+	 * One on an invoice gone out or in a payment says where, instead; one someone
+	 * else entered says who changes it. One on a draft changes, and says its line
+	 * there follows; one taken off a draft says it waits on Unbilled.
 	 */
 	let { data }: PageProps = $props();
 	const field = untrack(() => data.user?.access === 'field');
@@ -338,17 +339,35 @@
 <div class="pad">
 	{#if why}{@render note('crit', why)}{/if}
 
+	{#if data.onDraft && !data.paidTo.length}
+		<div class="banner" role="status">
+			<Octicon name="info" />
+			<div class="banner-m">
+				<p class="banner-t">
+					On draft
+					<a href={resolve('/invoices/[id]', { id: data.onDraft.invoice })}>
+						{data.onDraft.number}
+					</a>. Its line there follows what is changed here.
+				</p>
+			</div>
+		</div>
+	{:else if e.kept_off && e.billable && !data.used}
+		{@render note(
+			'info',
+			field
+				? 'Taken off a draft. It waits on Unbilled until someone with Full puts it back on.'
+				: 'Taken off a draft. It waits on Unbilled until someone puts it back on.'
+		)}
+	{/if}
+
 	{#if data.used}
 		<div class="banner" role="status">
 			<Octicon name="info" />
 			<div class="banner-m">
 				<p class="banner-t">
-					This hour is on {data.used.draft ? 'draft' : 'invoice'}
-					<a href={resolve('/invoices/[id]', { id: data.used.invoice })}>
-						{data.used.number ?? 'a draft'}
-					</a>, so it stays as it was billed. {data.used.draft
-						? 'Take it off the draft to change it.'
-						: 'Credit the invoice to correct it.'}
+					This hour is on invoice
+					<a href={resolve('/invoices/[id]', { id: data.used.invoice })}>{data.used.number}</a>, so
+					it stays as it was billed. Credit the invoice to correct it.
 				</p>
 			</div>
 		</div>

@@ -38,6 +38,7 @@ import * as aSentInvoiceKeepsWhoItWasToAndFrom from './20261213T0029Z_a_sent_inv
 import * as unusedHoursCanCarryOver from './20261214T0600Z_unused_hours_can_carry_over.ts';
 import * as aCreditNoteCorrectsASentInvoice from './20261215T1707Z_a_credit_note_corrects_a_sent_invoice.ts';
 import * as aRetainerSPeriodIsCharged from './20261215T2300Z_a_retainer_s_period_is_charged.ts';
+import * as workReachesADraft from './20261216T0000Z_work_reaches_a_draft.ts';
 
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261117T1405Z_the_schema_as_it_stands': theSchemaAsItStands,
@@ -65,5 +66,6 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261213T0029Z_a_sent_invoice_keeps_who_it_was_to_and_from': aSentInvoiceKeepsWhoItWasToAndFrom,
 	'20261214T0600Z_unused_hours_can_carry_over': unusedHoursCanCarryOver,
 	'20261215T1707Z_a_credit_note_corrects_a_sent_invoice': aCreditNoteCorrectsASentInvoice,
-	'20261215T2300Z_a_retainer_s_period_is_charged': aRetainerSPeriodIsCharged
+	'20261215T2300Z_a_retainer_s_period_is_charged': aRetainerSPeriodIsCharged,
+	'20261216T0000Z_work_reaches_a_draft': workReachesADraft
 };
