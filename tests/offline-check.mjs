@@ -495,7 +495,7 @@ if (phase === 'online') {
 	const todayData = await keptAt('/__data.json');
 	check(
 		today.includes('What is owed, ready to send and not yet billed needs a connection.') &&
-			!/Owed to|Sales tax held|Unbilled work/.test(today) &&
+			!/Owed to|Sales tax held|Work not yet sent/.test(today) &&
 			!/tax_held|owed_count|last_paid/.test(todayData) &&
 			today.includes('Your work today'),
 		'Today is kept as Avery’s own day: no figure of what is owed, held or unbilled'

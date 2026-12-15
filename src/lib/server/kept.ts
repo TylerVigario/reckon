@@ -12,7 +12,9 @@ import { lastWeekBegan } from './calendar.ts';
 
 /**
  * The time entries the person entered this week and last that are neither
- * billed nor paid: the ones they can change or remove on site. A condition on
+ * billed nor paid: the ones they can change or remove on site. Billed is on an
+ * invoice gone out; on a draft, an hour changes, and its line follows it
+ * (#lib/server/work). A condition on
  * time_entry, for a query's where: `.where((eb) => keptEntries(eb, me, today,
  * weekStart))`.
  */
@@ -29,8 +31,10 @@ export const keptEntries = (
 			eb.exists(
 				eb
 					.selectFrom('invoice_line as il')
+					.innerJoin('invoice as i', 'i.id', 'il.invoice_id')
 					.select(eb.lit(1).as('one'))
 					.whereRef('il.time_entry_id', '=', 'time_entry.id')
+					.where('i.status', '<>', 'draft')
 			)
 		),
 		eb.not(
@@ -48,7 +52,8 @@ export const KEPT_TRIP_DAYS = 60;
 
 /**
  * The trips the person drove in the last KEPT_TRIP_DAYS whose miles are
- * neither billed nor paid: the ones put right on the road. Someone with Full
+ * neither billed nor paid: the ones put right on the road. Billed is on an
+ * invoice gone out; on a draft, a trip changes, and its lines follow it. Someone with Full
  * keeps only their own too; anyone else's is office work, done with a signal.
  * A condition on trip, for a query's where: `.where((eb) => keptTrips(eb, me,
  * today))`.
@@ -70,8 +75,10 @@ export const keptTrips = (
 				eb
 					.selectFrom('invoice_line as il')
 					.innerJoin('trip_leg as l', 'l.id', 'il.trip_leg_id')
+					.innerJoin('invoice as i', 'i.id', 'il.invoice_id')
 					.select(eb.lit(1).as('one'))
 					.whereRef('l.trip_id', '=', 'trip.id')
+					.where('i.status', '<>', 'draft')
 			)
 		),
 		eb.not(
