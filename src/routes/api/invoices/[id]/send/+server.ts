@@ -9,6 +9,7 @@ import { refuse } from '#lib/server/field-errors.ts';
 import { problem } from '#lib/server/problem.ts';
 import { UUID } from '#lib/field-rules.ts';
 import { clientLink } from '#lib/client-link.ts';
+import { holdClient, placeCredit } from '#lib/server/client-credit.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -17,7 +18,8 @@ import type { RequestHandler } from './$types';
  * opens it without signing in. The database keeps, as it goes, who it went to
  * and from: the client's name and the business's, its address, phone and email,
  * as they stand. From then it is fixed (0001), and a correction is a credit
- * note.
+ * note. What the client has of credit goes on it as it goes
+ * (#lib/server/client-credit).
  *
  * The draft is held while it is sent, so a line arriving at that moment waits
  * and then finds it gone out, and starts a new draft (#lib/server/lines). One
@@ -34,6 +36,7 @@ export const POST: RequestHandler = async ({ params, locals, url }) => {
 			.innerJoin('entity as e', 'e.id', 'i.entity_id')
 			.select((eb) => [
 				'i.status',
+				'i.entity_id as client',
 				'i.public_token as token',
 				eb
 					.cast<number>(
@@ -90,6 +93,8 @@ export const POST: RequestHandler = async ({ params, locals, url }) => {
 			})
 			.where('id', '=', params.id)
 			.execute();
+		await holdClient(tx, inv.client);
+		await placeCredit(tx, inv.client, places);
 		return { token, repeat: false };
 	});
 

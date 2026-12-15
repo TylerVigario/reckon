@@ -13,8 +13,6 @@ export type Allotment = "capped" | "unlimited";
 
 export type BillingInterval = "annually" | "monthly" | "quarterly" | "weekly";
 
-export type CreditNoteKind = "correction" | "goodwill" | "reg1700b";
-
 export type Crew = "one" | "team";
 
 export type EmailLinkPurpose = "change" | "confirm" | "invite" | "reset";
@@ -161,22 +159,38 @@ export interface Contact {
 
 export interface CreditApplication {
   amount: NumericColumn;
-  applied_on: string;
   credit_note_id: string;
   id: Generated<string>;
   invoice_id: string;
 }
 
 export interface CreditNote {
-  amount: NumericColumn;
+  client_uuid: string;
   created_at: Generated<Timestamp>;
   created_by: string;
-  entity_id: string;
   id: Generated<string>;
+  invoice_id: string;
+  issued_from_address: string | null;
+  issued_from_email: string | null;
+  issued_from_name: string | null;
+  issued_from_phone: string | null;
+  issued_in: Generated<string>;
   issued_on: string;
-  kind: CreditNoteKind;
+  issued_to_name: string | null;
   number: string;
+  public_token: string;
   reason: string;
+  void_reason: string | null;
+  voided_by: string | null;
+  voided_on: string | null;
+}
+
+export interface CreditNoteLine {
+  amount: NumericColumn;
+  credit_note_id: string;
+  id: Generated<string>;
+  invoice_line_id: string;
+  tax: NumericColumn;
 }
 
 export interface EmailLink {
@@ -353,6 +367,7 @@ export interface Operator {
   address_verified_on: string | null;
   ageing_alert_days: Generated<number>;
   auto_send: Generated<boolean>;
+  credit_note_number_format: Generated<string>;
   currency: Generated<string>;
   default_markup_pct: Generated<NumericColumn>;
   default_terms_days: Generated<number>;
@@ -368,6 +383,7 @@ export interface Operator {
   logo: Buffer | null;
   logo_media_type: string | null;
   mileage_assignment: Generated<MileageAssignment>;
+  next_credit_note_number: Generated<number>;
   next_invoice_number: Generated<number>;
   phone: string | null;
   purchase_markup_pct: Generated<NumericColumn>;
@@ -870,6 +886,7 @@ export interface DB {
   contact: Contact;
   credit_application: CreditApplication;
   credit_note: CreditNote;
+  credit_note_line: CreditNoteLine;
   email_link: EmailLink;
   email_message: EmailMessage;
   entity: Entity;

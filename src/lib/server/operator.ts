@@ -23,6 +23,8 @@ const COLUMNS = [
 	'timezone',
 	'invoice_number_format',
 	'next_invoice_number',
+	'credit_note_number_format',
+	'next_credit_note_number',
 	'default_terms_days',
 	'ageing_alert_days',
 	'singleton',
@@ -60,3 +62,20 @@ export async function operatorRow(r: Reader = db) {
 }
 
 export type OperatorRow = NonNullable<Awaited<ReturnType<typeof operatorRow>>>;
+
+/**
+ * The highest number already used of invoices or of credit notes, read out of
+ * whatever format each was numbered in, prefix and all: what the next number
+ * must be past, or two would share one.
+ */
+export async function highestUsed(of: 'invoice' | 'credit_note', r: Reader = db): Promise<number> {
+	const used = await r
+		.selectFrom(of)
+		.select((eb) =>
+			sql<string>`coalesce(max(nullif(regexp_replace(${eb.ref('number')}, '[^0-9]', '', 'g'), '')::bigint), 0)::text`.as(
+				'high'
+			)
+		)
+		.executeTakeFirst();
+	return Number(used?.high ?? 0);
+}

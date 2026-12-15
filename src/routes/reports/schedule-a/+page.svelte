@@ -23,12 +23,18 @@
 	// What there is to look at before filing, said wherever the year is.
 	const toCheck = $derived(data.fy ? data.unchecked.length + data.overrides.length : 0);
 
-	// What the client handed over, less what the return actually asks for. The
-	// gap is the Reg 1701 credit -- tax already paid to the supplier on goods
-	// that were then resold -- and showing the two figures without it side by
-	// side reads as an error rather than a rule.
+	// What the client handed over, less what credit notes gave back, less what
+	// the return actually asks for. The gap is the Reg 1701 credit -- tax
+	// already paid to the supplier on goods that were then resold -- and
+	// showing the two figures without it side by side reads as an error rather
+	// than a rule.
 	const credit = $derived(
-		data.fy ? Decimal.from(data.collected.charged).sub(data.due).toFixed(currencyPlaces()) : null
+		data.fy
+			? Decimal.from(data.collected.charged)
+					.sub(data.collected.givenBack)
+					.sub(data.due)
+					.toFixed(currencyPlaces())
+			: null
 	);
 
 	// Who the money is owed to, as each line kept who levied its rate. A place
@@ -44,13 +50,14 @@
 	const rate = (d: { rate_pct: string | null; pieces: TaxPiece[] | null }) =>
 		d.pieces ? `${pct(d.rate_pct)} — ${levied(d.pieces)}` : pct(d.rate_pct);
 
-	const basis = (d: { measure: string; deduction: string; sites: number }) =>
+	const basis = (d: { measure: string; deduction: string; credited: string; sites: number }) =>
 		[
 			`Measure ${money(d.measure)}`,
-			Number(d.deduction) > 0 ? `less deduction ${money(d.deduction)}` : null
+			Number(d.deduction) > 0 ? `less deduction ${money(d.deduction)}` : null,
+			Number(d.credited) !== 0 ? `less credited ${money(d.credited)}` : null
 		]
 			.filter(Boolean)
-			.join(' ') + ` · ${d.sites} ${d.sites === 1 ? 'site' : 'sites'}`;
+			.join(' ') + (d.sites ? ` · ${d.sites} ${d.sites === 1 ? 'site' : 'sites'}` : '');
 </script>
 
 <Top
@@ -97,6 +104,15 @@
 					</span>
 					<span class="v">{money(data.collected.charged)}</span>
 				</div>
+				{#if Number(data.collected.givenBack) !== 0}
+					<div class="box-row line">
+						<span class="what">
+							<span class="n">Given back by credit notes</span>
+							<span class="sub">Issued this year, less those voided in it</span>
+						</span>
+						<span class="v muted">−{money(data.collected.givenBack)}</span>
+					</div>
+				{/if}
 				{#if Number(credit) > 0}
 					<div class="box-row line">
 						<span class="what">

@@ -13,6 +13,7 @@ import { day, monthName, names } from '#lib/format.ts';
 import { crewNames } from '#lib/server/choices.ts';
 import { kindChoices } from '#lib/server/sale-kinds.ts';
 import { clientLink } from '#lib/client-link.ts';
+import { creditNotesOn } from '#lib/server/credit-notes.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import { refusedForAccess } from '#lib/server/refused.ts';
 import type { PageServerLoad } from './$types';
@@ -314,6 +315,27 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 			.orderBy('p.created_at')
 			.execute()
 	]);
+	const [credited, notes] = await Promise.all([
+		// What credit was placed on it, each credit note's once, whichever
+		// invoice that one corrects (#lib/server/client-credit).
+		db
+			.selectFrom('credit_application as ca')
+			.innerJoin('credit_note as cn', 'cn.id', 'ca.credit_note_id')
+			.select((eb) => [
+				'cn.id',
+				'cn.number',
+				'cn.issued_on',
+				eb('cn.invoice_id', '=', params.id).$castTo<boolean>().as('own'),
+				sql<string>`round(${eb.fn.sum('ca.amount')}, ${places}::int)::text`.as('amount')
+			])
+			.where('ca.invoice_id', '=', params.id)
+			.groupBy('cn.id')
+			.orderBy('cn.issued_on')
+			.orderBy('cn.created_at')
+			.execute(),
+		// The credit notes written against it.
+		creditNotesOn(db, params.id, places)
+	]);
 
 	const { token, ...shown } = invoice;
 	return {
@@ -368,6 +390,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, request
 		movedOut,
 		takenOff: field ? [] : takenOff,
 		payments: field ? [] : payments,
+		credited: field ? [] : credited,
+		notes: field ? [] : notes,
 		// For a draft opened on a phone, whose lines on the phone join the total
 		// by the same rounding the server's own lines had.
 		rounding: TAX_ROUNDING,

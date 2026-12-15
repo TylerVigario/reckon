@@ -36,6 +36,7 @@ import * as aClientAddedByMistakeIsTakenOff from './20261211T2044Z_a_client_adde
 import * as aClientSPaymentIsRecorded from './20261211T2211Z_a_client_s_payment_is_recorded.ts';
 import * as aSentInvoiceKeepsWhoItWasToAndFrom from './20261213T0029Z_a_sent_invoice_keeps_who_it_was_to_and_from.ts';
 import * as unusedHoursCanCarryOver from './20261214T0600Z_unused_hours_can_carry_over.ts';
+import * as aCreditNoteCorrectsASentInvoice from './20261215T1707Z_a_credit_note_corrects_a_sent_invoice.ts';
 
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261117T1405Z_the_schema_as_it_stands': theSchemaAsItStands,
@@ -61,5 +62,6 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
 	'20261211T2044Z_a_client_added_by_mistake_is_taken_off': aClientAddedByMistakeIsTakenOff,
 	'20261211T2211Z_a_client_s_payment_is_recorded': aClientSPaymentIsRecorded,
 	'20261213T0029Z_a_sent_invoice_keeps_who_it_was_to_and_from': aSentInvoiceKeepsWhoItWasToAndFrom,
-	'20261214T0600Z_unused_hours_can_carry_over': unusedHoursCanCarryOver
+	'20261214T0600Z_unused_hours_can_carry_over': unusedHoursCanCarryOver,
+	'20261215T1707Z_a_credit_note_corrects_a_sent_invoice': aCreditNoteCorrectsASentInvoice
 };

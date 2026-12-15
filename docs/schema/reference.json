@@ -1,6 +1,6 @@
 {
  "counted": {
-  "tables": "65",
+  "tables": "66",
   "clusters": "ten",
   "files": "11"
  },
@@ -2009,12 +2009,12 @@
       [
        "UK",
        "number",
-       "text"
+       "text · its own series"
       ],
       [
        "FK",
-       "entity_id",
-       "uuid"
+       "invoice_id",
+       "uuid · the sent one it corrects"
       ],
       [
        "",
@@ -2023,28 +2023,103 @@
       ],
       [
        "",
-       "amount",
-       "numeric"
-      ],
-      [
-       "",
-       "kind",
-       "reg1700b|correction|goodwill"
-      ],
-      [
-       "",
        "reason",
        "text"
       ],
       [
+       "UK",
+       "public_token",
+       "text · the client's link"
+      ],
+      [
+       "",
+       "issued_to_name",
+       "text · as issued"
+      ],
+      [
+       "",
+       "issued_from_name",
+       "text · as issued"
+      ],
+      [
+       "",
+       "issued_from_address",
+       "text · as issued"
+      ],
+      [
+       "",
+       "issued_from_phone",
+       "text · as issued"
+      ],
+      [
+       "",
+       "issued_from_email",
+       "text · as issued"
+      ],
+      [
+       "UK",
+       "client_uuid",
+       "uuid · made where it was written"
+      ],
+      [
        "FK",
        "created_by",
-       "uuid"
+       "uuid · who issued it"
       ],
       [
        "",
        "created_at",
        "timestamptz"
+      ],
+      [
+       "",
+       "issued_in",
+       "xid8 · which alone writes its lines"
+      ],
+      [
+       "",
+       "voided_on",
+       "date"
+      ],
+      [
+       "FK",
+       "voided_by",
+       "uuid"
+      ],
+      [
+       "",
+       "void_reason",
+       "text"
+      ]
+     ]
+    },
+    {
+     "name": "credit_note_line",
+     "rows": [
+      [
+       "PK",
+       "id",
+       "uuid"
+      ],
+      [
+       "FK",
+       "credit_note_id",
+       "uuid"
+      ],
+      [
+       "FK",
+       "invoice_line_id",
+       "uuid · of the invoice it corrects"
+      ],
+      [
+       "",
+       "amount",
+       "numeric · of its price"
+      ],
+      [
+       "",
+       "tax",
+       "numeric · of its tax"
       ]
      ]
     },
@@ -2064,23 +2139,18 @@
       [
        "FK",
        "invoice_id",
-       "uuid"
+       "uuid · its client's, sent"
       ],
       [
        "",
        "amount",
        "numeric"
-      ],
-      [
-       "",
-       "applied_on",
-       "date"
       ]
      ]
     }
    ],
    "notes": [
-    "A tax override is stored per line, so one invoice can carry lines at two sites; setting it across an invoice writes the column many times.  Sending dates an invoice, gives it its due date and public_token: the link a client opens it by, without signing in, shared from the phone. It keeps who it went to and from, as they stood: the client's name, and the business's name, address, phone and email, copied by a trigger, so a client renamed or a business moved later rewrites nothing sent. Paid is not a status but the balance: what is owed, less payments and credit notes, coming to nothing. Emailing an invoice, printing it as a PDF and taking payment through Stripe are planned.  A sent invoice is immutable and a credit note is the only way to change what a client owes. Credits belong to the entity, never to an invoice.  One provenance FK per line, or none, so the return groups by what produced each line.  A line drawn from stock names its material, and stock_draw what it took off each lot, oldest first; a trigger takes that off the lot's qty_remaining and puts it back if the draw goes. It is costed at the average of what is on the shelf, or the oldest first, as operator.stock_costing says, and keeps the cost it was drawn at.  unit is what qty counts, frozen at issue like tax_rate_pct, so a line keeps its unit if the service is later changed. Null when the quantity counts nothing, as on a flat charge or an adjustment. A taxed line at a site keeps that site’s area the same way, and where its rate is the site’s, the pieces it was made of -- who levied what, level, jurisdiction and rate, as the area had them -- so a return reads a period as it was billed.  What is bought for a job, or paid on the client's behalf, is a line of its own kind: from whom, who paid -- a person, who is owed it back, or the business -- and its receipt.  A line added by hand is saved on the phone first and sent when there is a signal; client_uuid, made on the phone, keeps a retry from adding it twice. A draft started there takes its number when it arrives. A line meant for a draft that went out first starts a new draft for the client, and moved_from_invoice_id keeps which it was meant for. A change made on a phone says which version it began from, and one made meanwhile is merged with it field by field."
+    "A tax override is stored per line, so one invoice can carry lines at two sites; setting it across an invoice writes the column many times.  Sending dates an invoice, gives it its due date and public_token: the link a client opens it by, without signing in, shared from the phone. It keeps who it went to and from, as they stood: the client's name, and the business's name, address, phone and email, copied by a trigger, so a client renamed or a business moved later rewrites nothing sent. Paid is not a status but the balance: what is owed, less payments and credit notes, coming to nothing. Emailing an invoice, printing it as a PDF and taking payment through Stripe are planned.  A sent invoice is immutable and a credit note is the only way to change what a client owes. It names the sent invoice it corrects and, line by line, what it gives back of each line's price, with the tax on that; a line taxed that should not have been is given back whole and billed again. It is issued as it is written, numbered from its own series, opened by its own link, and keeps who it went to and from; one issued by mistake is voided, never taken off. What it gives back is the client's credit, placed by credit_application on the invoice it corrects, then on what else they owe, oldest first, and on each invoice as it is sent.  One provenance FK per line, or none, so the return groups by what produced each line.  A line drawn from stock names its material, and stock_draw what it took off each lot, oldest first; a trigger takes that off the lot's qty_remaining and puts it back if the draw goes. It is costed at the average of what is on the shelf, or the oldest first, as operator.stock_costing says, and keeps the cost it was drawn at.  unit is what qty counts, frozen at issue like tax_rate_pct, so a line keeps its unit if the service is later changed. Null when the quantity counts nothing, as on a flat charge or an adjustment. A taxed line at a site keeps that site’s area the same way, and where its rate is the site’s, the pieces it was made of -- who levied what, level, jurisdiction and rate, as the area had them -- so a return reads a period as it was billed.  What is bought for a job, or paid on the client's behalf, is a line of its own kind: from whom, who paid -- a person, who is owed it back, or the business -- and its receipt.  A line added by hand is saved on the phone first and sent when there is a signal; client_uuid, made on the phone, keeps a retry from adding it twice. A draft started there takes its number when it arrives. A line meant for a draft that went out first starts a new draft for the client, and moved_from_invoice_id keeps which it was meant for. A change made on a phone says which version it began from, and one made meanwhile is merged with it field by field."
    ]
   },
   {
@@ -2248,7 +2318,7 @@
     }
    ],
    "notes": [
-    "A cheque, cash or a transfer is entered by hand: who entered it, client_uuid so a save sent twice is one payment, and its reference and a note. It is placed on its own client's sent invoices, a part on each, never for more than it was; what is not placed is the client's credit, placed on a later invoice the same way. Each stands as recorded: one recorded by mistake is taken off with its placements, and its history keeps them.  Stripe pays one deposit covering several invoices, net of fees, so a payment knows which payout carried it and the payout knows what the bank shows. Payment through Stripe, its payouts and refunds are planned."
+    "A cheque, cash or a transfer is entered by hand: who entered it, client_uuid so a save sent twice is one payment, and its reference and a note. It is placed on its own client's sent invoices, a part on each, never for more than it was. What is not placed is the client's credit, with what their credit notes give: placed on what they owe, the oldest first, and on each invoice as it is sent. Each stands as recorded: one recorded by mistake is taken off with its placements, and its history keeps them.  Stripe pays one deposit covering several invoices, net of fees, so a payment knows which payout carried it and the payout knows what the bank shows. Payment through Stripe, its payouts and refunds are planned."
    ]
   },
   {
@@ -2911,6 +2981,16 @@
       [
        "",
        "next_invoice_number",
+       "int"
+      ],
+      [
+       "",
+       "credit_note_number_format",
+       "text"
+      ],
+      [
+       "",
+       "next_credit_note_number",
        "int"
       ],
       [

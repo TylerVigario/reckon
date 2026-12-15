@@ -16,12 +16,13 @@
 -- ------------------------------------------------------------ the business --
 
 -- Kestrel keeps its books to the calendar year, numbers its invoices INV-0000
--- with 213 next, and flags work left unbilled for four weeks.
+-- with 213 next and its credit notes CN-0000 with 2 next, and flags work left
+-- unbilled for four weeks.
 INSERT INTO operator (trading_name, short_name, singleton, timezone,
-                      ageing_alert_days, next_invoice_number, tax_number,
-                      fiscal_year_end_month)
+                      ageing_alert_days, next_invoice_number, next_credit_note_number,
+                      tax_number, fiscal_year_end_month)
 VALUES ('Kestrel Field Services','KFS', true, 'America/Los_Angeles',
-        28, 213, 'SR-ZZ-000-0000', 12);
+        28, 213, 2, 'SR-ZZ-000-0000', 12);
 
 -- Its days are its own. Every date below counts from today where the business
 -- is, as reckon reads it, whatever zone this database or the machine seeding
@@ -464,7 +465,8 @@ VALUES ('019a0009-0000-7000-8000-000000000001','c54bf38d-b83d-422f-af31-14a2a01a
 -- Each is written as a draft first: the schema refuses any change to a sent
 -- invoice's lines, so a sent one is lined and then sent.
 --
---   INV-0197  Pinecrest, the access points and raceway, sent 75 days ago, unpaid
+--   INV-0197  Pinecrest, the access points and raceway, sent 75 days ago, unpaid,
+--             and corrected by CN-0001
 --   INV-0204  Valley Oak, the visit and its miles, paid in full
 --   INV-0209  Pinecrest, the assessment, sent last week, not yet due
 --   INV-0212  Marisol Vega, a draft, for a client with no site
@@ -519,6 +521,23 @@ UPDATE invoice i SET status = 'sent', issued_on = d.issued, due_on = d.issued + 
                ('5aee3c6d-15d5-4856-9b44-4357ea9b901a'::uuid, current_date - 7)
        ) AS d(id, issued)
  WHERE i.id = d.id;
+
+-- The access points were quoted to Pinecrest at $122.16 each and billed at
+-- $132.16. CN-0001, two weeks after INV-0197 went, gives back the $20.00 with
+-- its share of the tax, $1.45, which goes on what INV-0197 owes. A credit note
+-- is issued with its lines, so they are written in one transaction.
+BEGIN;
+INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid,
+                         created_by, created_at)
+VALUES ('019a0012-0000-7000-8000-000000000001','CN-0001','2858d54a-2fa4-4a88-b35e-b9f0a1fbe27a',
+        current_date - 61, 'The access points were quoted at $122.16 each, not $132.16.',
+        replace(gen_random_uuid()::text, '-', ''), gen_random_uuid(),
+        'c41b2fab-5b71-4954-bb86-1bc803daf7ee', (current_date - 61)::timestamptz);
+INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+VALUES ('019a0012-0000-7000-8000-000000000001','a0ca5d14-192f-43eb-9652-48e6fe145e67', 20.00, 1.45);
+INSERT INTO credit_application (credit_note_id, invoice_id, amount)
+VALUES ('019a0012-0000-7000-8000-000000000001','2858d54a-2fa4-4a88-b35e-b9f0a1fbe27a', 21.45);
+COMMIT;
 
 -- Valley Oak paid INV-0204 by bank transfer eleven days ago, and Avery entered
 -- it with the bank's reference.

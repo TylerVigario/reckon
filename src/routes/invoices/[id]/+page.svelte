@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
-	import { Decimal } from '#lib/decimal.ts';
+	import { Decimal, sum } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
 	import Top from '#lib/Top.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -170,7 +170,16 @@
 			? null
 			: Decimal.from(r.taxable_measure).sub(r.resold).toFixed(currencyPlaces())
 	);
-	const dueOnReturn = $derived(r.due_on_return);
+	// What credit notes that stand gave back of its tax, each on the return for
+	// the period it was issued in (#lib/server/sales-tax).
+	const givenBack = $derived(data.notes.filter((n) => !n.voided_on && Number(n.tax) > 0));
+	const dueOnReturn = $derived(
+		r.due_on_return === null
+			? null
+			: Decimal.from(r.due_on_return)
+					.sub(sum(givenBack.map((n) => n.tax)))
+					.toFixed(currencyPlaces())
+	);
 
 	// The rate and who levied each piece of it: a return allocates each
 	// separately, so the invoice that charged them says which is which.
@@ -507,9 +516,17 @@
 		</div>
 	</section>
 
-	{#if data.payments.length}
+	{#if data.payments.length || data.credited.length}
 		<section class="box" aria-labelledby="paid-h">
-			<div class="box-h"><h2 class="box-t" id="paid-h">Payments</h2></div>
+			<div class="box-h">
+				<h2 class="box-t" id="paid-h">
+					{data.credited.length && !data.payments.length
+						? 'Credited'
+						: data.credited.length
+							? 'Paid and credited'
+							: 'Payments'}
+				</h2>
+			</div>
 			{#each data.payments as x (x.id)}
 				<a
 					class="box-row line"
@@ -522,10 +539,47 @@
 					<span class="v">{money(x.amount)}</span>
 				</a>
 			{/each}
+			{#each data.credited as x (x.id)}
+				<a class="box-row line" href={resolve('/credit-notes/[id]', { id: x.id })}>
+					<span class="what">
+						<span class="n">Credit note {x.number}</span>
+						<span class="sub">
+							{day(x.issued_on)} · {x.own ? 'corrects this invoice' : 'their credit, from another'}
+						</span>
+					</span>
+					<span class="v">{money(x.amount)}</span>
+				</a>
+			{/each}
 			<div class="box-row line tot">
 				<span class="what"><span class="n">Owed</span></span>
 				<span class="v">{money(data.totals.owed)}</span>
 			</div>
+		</section>
+	{/if}
+
+	{#if i.status === 'sent' && (data.notes.length || opens(data.user?.access, '/invoices/[id]/credit'))}
+		<section class="box" aria-labelledby="notes-h">
+			<div class="box-h"><h2 class="box-t" id="notes-h">Credit notes</h2></div>
+			{#each data.notes as n (n.id)}
+				<a class="box-row line" href={resolve('/credit-notes/[id]', { id: n.id })}>
+					<span class="what">
+						<span class="n">{n.number}</span>
+						<span class="sub">
+							{day(n.issued_on)}{n.voided_on ? ` · voided ${day(n.voided_on)}` : ''}
+						</span>
+					</span>
+					<span class="v" class:muted={n.voided_on}>{money(n.total)}</span>
+				</a>
+			{:else}
+				<p class="box-row muted">None written against it.</p>
+			{/each}
+			{#if opens(data.user?.access, '/invoices/[id]/credit')}
+				<div class="box-row acts">
+					<a class="btn sm" href={resolve('/invoices/[id]/credit', { id: i.id })}>
+						Write a credit note
+					</a>
+				</div>
+			{/if}
 		</section>
 	{/if}
 
@@ -555,6 +609,15 @@
 				<span class="what"><span class="n">Net taxable: the markup</span></span>
 				<span class="v">{money(netTaxable)}</span>
 			</div>
+			{#each givenBack as n (n.id)}
+				<div class="box-row line">
+					<span class="what">
+						<span class="n">Given back by {n.number}</span>
+						<span class="sub">On the return for the period of {day(n.issued_on)}</span>
+					</span>
+					<span class="v">−{money(n.tax)}</span>
+				</div>
+			{/each}
 			<div class="box-row line tot">
 				<span class="what"><span class="n">Due on the return</span></span>
 				<span class="v">{money(dueOnReturn)}</span>

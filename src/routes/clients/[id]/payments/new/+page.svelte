@@ -20,7 +20,9 @@
 	 * and a note; then where it is placed, on each of their sent invoices that
 	 * are owed. As the amount is typed it is spread over them, the oldest first
 	 * and the one it was entered from before them, each paid off before the
-	 * next; any part can be changed. What is not placed is their credit.
+	 * next; any part can be changed. What is not placed is their credit, which
+	 * goes on what else they owe, the oldest first, and then on each invoice as
+	 * it is sent (#lib/server/client-credit).
 	 *
 	 * Online only: what an invoice owes is the server's to say as it is saved.
 	 * The id it is made with keeps a save sent twice from recording it twice.
@@ -64,6 +66,9 @@
 		/^\d+(\.\d+)?$/.test(gross.trim()) ? Decimal.from(gross.trim()).sub(placedSoFar) : null
 	);
 	const owedInAll = $derived(sum(data.owed.map((i) => i.owed)).toString());
+	// Whether something they owe is not paid off by the parts typed: where what
+	// is left goes first.
+	const stillOwed = $derived(Decimal.from(owedInAll).gt(placedSoFar));
 
 	async function record(e: SubmitEvent) {
 		e.preventDefault();
@@ -220,7 +225,11 @@
 			<div class="box-row place tot">
 				<span class="what">
 					<span class="n">Left as their credit</span>
-					<span class="sub">Placed later, from the payment’s page</span>
+					<span class="sub">
+						{stillOwed
+							? 'Goes on what else they owe, the oldest first'
+							: 'Goes on their next invoice as it’s sent'}
+					</span>
 				</span>
 				<span class="v">{left === null ? '—' : money(left.toString())}</span>
 			</div>

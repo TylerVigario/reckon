@@ -137,6 +137,15 @@
 				</span>
 				<span class="v">{money(s.collected)}</span>
 			</div>
+			{#if Number(s.givenBack) > 0}
+				<div class="box-row line">
+					<span class="what">
+						<span class="n">Given back by credit notes</span>
+						<span class="sub">Each off the period it was issued in</span>
+					</span>
+					<span class="v muted">−{money(s.givenBack)}</span>
+				</div>
+			{/if}
 			{#if Number(s.credit) > 0}
 				<div class="box-row line">
 					<span class="what">

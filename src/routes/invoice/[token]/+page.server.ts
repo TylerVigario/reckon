@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { sql } from 'kysely';
 import { db } from '#lib/server/db/index.ts';
 import { balances } from '#lib/server/balances.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
@@ -9,7 +10,7 @@ import type { PageServerLoad } from './$types';
 /**
  * THE CLIENT'S PAGE (0028): one sent invoice, opened by its link without
  * signing in (#lib/client-link). It shows what the invoice asks for and what is
- * still owed on it, and who it is from -- the business's name, address and how
+ * still owed on it, the credit notes written against it, and who it is from -- the business's name, address and how
  * to reach it. Nothing of how the work was done is shown: who did it, or a
  * note written about it, is the business's, not the client's.
  *
@@ -124,5 +125,22 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			// Its own balance: there whenever the invoice is.
 			.executeTakeFirstOrThrow()
 	]);
-	return { from, logo, payTo, invoice, voided: false as const, lines, totals };
+	// The credit notes written against it, each opened by its own link.
+	const notes = await db
+		.selectFrom('credit_note as cn')
+		.select((eb) => [
+			'cn.number',
+			'cn.issued_on',
+			'cn.public_token as token',
+			eb('cn.voided_on', 'is not', null).$castTo<boolean>().as('voided'),
+			sql<string>`round(${eb
+				.selectFrom('credit_note_line as l')
+				.select(sql<string>`sum(l.amount + l.tax)`.as('n'))
+				.whereRef('l.credit_note_id', '=', 'cn.id')}, ${places}::int)::text`.as('total')
+		])
+		.where('cn.invoice_id', '=', inv.id)
+		.orderBy('cn.issued_on')
+		.orderBy('cn.created_at')
+		.execute();
+	return { from, logo, payTo, invoice, voided: false as const, lines, totals, notes };
 };

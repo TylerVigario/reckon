@@ -1,4 +1,4 @@
-import { sql, type Updateable } from 'kysely';
+import type { Updateable } from 'kysely';
 import { businessToday } from '#lib/server/calendar.ts';
 import type { Operator } from '#lib/server/db/database.ts';
 import { asUser, db } from '#lib/server/db/index.ts';
@@ -13,6 +13,7 @@ import { confirmPlace } from '#lib/server/verify-place.ts';
 import { measureEverySite } from '#lib/server/site-drive.ts';
 import { knownZone } from '#lib/server/zones.ts';
 import { rememberBusiness } from '#lib/server/business.ts';
+import { highestUsed } from '#lib/server/operator.ts';
 import type { RequestHandler } from './$types';
 import { problem } from '#lib/server/problem.ts';
 import { readFields } from '#lib/json.ts';
@@ -81,20 +82,19 @@ export const PATCH: RequestHandler = async ({ request, locals }) => {
 
 	// A next number at or below one already used would issue a duplicate, and
 	// a client would be the one to notice. Only this side knows which numbers
-	// are taken.
+	// are taken: of invoices, and of credit notes, each its own series.
 	if (typeof row.next_invoice_number === 'number') {
-		const issued = await db
-			.selectFrom('invoice')
-			.select((eb) =>
-				sql<string>`coalesce(max(nullif(regexp_replace(${eb.ref('number')}, '[^0-9]', '', 'g'), '')::bigint), 0)::text`.as(
-					'high'
-				)
-			)
-			.executeTakeFirst();
-		const high = Number(issued?.high ?? 0);
+		const high = await highestUsed('invoice');
 		if (row.next_invoice_number <= high)
 			return refuse({
 				next_invoice_number: `Invoice ${high} has already been issued, so the next one must be ${high + 1} or more.`
+			});
+	}
+	if (typeof row.next_credit_note_number === 'number') {
+		const high = await highestUsed('credit_note');
+		if (row.next_credit_note_number <= high)
+			return refuse({
+				next_credit_note_number: `Credit note ${high} has already been issued, so the next one must be ${high + 1} or more.`
 			});
 	}
 

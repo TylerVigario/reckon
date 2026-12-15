@@ -2,14 +2,14 @@ import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { UUID } from '#lib/field-rules.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
-import { owedInvoices, paymentsOf, placementsOf } from '#lib/server/client-payments.ts';
+import { paymentsOf, placementsOf } from '#lib/server/client-payments.ts';
 import { findClient } from '#lib/server/find.ts';
 import type { PageServerLoad } from './$types';
 
 /**
  * One payment from a client, as recorded: what came in, how, who entered it,
- * the invoices it was placed on and what is left of it -- and, while something
- * is, their sent invoices that are owed, to place it on.
+ * the invoices it was placed on, and what is left of it: their credit, which
+ * goes on their next invoice as it is sent (#lib/server/client-credit).
  */
 export const load: PageServerLoad = async ({ params }) => {
 	const { id } = await findClient(params.id);
@@ -20,10 +20,8 @@ export const load: PageServerLoad = async ({ params }) => {
 		placementsOf(db, id, places, params.payment)
 	]);
 	if (!payment) error(404, 'no such payment');
-	const owed = Number(payment.left) > 0 ? await owedInvoices(db, id, places) : [];
 	return {
 		payment,
-		placed: placed.map(({ invoice_id, number, amount }) => ({ invoice_id, number, amount })),
-		owed: owed.map((i) => ({ id: i.id, number: i.number, issued_on: i.issued_on, owed: i.owed }))
+		placed: placed.map(({ invoice_id, number, amount }) => ({ invoice_id, number, amount }))
 	};
 };

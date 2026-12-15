@@ -740,7 +740,8 @@ console.log('\n  clients — added by name, and opened at the address made from 
 }
 
 // A client's payment, entered by hand: a cheque placed on two sent invoices,
-// the oldest first, what is left of it their credit, placed later on a third;
+// the oldest first, what is left of it their credit, which goes on their next
+// invoice as it is sent; cash with nothing chosen goes on what is still owed;
 // one saved twice is one; one recorded by mistake taken off, its placements
 // with it. The invoices are a client of this run's own, sent here by hand, so
 // what each owes is known.
@@ -903,31 +904,17 @@ console.log('\n  payments — entered by hand, placed on what is owed, and taken
 			`  ${ok ? '✓' : '✗'} the $50.00 left is their credit, and the invoice names the cheque`
 		);
 	}
-	const later = await invoice(clientId, `PAY-${run}-5`, '80.00', 1);
-	const rest = `${path}/${paymentId}/placements`;
-	await check(
-		'the rest placed on what a page no longer shows is refused',
-		'POST',
-		rest,
-		{ left: '40.00', placements: [{ invoice_id: later, amount: '40.00' }] },
-		refused(RACED)
-	);
-	await check(
-		'what is left is placed on a later invoice',
-		'POST',
-		rest,
-		{ left: '50.00', placements: [{ invoice_id: later, amount: '50.00' }] },
-		201
-	);
-	await check(
-		'and placing it again places nothing',
-		'POST',
-		rest,
-		{ left: '50.00', placements: [{ invoice_id: later, amount: '50.00' }] },
-		refused(RACED)
-	);
+	const later = await invoice(clientId, `PAY-${run}-5`, '80.00', null);
+	await check('their next invoice is sent', 'POST', `/api/invoices/${later}/send`, {}, 201);
+	{
+		const got = await owedOn(later);
+		const ok = got === '30.00';
+		if (ok) passed++;
+		else failures.push(`the $50.00 of credit went on the invoice as it was sent: owes ${got}`);
+		console.log(`  ${ok ? '✓' : '✗'} the $50.00 of credit went on it as it was sent`);
+	}
 	const cash = await check(
-		'cash with nothing owed to place it on is all their credit',
+		'cash with nothing chosen is recorded',
 		'POST',
 		path,
 		{
@@ -938,6 +925,13 @@ console.log('\n  payments — entered by hand, placed on what is owed, and taken
 		},
 		201
 	);
+	{
+		const got = await owedOn(later);
+		const ok = got === '10.00';
+		if (ok) passed++;
+		else failures.push(`the cash went on what was still owed: owes ${got}`);
+		console.log(`  ${ok ? '✓' : '✗'} and went on what was still owed`);
+	}
 	await check(
 		'a payment recorded by mistake is taken off',
 		'DELETE',
@@ -974,10 +968,11 @@ console.log('\n  payments — entered by hand, placed on what is owed, and taken
 				)
 			).rows[0].n
 		};
+		// The cash stays where it went; the cheque's $50.00 goes with the cheque.
 		const ok = isDeepStrictEqual(got, {
 			older: '300.00',
 			newer: '150.00',
-			later: '80.00',
+			later: '60.00',
 			kept: 4
 		});
 		if (ok) passed++;
@@ -986,6 +981,267 @@ console.log('\n  payments — entered by hand, placed on what is owed, and taken
 			`  ${ok ? '✓' : '✗'} each invoice is owed again, and the history keeps it and its three placements`
 		);
 	}
+	await db.end();
+}
+
+// A credit note, written against a sent invoice (#260): refused on a draft,
+// without a reason, or for more of a line than is left of it; issued, once
+// however often it is sent, its credit on the invoice it corrects and the
+// rest on what else is owed; opened by its link without signing in; voided,
+// everything it placed owed again, and not voided twice. The invoices are a
+// client of this run's own, sent here by hand, so what each owes is known.
+console.log('\n  credit notes — issued against a sent invoice, placed, and voided');
+{
+	const run = Date.now().toString(36);
+	const client = await call('POST', '/api/clients', {
+		fields: { name: `Write Check Credited ${run}` }
+	});
+	const slug = client.body?.slug;
+	const db = new pg.Client(database());
+	await db.connect();
+	const clientId = (await db.query('select id from entity where slug = $1', [slug])).rows[0].id;
+	const userId = (await db.query('select id from "user" where email = $1', [email])).rows[0].id;
+	/** An invoice of these lines, sent `daysAgo` -- or left a draft. */
+	const invoice = async (
+		/** @type {string} */ number,
+		/** @type {string[]} */ amounts,
+		/** @type {number | null} */ daysAgo
+	) => {
+		const { id } = (
+			await db.query(
+				'insert into invoice (number, entity_id, created_by) values ($1, $2, $3) returning id',
+				[number, clientId, userId]
+			)
+		).rows[0];
+		const lines = [];
+		for (const [i, amount] of amounts.entries())
+			lines.push(
+				(
+					await db.query(
+						`insert into invoice_line (invoice_id, seq, kind, description, qty, unit_price, amount)
+						 values ($1, $2, 'service', $3, 1, $4, $4) returning id`,
+						[id, i + 1, `Write check work ${i + 1}`, amount]
+					)
+				).rows[0].id
+			);
+		if (daysAgo !== null)
+			await db.query(
+				`update invoice set status = 'sent', issued_on = current_date - $2::int,
+				        due_on = current_date - $2::int + 30, sent_at = now() - make_interval(days => $2::int),
+				        public_token = $3
+				  where id = $1`,
+				[id, daysAgo, `write-check-${number.toLowerCase()}`]
+			);
+		return { id, lines };
+	};
+	const owedOn = async (/** @type {string} */ id) =>
+		(
+			await db.query(
+				`select round(greatest((select sum(amount) from invoice_line where invoice_id = $1)
+				   - coalesce((select sum(amount) from payment_allocation where invoice_id = $1), 0)
+				   - coalesce((select sum(amount) from credit_application where invoice_id = $1), 0), 0), 2)::text as owed`,
+				[id]
+			)
+		).rows[0].owed;
+	// $120 and $45, $100 of it paid; and $60 sent after it.
+	const corrected = await invoice(`CRN-${run}-1`, ['120.00', '45.00'], 20);
+	const after = await invoice(`CRN-${run}-2`, ['60.00'], 10);
+	const draft = await invoice(`CRN-${run}-3`, ['30.00'], null);
+	await check(
+		'a payment of $100 on the invoice to be corrected',
+		'POST',
+		`/api/clients/${slug}/payments`,
+		{
+			client_uuid: crypto.randomUUID(),
+			received_on: new Date(Date.now() - 5 * 86400e3).toISOString().slice(0, 10),
+			gross: '100.00',
+			method: 'transfer',
+			placements: [{ invoice_id: corrected.id, amount: '100.00' }]
+		},
+		201
+	);
+
+	const issue = `/api/invoices/${corrected.id}/credit-notes`;
+	const note = {
+		client_uuid: crypto.randomUUID(),
+		reason: 'The cabling was not run; an hour of the survey was not done',
+		lines: [
+			{ invoice_line_id: corrected.lines[0], amount: '120.00' },
+			{ invoice_line_id: corrected.lines[1], amount: '20.00' }
+		]
+	};
+	const on = (/** @type {string} */ field) => /** @param {{ status: number; body: any }} r */ (r) =>
+		r.status === 400 && typeof r.body?.errors?.[field] === 'string';
+	await check(
+		'a credit note against a draft is refused',
+		'POST',
+		`/api/invoices/${draft.id}/credit-notes`,
+		{ ...note, lines: [{ invoice_line_id: draft.lines[0], amount: '10.00' }] },
+		404
+	);
+	await check(
+		'a credit note without the id it was made with is refused',
+		'POST',
+		issue,
+		{ ...note, client_uuid: undefined },
+		on('client_uuid')
+	);
+	await check(
+		'a credit note that does not say why is refused',
+		'POST',
+		issue,
+		{ ...note, reason: ' ' },
+		on('reason')
+	);
+	await check(
+		'more of a line than it was billed is refused, beside it',
+		'POST',
+		issue,
+		{ ...note, lines: [{ invoice_line_id: corrected.lines[1], amount: '45.01' }] },
+		on(`credit.${corrected.lines[1]}`)
+	);
+	await check(
+		'another invoice’s line is refused',
+		'POST',
+		issue,
+		{ ...note, lines: [{ invoice_line_id: after.lines[0], amount: '10.00' }] },
+		on('credited')
+	);
+	const issued = await check(
+		'a credit note is issued, with its link',
+		'POST',
+		issue,
+		note,
+		(r) => r.status === 201 && /\/credit-note\/[A-Za-z0-9_-]{43}$/.test(r.body?.link ?? '')
+	);
+	const noteId = issued.body?.id;
+	const number = (await db.query('select number from credit_note where id = $1', [noteId])).rows[0]
+		?.number;
+	await check(
+		'numbering back over an issued credit note is refused',
+		'PATCH',
+		'/api/settings',
+		{ fields: { next_credit_note_number: String(Number(number?.replace(/\D/g, '') ?? 0)) } },
+		400
+	);
+	await check(
+		'a credit note format with no place for its number is refused',
+		'PATCH',
+		'/api/settings',
+		{ fields: { credit_note_number_format: 'CN-' } },
+		400
+	);
+	await check(
+		'the same save sent again is the one already there',
+		'POST',
+		issue,
+		note,
+		(r) => r.status === 200 && r.body?.id === noteId
+	);
+	{
+		// $140 back: $65 of it clears what was still owed, and $60 of the rest
+		// the invoice sent after it; $15 is left as their credit.
+		const got = {
+			corrected: await owedOn(corrected.id),
+			after: await owedOn(after.id),
+			placed: (
+				await db.query(
+					'select sum(amount)::numeric(13,2)::text as v from credit_application where credit_note_id = $1',
+					[noteId]
+				)
+			).rows[0].v
+		};
+		const ok = isDeepStrictEqual(got, { corrected: '0.00', after: '0.00', placed: '125.00' });
+		if (ok) passed++;
+		else failures.push(`its credit placed where it is owed: ${JSON.stringify(got)}`);
+		console.log(
+			`  ${ok ? '✓' : '✗'} its credit clears the invoice, then the one after, $15.00 left over`
+		);
+	}
+	{
+		const link = issued.body?.link ?? '';
+		const [own, invoicePage, overview, theirs] = await Promise.all([
+			fetch(`${base}/credit-notes/${noteId}`, { headers: { cookie } }).then((r) => r.text()),
+			fetch(`${base}/invoices/${corrected.id}`, { headers: { cookie } }).then((r) => r.text()),
+			fetch(`${base}/clients/${slug}`, { headers: { cookie } }).then((r) => r.text()),
+			fetch(base + new URL(link).pathname, { headers: PROXY })
+		]);
+		const page = await theirs.text();
+		const ok =
+			own.includes('The cabling was not run') &&
+			own.includes('Actions for this credit note') &&
+			invoicePage.includes(`/credit-notes/${noteId}`) &&
+			overview.includes('$15.00') &&
+			theirs.status === 200 &&
+			(theirs.headers.get('cache-control') ?? '').includes('no-store') &&
+			page.includes('The cabling was not run') &&
+			page.includes(`CRN-${run}-1`);
+		if (ok) passed++;
+		else failures.push('the credit note on its page, the invoice’s, Overview, and by its link');
+		console.log(
+			`  ${ok ? '✓' : '✗'} it is on its page, the invoice’s and Overview, and opens by its link unsigned`
+		);
+	}
+	await check(
+		'what is left of a line, and no more, is given back again',
+		'POST',
+		issue,
+		{
+			client_uuid: crypto.randomUUID(),
+			reason: 'More of the survey',
+			lines: [{ invoice_line_id: corrected.lines[1], amount: '25.01' }]
+		},
+		on(`credit.${corrected.lines[1]}`)
+	);
+	const voiding = `/api/credit-notes/${noteId}/void`;
+	await check(
+		'a void that does not say why is refused',
+		'POST',
+		voiding,
+		{ reason: '' },
+		on('reason')
+	);
+	await check(
+		'a credit note issued by mistake is voided',
+		'POST',
+		voiding,
+		{ reason: 'The cabling was run after all' },
+		204
+	);
+	await check(
+		'and is not voided twice',
+		'POST',
+		voiding,
+		{ reason: 'Again' },
+		refused(AS_IT_STANDS)
+	);
+	{
+		const got = {
+			corrected: await owedOn(corrected.id),
+			after: await owedOn(after.id),
+			placed: (
+				await db.query(
+					'select count(*)::int as n from credit_application where credit_note_id = $1',
+					[noteId]
+				)
+			).rows[0].n
+		};
+		const ok = isDeepStrictEqual(got, { corrected: '65.00', after: '60.00', placed: 0 });
+		if (ok) passed++;
+		else failures.push(`owed again once it is voided: ${JSON.stringify(got)}`);
+		console.log(`  ${ok ? '✓' : '✗'} everything it placed is owed again`);
+	}
+	await check(
+		'what a void puts back can be given back again',
+		'POST',
+		issue,
+		{
+			client_uuid: crypto.randomUUID(),
+			reason: 'Two hours of the survey were not done',
+			lines: [{ invoice_line_id: corrected.lines[0], amount: '90.00' }]
+		},
+		201
+	);
 	await db.end();
 }
 

@@ -5059,4 +5059,261 @@ SELECT must_pass($$
    WHERE agreement_id = 'bbbbbbbb-0000-4000-8000-000000000004'
 $$, 'the cap lapsing again');
 
+\echo ''
+\echo '=== 69. a credit note corrects a sent invoice, gives back no line for more than it was, and stands ==='
+
+-- Alder Street Clinic has an invoice of two lines sent, $180 and $90, and a
+-- draft of one.
+INSERT INTO invoice (id, number, entity_id, created_by) VALUES
+  ('b6900000-0000-4000-8000-0000000000e1','INV-0690','44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('b6900000-0000-4000-8000-0000000000e2','INV-0691','44444444-4444-4444-4444-444444444444','a0a0a0a0-0000-4000-8000-0000000000a1');
+INSERT INTO invoice_line (id, invoice_id, seq, kind, description, qty, unit_price, amount, sale_kind_id) VALUES
+  ('b6900000-0000-4000-8000-0000000000f1','b6900000-0000-4000-8000-0000000000e1',1,'service','Network survey',4,45,180,NULL),
+  ('b6900000-0000-4000-8000-0000000000f2','b6900000-0000-4000-8000-0000000000e1',2,'service','Cabling',2,45,90,NULL),
+  ('b6900000-0000-4000-8000-0000000000f3','b6900000-0000-4000-8000-0000000000e2',1,'service','Callout',1,60,60,NULL);
+UPDATE invoice SET status = 'sent', issued_on = '2026-12-01', due_on = '2026-12-31', sent_at = now(),
+       public_token = 'the-link-to-' || number
+ WHERE id = 'b6900000-0000-4000-8000-0000000000e1';
+
+SELECT refused_by($$
+  INSERT INTO credit_note (number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+  VALUES ('CN-0690','b6900000-0000-4000-8000-0000000000e2','2026-12-10','Billed twice',
+          'the-link-to-CN-0690', gen_random_uuid(), 'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'a_credit_note_corrects_a_sent_invoice', 'a credit note against a draft');
+
+SELECT refused_by($$
+  INSERT INTO credit_note (number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+  VALUES ('CN-0690','b6900000-0000-4000-8000-0000000000e1','2026-12-10','  ',
+          'the-link-to-CN-0690', gen_random_uuid(), 'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'credit_note_reason_check', 'a credit note that does not say why');
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('CN-0690','b6900000-0000-4000-8000-0000000000e1','2026-12-10','Billed twice',
+            'the-link-to-CN-0690', gen_random_uuid(), 'a0a0a0a0-0000-4000-8000-0000000000a1');
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a_credit_note_credits_something', 'a credit note that gives nothing back');
+
+-- Issued with its lines, it keeps who it went to and from as they stood,
+-- whatever the statement that issued it said.
+SELECT must_pass($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid,
+                             created_by, issued_to_name, issued_from_name)
+    VALUES ('b6900000-0000-4000-8000-0000000000c1','CN-0690','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-10','An hour of the survey was not done','the-link-to-CN-0690',
+            'b6900000-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+            'Somebody else','Somebody else''s business');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c1','b6900000-0000-4000-8000-0000000000f1', 45, 0);
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'a credit note issued with a line it gives back part of');
+DO $$
+BEGIN
+  IF (SELECT issued_to_name IS DISTINCT FROM (SELECT name FROM entity
+                                               WHERE id = '44444444-4444-4444-4444-444444444444')
+          OR issued_from_name IS DISTINCT FROM (SELECT trading_name FROM operator)
+        FROM credit_note WHERE id = 'b6900000-0000-4000-8000-0000000000c1') THEN
+    RAISE EXCEPTION 'GUARD MISSING: a credit note did not keep who it went to and from as they stood';
+  END IF;
+  RAISE NOTICE '  kept      who a credit note went to and from, over what the statement said';
+END $$;
+
+SELECT refused_by($$
+  INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+  VALUES ('b6900000-0000-4000-8000-0000000000c1','b6900000-0000-4000-8000-0000000000f2', 10, 0)
+$$, 'a_credit_note_s_lines_are_written_with_it', 'a line added to a credit note once issued');
+
+SELECT refused_by($$
+  INSERT INTO credit_note (number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+  VALUES ('CN-0690','b6900000-0000-4000-8000-0000000000e1','2026-12-10','Again',
+          'the-link-to-another', gen_random_uuid(), 'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'credit_note_number_key', 'two credit notes of one number');
+
+SELECT refused_by($$
+  INSERT INTO credit_note (number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+  VALUES ('CN-0691','b6900000-0000-4000-8000-0000000000e1','2026-12-10','Again',
+          'the-link-to-another', 'b6900000-0000-4000-8000-0000000000a1',
+          'a0a0a0a0-0000-4000-8000-0000000000a1')
+$$, 'credit_note_created_by_client_uuid_key', 'the same credit note issued twice');
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','CN-0691','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-10','Callout','the-link-to-CN-0691', gen_random_uuid(),
+            'a0a0a0a0-0000-4000-8000-0000000000a1');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','b6900000-0000-4000-8000-0000000000f3', 60, 0);
+  END $x$
+$$, 'a_credit_note_credits_its_invoice_s_lines', 'a credit note giving back another invoice''s line');
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','CN-0691','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-10','The survey','the-link-to-CN-0691', gen_random_uuid(),
+            'a0a0a0a0-0000-4000-8000-0000000000a1');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','b6900000-0000-4000-8000-0000000000f1', 135.01, 0);
+  END $x$
+$$, 'a_line_is_credited_no_more_than_it_was', 'a line given back for more than is left of it');
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','CN-0691','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-10','Nothing','the-link-to-CN-0691', gen_random_uuid(),
+            'a0a0a0a0-0000-4000-8000-0000000000a1');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','b6900000-0000-4000-8000-0000000000f2', 0, 0);
+  END $x$
+$$, 'a_credit_gives_something_back', 'a line given back for nothing');
+
+SELECT refused_by($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','CN-0691','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-10','Twice','the-link-to-CN-0691', gen_random_uuid(),
+            'a0a0a0a0-0000-4000-8000-0000000000a1');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','b6900000-0000-4000-8000-0000000000f2', 10, 0),
+           ('b6900000-0000-4000-8000-0000000000c2','b6900000-0000-4000-8000-0000000000f2', 10, 0);
+  END $x$
+$$, 'credit_note_line_credit_note_id_invoice_line_id_key', 'one line given back twice by one credit note');
+
+-- The rest of the survey and all of the cabling, by a second credit note.
+SELECT must_pass($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','CN-0691','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-11','Not done at all','the-link-to-CN-0691', gen_random_uuid(),
+            'a0a0a0a0-0000-4000-8000-0000000000a1');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c2','b6900000-0000-4000-8000-0000000000f1', 135, 0),
+           ('b6900000-0000-4000-8000-0000000000c2','b6900000-0000-4000-8000-0000000000f2', 90, 0);
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'the rest of a line given back by a second credit note, to the cent');
+
+-- Its credit goes on its own client's sent invoices, for no more than it gives.
+SELECT refused_by($$
+  INSERT INTO credit_application (credit_note_id, invoice_id, amount)
+  VALUES ('b6900000-0000-4000-8000-0000000000c1','b6600000-0000-4000-8000-0000000000e4', 10)
+$$, 'credit_is_placed_on_its_client_s_invoices', 'credit placed on another client''s invoice');
+
+SELECT refused_by($$
+  INSERT INTO credit_application (credit_note_id, invoice_id, amount)
+  VALUES ('b6900000-0000-4000-8000-0000000000c1','b6900000-0000-4000-8000-0000000000e2', 10)
+$$, 'credit_is_placed_on_a_sent_invoice', 'credit placed on a draft');
+
+SELECT refused_by($$
+  INSERT INTO credit_application (credit_note_id, invoice_id, amount)
+  VALUES ('b6900000-0000-4000-8000-0000000000c1','b6900000-0000-4000-8000-0000000000e1', 45.01)
+$$, 'a_credit_note_places_no_more_than_it_gives', 'credit placed for more than its credit note gives');
+
+SELECT must_pass($$
+  INSERT INTO credit_application (id, credit_note_id, invoice_id, amount)
+  VALUES ('b6900000-0000-4000-8000-0000000000d1','b6900000-0000-4000-8000-0000000000c1',
+          'b6900000-0000-4000-8000-0000000000e1', 45)
+$$, 'a credit note''s credit placed on the invoice it corrects');
+
+SELECT refused_by($$
+  UPDATE credit_application SET amount = 40 WHERE id = 'b6900000-0000-4000-8000-0000000000d1'
+$$, 'a_placement_of_credit_stands', 'credit placed, then changed');
+
+SELECT refused_by($$
+  DELETE FROM credit_application WHERE id = 'b6900000-0000-4000-8000-0000000000d1'
+$$, 'a_placement_of_credit_stands', 'credit placed, then taken off while its credit note stands');
+
+-- It stands as issued: what may change is its void, once, saying who, when
+-- and why.
+SELECT refused_by($$
+  UPDATE credit_note SET reason = 'Something else' WHERE id = 'b6900000-0000-4000-8000-0000000000c1'
+$$, 'a_credit_note_stands', 'a credit note changed once issued');
+
+SELECT refused_by($$
+  DELETE FROM credit_note WHERE id = 'b6900000-0000-4000-8000-0000000000c1'
+$$, 'a_credit_note_stands', 'a credit note taken away');
+
+SELECT refused_by($$
+  UPDATE credit_note_line SET amount = 40
+   WHERE credit_note_id = 'b6900000-0000-4000-8000-0000000000c1'
+$$, 'a_credit_note_line_stands', 'a credit note''s line changed once issued');
+
+SELECT must_fail($$
+  DELETE FROM invoice WHERE id = 'b6900000-0000-4000-8000-0000000000e1'
+$$, 'an invoice taken away from under its credit note');
+
+SELECT refused_by($$
+  UPDATE credit_note SET voided_on = '2026-12-12', voided_by = 'a0a0a0a0-0000-4000-8000-0000000000a1'
+   WHERE id = 'b6900000-0000-4000-8000-0000000000c1'
+$$, 'a_void_says_who_when_and_why', 'a credit note voided without saying why');
+
+SELECT refused_by($$
+  UPDATE credit_note SET voided_on = '2026-12-12', voided_by = 'a0a0a0a0-0000-4000-8000-0000000000a1',
+         void_reason = 'Issued on the wrong invoice', reason = 'Something else'
+   WHERE id = 'b6900000-0000-4000-8000-0000000000c1'
+$$, 'a_credit_note_stands', 'a credit note changed as it is voided');
+
+-- Voided, what it placed goes with it, against whoever voided it, and its
+-- history keeps that.
+DO $$
+BEGIN
+  PERFORM set_config('reckon.user_id', 'a0a0a0a0-0000-4000-8000-0000000000a1', true);
+  UPDATE credit_note SET voided_on = '2026-12-12', voided_by = 'a0a0a0a0-0000-4000-8000-0000000000a1',
+         void_reason = 'The hour was done after all'
+   WHERE id = 'b6900000-0000-4000-8000-0000000000c1';
+  DELETE FROM credit_application WHERE credit_note_id = 'b6900000-0000-4000-8000-0000000000c1';
+  IF NOT EXISTS (SELECT 1 FROM record_history
+                  WHERE table_name = 'credit_application' AND field = '(deleted)'
+                    AND changed_by = 'a0a0a0a0-0000-4000-8000-0000000000a1'
+                    AND old_value::jsonb ->> 'id' = 'b6900000-0000-4000-8000-0000000000d1') THEN
+    RAISE EXCEPTION 'GUARD MISSING: credit taken off with its void left no history of it';
+  END IF;
+  PERFORM set_config('reckon.user_id', '', true);
+  RAISE NOTICE '  recorded  a credit note voided, its credit taken off with it';
+END $$;
+
+SELECT refused_by($$
+  UPDATE credit_note SET voided_on = '2026-12-13'
+   WHERE id = 'b6900000-0000-4000-8000-0000000000c1'
+$$, 'a_credit_note_stands', 'a credit note voided again');
+
+SELECT refused_by($$
+  INSERT INTO credit_application (credit_note_id, invoice_id, amount)
+  VALUES ('b6900000-0000-4000-8000-0000000000c1','b6900000-0000-4000-8000-0000000000e1', 10)
+$$, 'a_void_credit_note_gives_nothing', 'credit placed from a void credit note');
+
+-- What a void puts back can be given back again, and no more.
+SELECT refused_by($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('b6900000-0000-4000-8000-0000000000c3','CN-0692','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-14','The hour again','the-link-to-CN-0692', gen_random_uuid(),
+            'a0a0a0a0-0000-4000-8000-0000000000a1');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c3','b6900000-0000-4000-8000-0000000000f1', 45.01, 0);
+  END $x$
+$$, 'a_line_is_credited_no_more_than_it_was', 'more given back than a void put back');
+
+SELECT must_pass($$
+  DO $x$ BEGIN
+    INSERT INTO credit_note (id, number, invoice_id, issued_on, reason, public_token, client_uuid, created_by)
+    VALUES ('b6900000-0000-4000-8000-0000000000c3','CN-0692','b6900000-0000-4000-8000-0000000000e1',
+            '2026-12-14','The hour again','the-link-to-CN-0692', gen_random_uuid(),
+            'a0a0a0a0-0000-4000-8000-0000000000a1');
+    INSERT INTO credit_note_line (credit_note_id, invoice_line_id, amount, tax)
+    VALUES ('b6900000-0000-4000-8000-0000000000c3','b6900000-0000-4000-8000-0000000000f1', 45, 0);
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END $x$
+$$, 'what a void put back, given back again');
+
+SELECT refused_by($$
+  UPDATE operator SET next_credit_note_number = 0
+$$, 'operator_next_credit_note_number_check', 'a credit note numbered nothing');
+
 \echo 'All guards hold.'
