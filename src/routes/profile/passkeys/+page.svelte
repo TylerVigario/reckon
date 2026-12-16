@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
@@ -47,42 +48,19 @@
 {#if data.offer && data.available && usable}
 	<!-- Signed in from another device: a passkey for this one, offered once,
 	     as Primer's Banner with its actions. -->
-	<div class="banner info" role="status">
-		<Octicon name="info" />
-		<div class="banner-m">
-			<p class="banner-t">Make a passkey for this device</p>
-			<p class="banner-d">
-				You signed in with a passkey from another device. Make one here, and next time this one
-				signs you in by itself.
-			</p>
-			<div class="acts">
-				<button
-					type="button"
-					class="btn pri"
-					onclick={add}
-					{@attach busy(adding && 'Making a passkey')}
-				>
-					Make a passkey
-				</button>
-				<button type="button" class="btn" onclick={() => location.assign(data.next)}>
-					Not now
-				</button>
-			</div>
-		</div>
-	</div>
+	<Banner
+		title="Make a passkey for this device"
+		description="You signed in with a passkey from another device. Make one here, and next time this one signs you in by itself."
+		primaryAction={{ label: 'Make a passkey', onclick: add, working: adding && 'Making a passkey' }}
+		secondaryAction={{ label: 'Not now', onclick: () => location.assign(data.next) }}
+	/>
 {/if}
 
 {#if said}
-	<div class="banner crit" role="alert">
-		<Octicon name="alert" />
-		<div class="banner-m"><p class="banner-t">{said}</p></div>
-	</div>
+	<Banner variant="critical" title={said} />
 {/if}
 {#if form?.removed}
-	<div class="banner good" role="status">
-		<Octicon name="checkCircle" />
-		<div class="banner-m"><p class="banner-t">{form.removed} was removed.</p></div>
-	</div>
+	<Banner variant="success" title="{form.removed} was removed." />
 {/if}
 
 <section class="box" aria-labelledby="passkeys-h">
@@ -158,15 +136,11 @@
 		Passkeys aren’t set up on this server: it needs SITE_URL, the address reckon is reached at.
 	</p>
 {:else if !usable}
-	<div class="banner warn">
-		<Octicon name="alert" />
-		<div class="banner-m">
-			<p class="banner-t">Passkeys can’t be made in this browser</p>
-			<p class="banner-d">
-				If you opened reckon from an email or another app, open it in Chrome or Safari instead.
-			</p>
-		</div>
-	</div>
+	<Banner
+		variant="warning"
+		title="Passkeys can’t be made in this browser"
+		description="If you opened reckon from an email or another app, open it in Chrome or Safari instead."
+	/>
 {:else if !data.offer}
 	<div class="add">
 		<button type="button" class="btn" onclick={add} {@attach busy(adding && 'Making a passkey')}>

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { setOwner } from '#lib/owner.ts';
 	import { claimUnownedTimers } from '#lib/timers.ts';
 	import { page, updated } from '$app/state';
-	import { afterNavigate, refreshAll } from '$app/navigation';
+	import { afterNavigate, onNavigate, refreshAll } from '$app/navigation';
 	import { claimUnowned, flush } from '#lib/queue.ts';
 	import Dialog from '#lib/Dialog.svelte';
 	import { beforeSigningOut, signingOut, signOutAnyway, stay } from '#lib/sign-out.svelte.ts';
@@ -14,7 +14,8 @@
 	import type { RouteId } from '$app/types';
 	import Octicon from '#lib/Octicon.svelte';
 	import type { Octicon24Name, OcticonName } from '#lib/octicons.ts';
-	import { working } from '#lib/busy.svelte.ts';
+	import Banner from '#lib/primer/Banner.svelte';
+	import { markArriving } from '#lib/arrival.ts';
 	import { hoursBadge, zoneName } from '#lib/format.ts';
 	import { CLIENT_PAGE, LINK_PAGE } from '#lib/client-link.ts';
 	import { opens } from '#lib/access.ts';
@@ -147,6 +148,12 @@
 	// the page itself notices one. The asking fails whenever it cannot be
 	// answered -- no connection, or a worker still installing -- and that is
 	// nothing to report: the next navigation asks again.
+	// What a page shows as it arrives is read with it; what appears on it
+	// after is said (#lib/arrival). Arrived once its first effects have run:
+	// a banner drawn with the page is mounted by then.
+	onNavigate(() => markArriving(true));
+	afterNavigate(() => void tick().then(() => markArriving(false)));
+
 	afterNavigate(() => {
 		if ('serviceWorker' in navigator)
 			void navigator.serviceWorker
@@ -255,10 +262,6 @@
 	<meta name="theme-color" content={accent || '#1d6f9c'} />
 </svelte:head>
 
-<!-- What a working button is doing (#lib/busy), said for whoever can't see
-     its spinner: there from the first paint, so it is heard when it changes. -->
-<div class="sr-only" aria-live="polite">{working.said}</div>
-
 {#if !data.user || CLIENT_PAGE.test(page.url.pathname) || LINK_PAGE.test(page.url.pathname)}
 	<!-- Signed out, there is nothing to navigate to. The shell would be a header
 	     and a row of links that all bounce back to here. A client's page is the
@@ -326,19 +329,13 @@
 		<main id="main">
 			{#if elsewhere && data.user?.timezone}
 				<div class="notice">
-					<div class="banner info zone-ask" role="status">
-						<Octicon name="clock" />
-						<div class="banner-m">
-							<p class="banner-t">This device is on {zoneName(elsewhere)}</p>
-							<p class="banner-d">Your clock is {zoneName(data.user.timezone)}.</p>
-							<div class="acts">
-								<button type="button" class="btn sm pri" onclick={useHere}>
-									Use {zoneName(elsewhere)}
-								</button>
-								<button type="button" class="btn sm" onclick={keepZone}>Keep mine</button>
-							</div>
-						</div>
-					</div>
+					<Banner
+						title="This device is on {zoneName(elsewhere)}"
+						description="Your clock is {zoneName(data.user.timezone)}."
+						leadingVisual="clock"
+						primaryAction={{ label: `Use ${zoneName(elsewhere)}`, onclick: useHere }}
+						secondaryAction={{ label: 'Keep mine', onclick: keepZone }}
+					/>
 				</div>
 			{/if}
 			<!-- SvelteKit notices a new deploy on navigation, on focus and hourly.
@@ -346,17 +343,10 @@
 			     lose it. -->
 			{#if updated.current}
 				<div class="notice">
-					<div class="banner info updated" role="status">
-						<Octicon name="info" />
-						<div class="banner-m">
-							<p class="banner-t">reckon has been updated</p>
-							<div class="acts">
-								<button type="button" class="btn sm pri" onclick={() => location.reload()}>
-									Reload
-								</button>
-							</div>
-						</div>
-					</div>
+					<Banner
+						title="reckon has been updated"
+						primaryAction={{ label: 'Reload', onclick: () => location.reload() }}
+					/>
 				</div>
 			{/if}
 			{@render children()}
@@ -518,11 +508,6 @@
 	   Primer's Banner, over the screen. */
 	.notice {
 		padding: var(--base-size-8) var(--pad) 0;
-	}
-	.notice .acts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--base-size-8);
 	}
 
 	/* THE TAB BAR. Sticky in the page's flow rather than fixed over it. A fixed

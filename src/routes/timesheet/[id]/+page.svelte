@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -6,7 +7,6 @@
 	import Dialog from '#lib/Dialog.svelte';
 	import EntryForm from '#lib/EntryForm.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import type { EntryFields, EntrySeed } from '#lib/entry-form.ts';
 	import { withPart, type EntryPart } from '#lib/entry-merge.ts';
 	import { addAgain } from '#lib/entry-changes.ts';
@@ -316,13 +316,6 @@
 
 <OfflineBanner asOf={data.as_of} {waiting} />
 
-{#snippet note(tone: 'info' | 'warn' | 'crit', text: string)}
-	<div class="banner {tone === 'info' ? '' : tone}" role={tone === 'crit' ? 'alert' : 'status'}>
-		<Octicon name={tone === 'info' ? 'info' : 'alert'} />
-		<div class="banner-m"><p class="banner-t">{text}</p></div>
-	</div>
-{/snippet}
-
 <!-- The entry as it stands, where it is not opened to change. -->
 {#snippet entry()}
 	<section class="box" aria-labelledby="entry-h">
@@ -337,64 +330,56 @@
 {/snippet}
 
 <div class="pad">
-	{#if why}{@render note('crit', why)}{/if}
+	{#if why}<Banner variant="critical" title={why} />{/if}
 
 	{#if data.onDraft && !data.paidTo.length}
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t">
-					On draft
-					<a href={resolve('/invoices/[id]', { id: data.onDraft.invoice })}>
-						{data.onDraft.number}
-					</a>. Its line there follows what is changed here.
-				</p>
-			</div>
-		</div>
+		{@const onDraft = data.onDraft}
+		<Banner>
+			{#snippet title()}
+				On draft
+				<a href={resolve('/invoices/[id]', { id: onDraft.invoice })}>{onDraft.number}</a>. Its line
+				there follows what is changed here.
+			{/snippet}
+		</Banner>
 	{:else if e.kept_off && e.billable && !data.used}
-		{@render note(
-			'info',
-			field
+		<Banner
+			title={field
 				? 'Taken off a draft. It waits on Unbilled until someone with Full puts it back on.'
-				: 'Taken off a draft. It waits on Unbilled until someone puts it back on.'
-		)}
+				: 'Taken off a draft. It waits on Unbilled until someone puts it back on.'}
+		/>
 	{/if}
 
 	{#if data.used}
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t">
-					This hour is on invoice
-					<a href={resolve('/invoices/[id]', { id: data.used.invoice })}>{data.used.number}</a>, so
-					it stays as it was billed. Credit the invoice to correct it.
-				</p>
-			</div>
-		</div>
+		{@const used = data.used}
+		<Banner>
+			{#snippet title()}
+				This hour is on invoice
+				<a href={resolve('/invoices/[id]', { id: used.invoice })}>{used.number}</a>, so it stays as
+				it was billed. Credit the invoice to correct it.
+			{/snippet}
+		</Banner>
 		{@render entry()}
 	{:else if data.paidTo.length}
-		{@render note(
-			'info',
-			`This hour is in ${data.paidTo.length === 1 ? 'a payment' : 'payments'} to ${names(data.paidTo)}, so it stays as it was paid. A correction goes on their next payment.`
-		)}
+		<Banner
+			title={`This hour is in ${data.paidTo.length === 1 ? 'a payment' : 'payments'} to ${names(data.paidTo)}, so it stays as it was paid. A correction goes on their next payment.`}
+		/>
 		{@render entry()}
 	{:else if !data.mayChange}
-		{@render note(
-			'info',
-			`Entered by ${e.entered_by}. Whoever entered it, or someone with Full, changes it.`
-		)}
+		<Banner
+			title={`Entered by ${e.entered_by}. Whoever entered it, or someone with Full, changes it.`}
+		/>
 		{@render entry()}
 	{:else if !ready}
 		<p class="note">Reading this phone…</p>
 	{:else if collided && mine}
-		{@render note(
-			'warn',
-			`${collided.by ?? 'Someone'} changed this entry${collided.at ? ` at ${at(collided.at)}` : ''} while your change waited on this phone. ${
+		<Banner
+			variant="warning"
+			title={`${collided.by ?? 'Someone'} changed this entry${collided.at ? ` at ${at(collided.at)}` : ''} while your change waited on this phone. ${
 				Object.keys(collided.from).length
 					? `${Object.keys(collided.from).length === 1 ? 'One part' : `${Object.keys(collided.from).length} parts`} merged on ${Object.keys(collided.from).length === 1 ? 'its' : 'their'} own; `
 					: ''
-			}${collided.collided.length === 1 ? 'one needs a choice' : `${collided.collided.length} need a choice`}. Until it is made, your change waits on this phone.`
-		)}
+			}${collided.collided.length === 1 ? 'one needs a choice' : `${collided.collided.length} need a choice`}. Until it is made, your change waits on this phone.`}
+		/>
 		{#each Object.entries(collided.from) as [p, side] (p)}
 			{@const part = p as EntryPart}
 			<section class="box" aria-label={PART[part]}>
@@ -448,25 +433,25 @@
 			<a class="btn" href={time}>Later</a>
 		</div>
 	{:else if conflict?.what === 'removed' && mine}
-		{@render note(
-			'warn',
-			`${conflict.by ?? 'Someone'} removed this entry at ${at(conflict.at)}, while your change waited on this phone.`
-		)}
+		<Banner
+			variant="warning"
+			title={`${conflict.by ?? 'Someone'} removed this entry at ${at(conflict.at)}, while your change waited on this phone.`}
+		/>
 		<div class="acts">
 			<button class="btn pri" onclick={again}>Add it again, with your change</button>
 			<button class="btn" onclick={() => letGo(true)}>Let the change go</button>
 		</div>
 	{:else if conflict?.what === 'changed' && mine}
-		{@render note(
-			'warn',
-			`${conflict.by ?? 'Someone'} changed this entry${conflict.at ? ` at ${at(conflict.at)}` : ''}, after it was removed on this phone.`
-		)}
+		<Banner
+			variant="warning"
+			title={`${conflict.by ?? 'Someone'} changed this entry${conflict.at ? ` at ${at(conflict.at)}` : ''}, after it was removed on this phone.`}
+		/>
 		<div class="acts">
 			<button class="btn danger" onclick={removeAnyway}>Remove it anyway</button>
 			<button class="btn" onclick={() => letGo()}>Keep it</button>
 		</div>
 	{:else if mine?.change.act === 'remove' && !mine.refused}
-		{@render note('info', 'Removed on this phone: it goes when it reaches the server.')}
+		<Banner title="Removed on this phone: it goes when it reaches the server." />
 		{@render entry()}
 		<div class="acts">
 			<button class="btn" onclick={() => letGo()}>Keep it after all</button>
@@ -483,12 +468,12 @@
 			>
 				{#snippet above()}
 					{#if mine?.refused}
-						{@render note(
-							'crit',
-							`Refused: ${mine.refused.detail} Your change is kept on this phone until it is fixed or let go.`
-						)}
+						<Banner
+							variant="critical"
+							title={`Refused: ${mine.refused.detail} Your change is kept on this phone until it is fixed or let go.`}
+						/>
 					{:else if mine}
-						{@render note('info', 'A change made on this phone waits to send.')}
+						<Banner title="A change made on this phone waits to send." />
 					{/if}
 				{/snippet}
 				{#snippet below()}

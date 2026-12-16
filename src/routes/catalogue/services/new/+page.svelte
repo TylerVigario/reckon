@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -109,17 +110,13 @@
 <div class="pad">
 	<OfflineBanner asOf={data.as_of} />
 	{#if waiting}
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t">{name} is on this phone, waiting to send</p>
-				<p class="banner-d">
-					It can be timed, entered and driven under now; what uses it waits for it.
-					<a href={resolve('/timesheet/start')}>Start a timer</a> ·
-					<a href={resolve('/timesheet/manual')}>Add past work</a>
-				</p>
-			</div>
-		</div>
+		<Banner title="{name} is on this phone, waiting to send">
+			{#snippet description()}
+				It can be timed, entered and driven under now; what uses it waits for it.
+				<a href={resolve('/timesheet/start')}>Start a timer</a> ·
+				<a href={resolve('/timesheet/manual')}>Add past work</a>
+			{/snippet}
+		</Banner>
 	{:else}
 		<form class="box" onsubmit={create} novalidate>
 			<div class="box-row form">

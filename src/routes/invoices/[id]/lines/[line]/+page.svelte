@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import Top from '#lib/Top.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import {
 		discardChange,
 		enqueueChange,
@@ -307,25 +307,18 @@
 
 <OfflineBanner asOf={data.as_of} {waiting} />
 
-{#snippet note(tone: 'warn' | 'crit', text: string)}
-	<div class="banner {tone}" role={tone === 'crit' ? 'alert' : 'status'}>
-		<Octicon name="alert" />
-		<div class="banner-m"><p class="banner-t why">{text}</p></div>
-	</div>
-{/snippet}
-
 <div class="pad">
-	{#if why}{@render note('crit', why)}{/if}
+	{#if why}<Banner variant="critical" title={why} />{/if}
 
 	{#if collided && mine}
-		{@render note(
-			'warn',
-			`${collided.by ?? 'Someone'} changed this line${collided.at ? ` at ${when(collided.at)}` : ''} while this phone was offline. ${
+		<Banner
+			variant="warning"
+			title={`${collided.by ?? 'Someone'} changed this line${collided.at ? ` at ${when(collided.at)}` : ''} while this phone was offline. ${
 				Object.keys(collided.from).length
 					? `${Object.keys(collided.from).length === 1 ? 'One field' : `${Object.keys(collided.from).length} fields`} merged on ${Object.keys(collided.from).length === 1 ? 'its' : 'their'} own; `
 					: ''
-			}${Object.keys(collided.fields).length === 1 ? 'one needs a choice' : `${Object.keys(collided.fields).length} need a choice`}. Until it is made, your change waits on this phone.`
-		)}
+			}${Object.keys(collided.fields).length === 1 ? 'one needs a choice' : `${Object.keys(collided.fields).length} need a choice`}. Until it is made, your change waits on this phone.`}
+		/>
 		{#each Object.entries(collided.from) as [f, side] (f)}
 			<section class="box" aria-label={LABEL[f] ?? f}>
 				<div class="box-h">
@@ -388,31 +381,26 @@
 			<a class="btn" href={back}>Later</a>
 		</div>
 	{:else if conflict?.what === 'changed' && mine}
-		{@render note(
-			'warn',
-			`${conflict.by ?? 'Someone'} changed this line${conflict.at ? ` at ${when(conflict.at)}` : ''}, after it was taken off on this phone.`
-		)}
+		<Banner
+			variant="warning"
+			title={`${conflict.by ?? 'Someone'} changed this line${conflict.at ? ` at ${when(conflict.at)}` : ''}, after it was taken off on this phone.`}
+		/>
 		<div class="acts">
 			<button class="btn danger" onclick={offAnyway}>Take it off anyway</button>
 			<button class="btn" onclick={letGo}>Keep it</button>
 		</div>
 	{:else if mine?.refused}
-		{@render note(
-			'crit',
-			`Refused: ${mine.refused.detail} Your change is kept on this phone until it is fixed or let go.`
-		)}
+		<Banner
+			variant="critical"
+			title={`Refused: ${mine.refused.detail} Your change is kept on this phone until it is fixed or let go.`}
+		/>
 		<div class="acts"><button class="btn" onclick={letGo}>Let the change go</button></div>
 	{:else if mine}
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t waits">
-					{mine.change.act === 'remove'
-						? 'Taken off on this phone: it goes from the draft when it reaches the server.'
-						: 'A change made on this phone waits to send.'}
-				</p>
-			</div>
-		</div>
+		<Banner
+			title={mine.change.act === 'remove'
+				? 'Taken off on this phone: it goes from the draft when it reaches the server.'
+				: 'A change made on this phone waits to send.'}
+		/>
 	{/if}
 
 	{#if l.receipt_type}

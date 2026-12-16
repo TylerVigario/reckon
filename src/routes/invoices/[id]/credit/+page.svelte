@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -231,10 +232,7 @@
 		</section>
 
 		{#if why}
-			<div class="banner crit" role="alert">
-				<Octicon name="alert" />
-				<div class="banner-m"><p class="banner-t">{why}</p></div>
-			</div>
+			<Banner variant="critical" title={why} />
 		{/if}
 		<div class="acts">
 			<button

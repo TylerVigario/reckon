@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import { day } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { readProblem } from '#lib/json.ts';
@@ -140,28 +140,20 @@
 	</section>
 
 	{#if held}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t why bad">
-					{held === 1 ? 'Something' : `${held} things`} added or changed on this phone {held === 1
-						? 'has'
-						: 'have'} not reached the server. Send it once {held === 1 ? 'it has' : 'they have'}, so
-					nothing is left off.
-				</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="{held === 1 ? 'Something' : `${held} things`} added or changed on this phone {held ===
+			1
+				? 'has'
+				: 'have'} not reached the server. Send it once {held === 1
+				? 'it has'
+				: 'they have'}, so nothing is left off."
+		/>
 	{:else if !online}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t why bad">Sending needs a connection.</p></div>
-		</div>
+		<Banner variant="warning" title="Sending needs a connection." />
 	{/if}
 	{#if why}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t why bad">{why}</p></div>
-		</div>
+		<Banner variant="critical" title={why} />
 	{/if}
 	<div class="acts">
 		<button

@@ -43,7 +43,12 @@ export default defineConfig({
 				directives: {
 					'default-src': ['self'],
 					'script-src': ['self', 'https://maps.googleapis.com'],
-					'style-src': ['self'],
+					// And Primer's live region (#lib/primer/live-region), which
+					// hides itself with a stylesheet of its own, in its shadow
+					// root: that stylesheet by its hash, as with the announcer's
+					// attribute below, and checked against the version installed
+					// the same way.
+					'style-src': ['self', 'sha256-DTxLo/p0U68OvQ0C/ZBm32x0lyr7xl7Dd6LHwBsg7sc='],
 					// No style attribute is admitted but one: SvelteKit's route
 					// announcer, which hides itself with one and would otherwise
 					// show its text after every client-side navigation

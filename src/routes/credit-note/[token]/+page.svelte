@@ -1,7 +1,7 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { dated } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
-	import Octicon from '#lib/Octicon.svelte';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
@@ -41,13 +41,11 @@
 	</div>
 
 	{#if data.voided}
-		<div class="banner warn">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">This credit note was voided</p>
-				<p class="banner-d">Nothing is credited by it.</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="This credit note was voided"
+			description="Nothing is credited by it."
+		/>
 	{:else}
 		<section class="box" aria-label="What it gives back">
 			{#each data.lines as l, k (k)}

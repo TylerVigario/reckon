@@ -1,3 +1,4 @@
+import { announce } from '@primer/live-region-element';
 import type { Attachment } from 'svelte/attachments';
 
 /**
@@ -8,15 +9,15 @@ import type { Attachment } from 'svelte/attachments';
  * accessibility). So it keeps its focus and its place, a spinner stands where
  * its label was (#lib/primer.css), a second press does nothing -- the press is
  * refused before anything else hears it, Enter in a field included, since that
- * presses the form's button -- and what it is doing is said, once, in the live
- * region the root layout keeps from the first paint: "Include a visually
+ * presses the form's button -- and what it is doing is said, once, politely,
+ * through Primer's live region (#lib/primer/live-region): "Include a visually
  * hidden, ARIA live region (using aria-live="polite") message like "Saving
- * profile"". The message is there only while the button works.
+ * profile"". From a dialog, it is said from the dialog, the rest of the page
+ * being hidden from a screen reader while one is open. A button not shown --
+ * the second of a Banner's, drawn for the other layout -- says nothing.
  *
  *     <button class="btn pri" {@attach busy(saving && 'Saving the entry')}>Save</button>
  */
-export const working = $state({ said: '' });
-
 export function busy(said: string | false | null | undefined): Attachment<HTMLElement> {
 	return (node) => {
 		if (!said) return;
@@ -27,12 +28,11 @@ export function busy(said: string | false | null | undefined): Attachment<HTMLEl
 		node.setAttribute('aria-disabled', 'true');
 		node.dataset.loading = 'true';
 		node.addEventListener('click', refuse, true);
-		working.said = said;
+		if (node.checkVisibility()) void announce(said, { politeness: 'polite', from: node });
 		return () => {
 			node.removeAttribute('aria-disabled');
 			delete node.dataset.loading;
 			node.removeEventListener('click', refuse, true);
-			if (working.said === said) working.said = '';
 		};
 	};
 }

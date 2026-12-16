@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { ACCESS, ACCESS_WORDS, type Access } from '#lib/access.ts';
@@ -56,7 +57,7 @@
 	let again = $state<'POST' | 'DELETE' | null>(null);
 	let askError = $state('');
 
-	type Said = { title: string; detail: string; tone: 'good' | 'crit' };
+	type Said = { title: string; detail: string; variant: 'success' | 'critical' };
 	let said = $state<Said | null>(null);
 
 	/** One field, sent: null once it saved, or what is wrong. */
@@ -110,7 +111,7 @@
 	const changeSaid = (to: string, until: string, was: string): Said => ({
 		title: `Confirmation link sent to ${to}`,
 		detail: `${isMe ? 'You keep' : `${first} keeps`} signing in with ${was} until ${isMe ? 'you' : 'they'} use it, once, by ${at(until)}. We told ${was} that you asked.`,
-		tone: 'good'
+		variant: 'success'
 	});
 
 	/**
@@ -150,7 +151,7 @@
 				detail: problem
 					? (problem.errors?.change ?? problem.detail ?? 'Nothing changed.')
 					: 'Nothing changed — no connection.',
-				tone: 'crit'
+				variant: 'critical'
 			};
 			return;
 		}
@@ -159,13 +160,13 @@
 			said = {
 				title: `Confirmation link sent again to ${to}`,
 				detail: `It works once, until ${at(until)}. The one sent before no longer works.`,
-				tone: 'good'
+				variant: 'success'
 			};
 		} else
 			said = {
 				title: 'Email change cancelled',
 				detail: `${isMe ? 'You still sign' : `${first} still signs`} in with ${p.email}. The link sent to ${to} no longer works.`,
-				tone: 'good'
+				variant: 'success'
 			};
 		await refreshAll();
 	}
@@ -322,16 +323,12 @@
 {/snippet}
 
 {#if said}
-	<div class="banner {said.tone}" role="status">
-		<Octicon name={said.tone === 'good' ? 'checkCircle' : 'alert'} />
-		<div class="banner-m">
-			<p class="banner-t">{said.title}</p>
-			<p class="banner-d">{said.detail}</p>
-		</div>
-		<button type="button" class="ib" aria-label="Dismiss" onclick={() => (said = null)}>
-			<Octicon name="x" />
-		</button>
-	</div>
+	<Banner
+		variant={said.variant}
+		title={said.title}
+		description={said.detail}
+		onDismiss={() => (said = null)}
+	/>
 {/if}
 
 <section class="box" aria-labelledby="details-h">

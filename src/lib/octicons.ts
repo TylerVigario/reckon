@@ -10,7 +10,6 @@ import arrowLeft from '@primer/octicons/build/svg/arrow-left-16.svg?raw';
 import check from '@primer/octicons/build/svg/check-16.svg?raw';
 import checkCircle from '@primer/octicons/build/svg/check-circle-16.svg?raw';
 import clock from '@primer/octicons/build/svg/clock-16.svg?raw';
-import cloudOffline from '@primer/octicons/build/svg/cloud-offline-16.svg?raw';
 import copy from '@primer/octicons/build/svg/copy-16.svg?raw';
 import creditCard from '@primer/octicons/build/svg/credit-card-16.svg?raw';
 import file from '@primer/octicons/build/svg/file-16.svg?raw';
@@ -26,6 +25,7 @@ import pencil from '@primer/octicons/build/svg/pencil-16.svg?raw';
 import people from '@primer/octicons/build/svg/people-16.svg?raw';
 import person from '@primer/octicons/build/svg/person-16.svg?raw';
 import signOut from '@primer/octicons/build/svg/sign-out-16.svg?raw';
+import stop from '@primer/octicons/build/svg/stop-16.svg?raw';
 import upload from '@primer/octicons/build/svg/upload-16.svg?raw';
 import x from '@primer/octicons/build/svg/x-16.svg?raw';
 import apps24 from '@primer/octicons/build/svg/apps-24.svg?raw';
@@ -59,7 +59,7 @@ export const OCTICON = {
 	creditCard: paths(creditCard),
 	person: paths(person),
 	signOut: paths(signOut),
-	cloudOffline: paths(cloudOffline),
+	stop: paths(stop),
 	upload: paths(upload)
 };
 

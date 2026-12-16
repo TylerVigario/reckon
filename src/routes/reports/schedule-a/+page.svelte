@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { Decimal } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
 	import Top from '#lib/Top.svelte';
@@ -9,7 +10,6 @@
 	import { money } from '#lib/money.svelte.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import Octicon from '#lib/Octicon.svelte';
 
 	/**
 	 * Schedule A for the filing year, seen two ways (#lib/Segmented): the
@@ -69,15 +69,11 @@
 
 <div class="pad">
 	{#if !data.fy}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">Schedule A needs the filing year</p>
-				<p class="banner-d">
-					Set the month the filing year ends in, on <a href={resolve('/settings/tax')}>Tax</a>.
-				</p>
-			</div>
-		</div>
+		<Banner variant="warning" title="Schedule A needs the filing year">
+			{#snippet description()}
+				Set the month the filing year ends in, on <a href={resolve('/settings/tax')}>Tax</a>.
+			{/snippet}
+		</Banner>
 	{:else}
 		<Segmented
 			label="Schedule A, seen"

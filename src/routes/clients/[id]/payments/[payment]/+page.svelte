@@ -1,8 +1,8 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import { clock, dated, datedAt, names } from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { money } from '#lib/money.svelte.ts';
@@ -68,10 +68,7 @@
 
 <div class="pad">
 	{#if problem}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{problem}</p></div>
-		</div>
+		<Banner variant="critical" title={problem} />
 	{/if}
 
 	<section class="box" aria-labelledby="placed-h">

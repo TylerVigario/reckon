@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { secondsAsHours, zoneName } from '#lib/format.ts';
 	import type { EntryChoices, EntryFields, EntrySeed } from '#lib/entry-form.ts';
 	import { tick, untrack, type Snippet } from 'svelte';
@@ -210,10 +211,7 @@
 {@render above?.()}
 
 {#if why}
-	<div class="banner crit" role="alert">
-		<Octicon name="alert" />
-		<div class="banner-m"><p class="banner-t">{why}</p></div>
-	</div>
+	<Banner variant="critical" title={why} />
 {/if}
 
 <form class="box form" novalidate onsubmit={save} bind:this={form}>

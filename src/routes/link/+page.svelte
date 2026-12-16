@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { deserialize } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -10,7 +11,6 @@
 	} from '@simplewebauthn/browser';
 	import { authClient, passkeysWork } from '#lib/auth-client.ts';
 	import Authentication from '#lib/Authentication.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import type { PageProps } from './$types';
 	import { busy } from '#lib/busy.svelte.ts';
 
@@ -141,16 +141,11 @@
 {#if view.at === 'reading'}
 	<Authentication title="Reading your link…" role="status">
 		<noscript>
-			<div class="banner warn">
-				<Octicon name="alert" />
-				<div class="banner-m">
-					<p class="banner-t">This page needs JavaScript</p>
-					<p class="banner-d">
-						The code in your link stays in the browser, and the page reads it there. Turn JavaScript
-						on for this page, then open the link again.
-					</p>
-				</div>
-			</div>
+			<Banner
+				variant="warning"
+				title="This page needs JavaScript"
+				description="The code in your link stays in the browser, and the page reads it there. Turn JavaScript on for this page, then open the link again."
+			/>
 		</noscript>
 	</Authentication>
 {:else if view.at === 'make'}
@@ -164,22 +159,14 @@
 				: `For ${view.email}. This phone or computer keeps it, and making it signs you out everywhere else.`}
 		</p>
 		{#if unmade}
-			<div class="banner crit" role="alert">
-				<Octicon name="alert" />
-				<div class="banner-m"><p class="banner-t">{unmade}</p></div>
-			</div>
+			<Banner variant="critical" title={unmade} />
 		{/if}
 		{#if !passkeysWork()}
-			<div class="banner warn">
-				<Octicon name="alert" />
-				<div class="banner-m">
-					<p class="banner-t">Passkeys can’t be made in this browser</p>
-					<p class="banner-d">
-						If you opened this link from an email or another app, open it in Chrome or Safari
-						instead.
-					</p>
-				</div>
-			</div>
+			<Banner
+				variant="warning"
+				title="Passkeys can’t be made in this browser"
+				description="If you opened this link from an email or another app, open it in Chrome or Safari instead."
+			/>
 		{:else}
 			{#if other}
 				<p class="muted">{other.name} is signed in in this browser, and is signed out first.</p>

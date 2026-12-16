@@ -1,10 +1,10 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { authClient, autofillWorks, passkeysWork } from '#lib/auth-client.ts';
 	import { safeNext } from '#lib/safe-next.ts';
 	import Authentication from '#lib/Authentication.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import type { PageProps } from './$types';
 	import { busy } from '#lib/busy.svelte.ts';
 	let { data }: PageProps = $props();
@@ -68,10 +68,7 @@
 
 <Authentication title="Sign in to {business}">
 	{#if said}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{said}</p></div>
-		</div>
+		<Banner variant="critical" title={said} />
 	{/if}
 	{#if usable}
 		<!-- Enter in the email field opens the passkey dialog, as the button does:
@@ -92,15 +89,11 @@
 		</form>
 	{:else}
 		<!-- Nothing here can be done without one, so there is no form to fill. -->
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">Passkeys can’t be used in this browser</p>
-				<p class="banner-d">
-					If you opened reckon from an email or another app, open it in Chrome or Safari instead.
-				</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="Passkeys can’t be used in this browser"
+			description="If you opened reckon from an email or another app, open it in Chrome or Safari instead."
+		/>
 	{/if}
 	{#snippet footer()}
 		<p>Can’t sign in? Contact {data.contact}.</p>

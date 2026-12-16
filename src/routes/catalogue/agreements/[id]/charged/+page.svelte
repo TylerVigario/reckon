@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Octicon from '#lib/Octicon.svelte';
+	import Banner from '#lib/primer/Banner.svelte';
 	import { dated, periodSaid } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { readProblem } from '#lib/json.ts';
@@ -50,22 +50,16 @@
 </script>
 
 {#if data.why && data.due.length}
-	<div class="banner warn" role="status">
-		<Octicon name="alert" />
-		<div class="banner-m">
-			<p class="banner-t">
-				{periodSaid(data.due[0])}{data.due.length > 1 ? ` and ${data.due.length - 1} more` : ''} began
-				and {data.due.length > 1 ? 'are' : 'is'} not charged.
-			</p>
-			<p>{data.why}</p>
-		</div>
-	</div>
+	<Banner
+		variant="warning"
+		title="{periodSaid(data.due[0])}{data.due.length > 1
+			? ` and ${data.due.length - 1} more`
+			: ''} began and {data.due.length > 1 ? 'are' : 'is'} not charged."
+		description={data.why}
+	/>
 {/if}
 {#if problem}
-	<div class="banner crit" role="alert">
-		<Octicon name="alert" />
-		<div class="banner-m"><p class="banner-t">{problem}</p></div>
-	</div>
+	<Banner variant="critical" title={problem} />
 {/if}
 
 <section class="box" aria-labelledby="charged-h">

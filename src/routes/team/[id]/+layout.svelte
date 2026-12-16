@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
@@ -52,11 +53,11 @@
 	let working = $state(false);
 	let askError = $state('');
 
-	type Said = { title: string; detail: string; tone: 'good' | 'crit' };
+	type Said = { title: string; detail: string; variant: 'success' | 'critical' };
 	const invitedSaid = (to: string, until: string): Said => ({
 		title: `Invitation sent to ${to}`,
 		detail: `${data.person.name.split(/\s+/)[0]} makes their passkey with the link in it. It works once, until ${at(until)}. If it doesn’t reach them, send it again from the menu.`,
-		tone: 'good'
+		variant: 'success'
 	});
 	// Someone just added arrives with word that their invitation went (team/new).
 	let said = $state<Said | null>(
@@ -102,17 +103,17 @@
 		working = false;
 		asking = null;
 		said = why
-			? { title: active ? 'Not reactivated' : 'Not deactivated', detail: why, tone: 'crit' }
+			? { title: active ? 'Not reactivated' : 'Not deactivated', detail: why, variant: 'critical' }
 			: active
 				? {
 						title: `${p.name} reactivated`,
 						detail: `${first} can sign in again, and is offered work.`,
-						tone: 'good'
+						variant: 'success'
 					}
 				: {
 						title: `${p.name} deactivated`,
 						detail: `${first} is signed out and can’t sign in. Their time, trips and pay are kept.`,
-						tone: 'good'
+						variant: 'success'
 					};
 	}
 
@@ -142,7 +143,7 @@
 			said = {
 				title: what === 'link' ? 'New link not sent' : 'Invitation not sent',
 				detail: why,
-				tone: 'crit'
+				variant: 'critical'
 			};
 			return;
 		}
@@ -164,7 +165,7 @@
 									? 'The passkeys they have still work.'
 									: ''
 						}`.trim(),
-						tone: 'good'
+						variant: 'success'
 					};
 		await refreshAll();
 	}
@@ -187,7 +188,7 @@
 		said = {
 			title: `${first}’s passkeys are ended`,
 			detail: `They’re signed out everywhere, and we emailed ${p.email} to say so. To let them sign in again, send them a new link.`,
-			tone: 'good'
+			variant: 'success'
 		};
 		await refreshAll();
 	}
@@ -335,16 +336,12 @@
 	</RecordHead>
 
 	{#if said}
-		<div class="banner {said.tone}" role="status">
-			<Octicon name={said.tone === 'good' ? 'checkCircle' : 'alert'} />
-			<div class="banner-m">
-				<p class="banner-t">{said.title}</p>
-				<p class="banner-d">{said.detail}</p>
-			</div>
-			<button type="button" class="ib" aria-label="Dismiss" onclick={() => (said = null)}>
-				<Octicon name="x" />
-			</button>
-		</div>
+		<Banner
+			variant={said.variant}
+			title={said.title}
+			description={said.detail}
+			onDismiss={() => (said = null)}
+		/>
 	{/if}
 
 	{@render children()}

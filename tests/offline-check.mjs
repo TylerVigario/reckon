@@ -328,8 +328,11 @@ const lineHref = (/** @type {string} */ name) =>
 		);
 		return a ? a.getAttribute('href') : null;
 	}, name);
+/** What the banner across the screen says: offline, and what waits to send. */
 const banner = () =>
-	evaluate(`document.querySelector('.offline')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''`);
+	evaluate(
+		`document.querySelector('[data-component="Banner"][data-flush]')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''`
+	);
 const text = () => evaluate(`document.body.textContent.replace(/\\s+/g, ' ')`);
 
 if (phase === 'online') {
@@ -1482,7 +1485,7 @@ if (phase === 'back') {
 		'the raceway shows on it as not added, with the reason'
 	);
 	await run((/** @type {string} */ number) => {
-		const a = [...document.querySelectorAll('.why a')].find(
+		const a = [...document.querySelectorAll('[data-component="Banner.Title"] a')].find(
 			(x) => x.textContent?.trim() === number
 		);
 		/** @type {HTMLElement | undefined} */ (a)?.click();
@@ -1531,7 +1534,7 @@ if (phase === 'back') {
 			path: location.pathname,
 			heading: document.querySelector('h1')?.textContent?.trim() ?? '',
 			qty: document.querySelector('#l-qty')?.value ?? '',
-			why: [...document.querySelectorAll('.why')].map((w) => w.textContent.replace(/\\s+/g, ' ').trim())
+			why: [...document.querySelectorAll('[data-component="Banner"]:not([data-flush]) [data-component="Banner.Title"]')].map((w) => w.textContent.replace(/\\s+/g, ' ').trim())
 		})`);
 	};
 	const fixes = [await fixOpens()];

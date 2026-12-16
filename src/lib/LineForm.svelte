@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -681,34 +682,23 @@
 
 <div class="pad">
 	{#if fixing?.refused}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t why">
-					Refused: {fixing.refused.detail} Fix it and add it again, or discard it from {data.draft
-						.gone
-						? 'Invoices'
-						: 'the draft'}.
-				</p>
-			</div>
-		</div>
+		<Banner
+			variant="critical"
+			title="Refused: {fixing.refused.detail} Fix it and add it again, or discard it from {data
+				.draft.gone
+				? 'Invoices'
+				: 'the draft'}."
+		/>
 	{/if}
 	{#if data.draft.gone}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t why">
-					{data.draft.number ?? 'The draft it was for'} has gone out, so this goes on {data.draft
-						.who}’s next draft when it reaches the server.
-				</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="{data.draft.number ?? 'The draft it was for'} has gone out, so this goes on {data.draft
+				.who}’s next draft when it reaches the server."
+		/>
 	{/if}
 	{#if why}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t why">{why}</p></div>
-		</div>
+		<Banner variant="critical" title={why} />
 	{/if}
 	<form class="box form" onsubmit={save}>
 		<div class="box-row fields">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -229,10 +230,7 @@
 
 <div class="pad">
 	{#if why}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{why}</p></div>
-		</div>
+		<Banner variant="critical" title={why} />
 	{/if}
 
 	{#if notSaved.length || stuck.length}

@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import Detail from '#lib/Detail.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import { parsePersonField } from '#lib/people-fields.ts';
 	import { parseDeviceField } from '#lib/device-fields.ts';
 	import { clock, clockSample, datedAt, weekdayName, zoneName } from '#lib/format.ts';
@@ -18,7 +18,6 @@
 		weekStartOf
 	} from '#lib/locales.ts';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	let { data, form }: PageProps = $props();
 
@@ -93,22 +92,14 @@
 </script>
 
 {#if offer}
-	<div class="banner" role="status">
-		<Octicon name="info" />
-		<div class="banner-m">
-			<p class="banner-t">Your browser is set to {localeName(offer)}</p>
-			<p class="banner-d">
-				<button
-					type="button"
-					class="btn sm"
-					onclick={takeBrowser}
-					{@attach busy(taking && `Using ${localeName(offer)}`)}
-				>
-					Use {localeName(offer)}
-				</button>
-			</p>
-		</div>
-	</div>
+	<Banner
+		title="Your browser is set to {localeName(offer)}"
+		primaryAction={{
+			label: `Use ${localeName(offer)}`,
+			onclick: takeBrowser,
+			working: taking && `Using ${localeName(offer)}`
+		}}
+	/>
 {/if}
 
 <section class="box" aria-labelledby="dates-h">

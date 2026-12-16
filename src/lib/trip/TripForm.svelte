@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import { tick, untrack } from 'svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -599,10 +600,7 @@
 	<OfflineBanner asOf={data.as_of} {waiting} />
 	<form class="pad" novalidate onsubmit={save} bind:this={tripForm}>
 		{#if why}
-			<div class="banner crit" role="alert">
-				<Octicon name="alert" />
-				<div class="banner-m"><p class="banner-t">{why}</p></div>
-			</div>
+			<Banner variant="critical" title={why} />
 		{/if}
 
 		<section class="box" aria-label="The drive">

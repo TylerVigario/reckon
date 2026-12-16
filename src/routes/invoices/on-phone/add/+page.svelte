@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import LineForm from '#lib/LineForm.svelte';
 	import Top from '#lib/Top.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import { findDraft, findLine } from '#lib/queue.ts';
 	import type { ResolvedPathname } from '$app/types';
 	import type { PageProps } from './$types';
@@ -61,13 +61,10 @@
 {:else if found === null}
 	<Top title="Add a line" back={resolve('/invoices')} backLabel="Invoices" />
 	<div class="pad">
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t why">
-					{fix ? 'That line' : 'That draft'} is not on this phone. It may have reached the server already.
-				</p>
-			</div>
-		</div>
+		<Banner
+			title="{fix
+				? 'That line'
+				: 'That draft'} is not on this phone. It may have reached the server already."
+		/>
 	</div>
 {/if}

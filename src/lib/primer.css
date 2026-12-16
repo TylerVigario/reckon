@@ -693,63 +693,6 @@ select.ti {
 	outline-offset: -2px;
 }
 
-/* Primer's Banner: what happened, for a page that didn't reload to say so. */
-.banner {
-	display: flex;
-	gap: var(--base-size-12);
-	padding: var(--base-size-16);
-	color: var(--fgColor-default);
-	background: var(--bgColor-muted);
-	border: 1px solid var(--borderColor-default);
-	border-radius: var(--borderRadius-medium);
-}
-.banner.good {
-	background: var(--bgColor-success-muted);
-	border-color: var(--borderColor-success-emphasis);
-}
-.banner > svg {
-	margin-top: 1px;
-}
-.banner.good > svg {
-	color: var(--fgColor-success);
-}
-.banner.info {
-	background: var(--bgColor-accent-muted);
-	border-color: var(--borderColor-accent-muted);
-}
-.banner.info > svg {
-	color: var(--fgColor-accent);
-}
-.banner.warn {
-	background: var(--bgColor-attention-muted);
-	border-color: var(--borderColor-attention-emphasis);
-}
-.banner.warn > svg {
-	color: var(--fgColor-attention);
-}
-.banner.crit {
-	background: var(--bgColor-danger-muted);
-	border-color: var(--borderColor-danger-emphasis);
-}
-.banner.crit > svg {
-	color: var(--fgColor-danger);
-}
-.banner-m {
-	flex: 1 1 auto;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: var(--base-size-8);
-}
-.banner-t {
-	margin: 0;
-	font-weight: var(--base-text-weight-semibold);
-}
-.banner-d {
-	margin: 0;
-	color: var(--fgColor-muted);
-}
-
 /* A secret shown once, beside the button that copies it. */
 .secret {
 	display: flex;

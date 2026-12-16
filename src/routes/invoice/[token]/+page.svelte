@@ -1,7 +1,7 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { dated, day, percent, periodSaid, quantity } from '#lib/format.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
-	import Octicon from '#lib/Octicon.svelte';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
@@ -41,13 +41,11 @@
 	</div>
 
 	{#if data.voided}
-		<div class="banner warn">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">This invoice was voided</p>
-				<p class="banner-d">Nothing is owed on it.</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="This invoice was voided"
+			description="Nothing is owed on it."
+		/>
 	{:else}
 		{@const b = data.totals}
 		<section class="box" aria-label="What it is for">

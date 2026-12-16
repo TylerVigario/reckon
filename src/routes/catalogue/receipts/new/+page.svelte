@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -321,10 +322,7 @@
 <div class="pad">
 	<OfflineBanner asOf={data.as_of} />
 	{#if why}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{why}</p></div>
-		</div>
+		<Banner variant="critical" title={why} />
 	{/if}
 	<form id="receive" novalidate onsubmit={save}>
 		<UnderlinePanels

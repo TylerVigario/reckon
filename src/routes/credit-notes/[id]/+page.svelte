@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -93,13 +94,11 @@
 
 <div class="pad">
 	{#if n.voided_on}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">Voided {day(n.voided_on)}{n.voided_by ? ` by ${n.voided_by}` : ''}</p>
-				<p class="banner-d">{n.void_reason} Nothing is credited by it.</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="Voided {day(n.voided_on)}{n.voided_by ? ` by ${n.voided_by}` : ''}"
+			description="{n.void_reason} Nothing is credited by it."
+		/>
 	{/if}
 
 	<section class="box" aria-labelledby="link-h">
