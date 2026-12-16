@@ -2,7 +2,7 @@
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
 	import { teamTabs } from '#lib/section-tabs.ts';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { PAYS_AS, ROLE_FIELDS } from '#lib/people-fields.ts';
@@ -227,8 +227,8 @@
 											'divider',
 											{
 												label: 'Delete role',
-												danger: true,
-												inactive: why(r),
+												variant: 'danger',
+												inactiveText: why(r),
 												onselect: () => {
 													deleteError = '';
 													deleting = r;

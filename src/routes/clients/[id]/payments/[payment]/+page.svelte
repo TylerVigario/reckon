@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { clock, dated, datedAt, names } from '#lib/format.ts';
@@ -49,8 +49,8 @@
 		}
 		await goto(list);
 	}
-	const menu = $derived([
-		{ label: 'Take it off', danger: true, onselect: (): void => void (asking = true) }
+	const menu = $derived<ActionMenuItem[]>([
+		{ label: 'Take it off', variant: 'danger', onselect: (): void => void (asking = true) }
 	]);
 </script>
 

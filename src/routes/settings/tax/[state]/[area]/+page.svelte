@@ -2,7 +2,7 @@
 	import { goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Detail from '#lib/Detail.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -121,10 +121,10 @@
 		}
 		await goto(resolve('/settings/tax/[state]', { state: data.state }));
 	}
-	const menu = $derived(
+	const menu = $derived<ActionMenuItem[]>(
 		a.placed
 			? []
-			: [{ label: 'Remove', danger: true, onselect: (): void => void (removing = true) }]
+			: [{ label: 'Remove', variant: 'danger', onselect: (): void => void (removing = true) }]
 	);
 	// What a set's pieces on every kind come to; one for a kind alone is that kind's.
 	const total = (ps: { rate: string; kind: string | null }[]) =>

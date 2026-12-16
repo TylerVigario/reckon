@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import CountSheet from '#lib/CountSheet.svelte';
@@ -121,7 +121,11 @@
 			<ActionMenu
 				label="Actions for this count"
 				items={[
-					{ label: 'Delete this count', danger: true, onselect: () => void (deleting = 'asking') }
+					{
+						label: 'Delete this count',
+						variant: 'danger',
+						onselect: () => void (deleting = 'asking')
+					}
 				]}
 			/>
 		{/if}

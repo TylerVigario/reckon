@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import RecordHead from '#lib/RecordHead.svelte';
@@ -65,7 +65,7 @@
 		else asking = 'idle';
 	}
 
-	const menu = $derived([
+	const menu = $derived<ActionMenuItem[]>([
 		a.ends_on
 			? { label: 'Carry on', onselect: (): void => void (asking = 'carry') }
 			: {
@@ -76,7 +76,13 @@
 					}
 				},
 		...(data.went === 0
-			? [{ label: 'Delete', danger: true, onselect: (): void => void (asking = 'delete') }]
+			? [
+					{
+						label: 'Delete',
+						variant: 'danger' as const,
+						onselect: (): void => void (asking = 'delete')
+					}
+				]
 			: [])
 	]);
 	// What ending it inside a period does to that period's charge, as its terms say.

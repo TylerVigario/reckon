@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { reportTabs } from '#lib/section-tabs.ts';
@@ -85,10 +85,10 @@
 		}
 		await refreshAll();
 	}
-	const menu = (state: string, p: Period) => [
+	const menu = (state: string, p: Period): ActionMenuItem[] => [
 		...p.returns.map((r) => ({
 			label: `Take off the return filed ${dated(r.filed_on)}`,
-			danger: true,
+			variant: 'danger' as const,
 			onselect: () =>
 				void (asking = {
 					state,
@@ -99,7 +99,7 @@
 		})),
 		...p.payments.map((x) => ({
 			label: `Take off the payment of ${dated(x.paid_on)}`,
-			danger: true,
+			variant: 'danger' as const,
 			onselect: () =>
 				void (asking = {
 					state,
