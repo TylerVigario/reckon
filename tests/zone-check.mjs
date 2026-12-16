@@ -93,11 +93,11 @@ const zone = (/** @type {string} */ timezoneId) =>
 	send('Emulation.setTimezoneOverride', { timezoneId });
 const asking = () =>
 	evaluate(
-		`[...document.querySelectorAll('.zone-ask')].map((b) => b.textContent.replace(/\\s+/g, ' ').trim()).find((t) => t.startsWith('This device is on')) ?? ''`
+		`[...document.querySelectorAll('[data-component="Banner"]')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()).find((t) => t.startsWith('This device is on')) ?? ''`
 	);
 const press = (/** @type {string} */ starts) =>
 	evaluate(`(() => {
-		const b = [...document.querySelectorAll('.zone-ask button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(starts)}));
+		const b = [...document.querySelectorAll('[data-component="Banner"] button')].find((b) => b.checkVisibility() && b.textContent.trim().startsWith(${JSON.stringify(starts)}));
 		if (!b) return false;
 		b.click();
 		return true;

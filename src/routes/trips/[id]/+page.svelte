@@ -1,7 +1,7 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Dialog from '#lib/Dialog.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import {
 		clock,
 		dated,
@@ -175,36 +175,24 @@
 
 <div class="pad">
 	{#if problem}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{problem}</p></div>
-		</div>
+		<Banner variant="critical" title={problem} />
 	{/if}
 	{#if changed?.refused}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">
-					A change made on this phone was not sent: {Object.values(
-						changed.refused.errors ?? {}
-					)[0] ?? changed.refused.detail}
-				</p>
-			</div>
-		</div>
+		<Banner
+			variant="critical"
+			title="A change made on this phone was not sent: {Object.values(
+				changed.refused.errors ?? {}
+			)[0] ?? changed.refused.detail}"
+		/>
 		<div class="acts">
 			<a class="btn pri" href={resolve(`/trips/new?fix=${encodeURIComponent(data.trip.id)}`)}>
 				Fix it
 			</a>
 		</div>
 	{:else if changed}
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t">
-					Changed on this phone, and sent when there is a signal. This is the trip as it was before.
-				</p>
-			</div>
-		</div>
+		<Banner
+			title="Changed on this phone, and sent when there is a signal. This is the trip as it was before."
+		/>
 	{/if}
 
 	{#if data.trip.billed !== null}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
@@ -135,10 +136,7 @@
 <div class="pad">
 	<OfflineBanner asOf={data.as_of} {waiting} />
 	{#if problem && applying === 'idle'}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{problem}</p></div>
-		</div>
+		<Banner variant="critical" title={problem} />
 	{/if}
 	{#if open}
 		<CountSheet

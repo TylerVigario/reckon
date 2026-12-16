@@ -1,10 +1,10 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Top from '#lib/Top.svelte';
 	import EntryForm from '#lib/EntryForm.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import type { EntryFields, EntrySeed } from '#lib/entry-form.ts';
 	import {
 		enqueue,
@@ -119,14 +119,11 @@
 		>
 			{#snippet above()}
 				{#if fixing?.refused}
-					<div class="banner crit" role="alert">
-						<Octicon name="alert" />
-						<div class="banner-m">
-							<p class="banner-t">
-								Refused: {fixing.refused.detail} It is kept on this phone until it is fixed or let go.
-							</p>
-						</div>
-					</div>
+					<Banner
+						variant="critical"
+						title="Refused: {fixing.refused
+							.detail} It is kept on this phone until it is fixed or let go."
+					/>
 				{/if}
 			{/snippet}
 			{#snippet below()}

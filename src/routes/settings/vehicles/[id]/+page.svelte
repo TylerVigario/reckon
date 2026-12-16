@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Detail from '#lib/Detail.svelte';
 	import Dialog from '#lib/Dialog.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import { parseVehicleChange } from '#lib/vehicle-fields.ts';
 	import { vehicleWords } from '#lib/pay-words.ts';
 	import { money, unitPrice } from '#lib/money.svelte.ts';
@@ -109,10 +109,7 @@
 	{/if}
 
 	{#if problem}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{problem}</p></div>
-		</div>
+		<Banner variant="critical" title={problem} />
 	{/if}
 
 	<section class="box" aria-labelledby="vehicle-h">

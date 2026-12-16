@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
@@ -250,15 +251,11 @@
 	</RecordHead>
 
 	{#if !m.active}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">Not offered for new lines</p>
-				<p class="banner-d">
-					It can’t be put on a draft or received. Offer it again from its menu.
-				</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="Not offered for new lines"
+			description="It can’t be put on a draft or received. Offer it again from its menu."
+		/>
 	{/if}
 	<StockOnPhone
 		bind:this={onPhone}
@@ -268,10 +265,7 @@
 		onfix={fix}
 	/>
 	{#if failed}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{failed}</p></div>
-		</div>
+		<Banner variant="critical" title={failed} />
 	{/if}
 
 	{@render children()}

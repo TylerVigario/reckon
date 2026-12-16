@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
 	import { teamTabs } from '#lib/section-tabs.ts';
@@ -189,13 +190,7 @@
 	/>
 
 	{#if said}
-		<div class="banner good" role="status">
-			<Octicon name="checkCircle" />
-			<div class="banner-m"><p class="banner-t">{said}</p></div>
-			<button type="button" class="ib" aria-label="Dismiss" onclick={() => (said = '')}>
-				<Octicon name="x" />
-			</button>
-		</div>
+		<Banner variant="success" title={said} onDismiss={() => (said = '')} />
 	{/if}
 
 	<div class="box">

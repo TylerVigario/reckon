@@ -1,6 +1,6 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import Segmented from '#lib/Segmented.svelte';
 	import { page } from '$app/state';
 	import { count, day, hours, miles, names, periodSaid, radius } from '#lib/format.ts';
@@ -166,10 +166,7 @@
 	{/if}
 
 	{#if problem}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{problem}</p></div>
-		</div>
+		<Banner variant="critical" title={problem} />
 	{/if}
 
 	{#if !given || !givenRows.length}

@@ -1,11 +1,11 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { Decimal, sum } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
 	import Top from '#lib/Top.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import {
 		changesHeld,
 		discardChange,
@@ -252,39 +252,30 @@
 
 <div class="pad">
 	{#each data.movedIn as m (m.number)}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t why">
-					{m.number} went out{m.sent_at
-						? ` at ${clock(m.sent_at, personalZone())} on ${datedAt(m.sent_at, personalZone())}`
-						: ''}
-					while {m.lines === 1 ? 'a line' : `${m.lines} lines`} added to it on a phone {m.lines ===
-					1
-						? 'was'
-						: 'were'} on the way. {m.lines === 1 ? 'It' : 'They'} could not join it, so this draft was
-					started for {i.who}, and took the next number when it reached the server.
-				</p>
-			</div>
-		</div>
+		<Banner
+			variant="warning"
+			title="{m.number} went out{m.sent_at
+				? ` at ${clock(m.sent_at, personalZone())} on ${datedAt(m.sent_at, personalZone())}`
+				: ''} while {m.lines === 1
+				? 'a line'
+				: `${m.lines} lines`} added to it on a phone {m.lines === 1
+				? 'was'
+				: 'were'} on the way. {m.lines === 1
+				? 'It'
+				: 'They'} could not join it, so this draft was started for {i.who}, and took the next number when it reached the server."
+		/>
 	{/each}
 	{#each data.movedOut as m (m.id)}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t why">
-					{m.lines === 1 ? 'A line' : `${m.lines} lines`} added to this on a phone after it went out
-					{m.lines === 1 ? 'is' : 'are'} on
-					<a href={resolve('/invoices/[id]', { id: m.id })}>{m.number}</a>.
-				</p>
-			</div>
-		</div>
+		<Banner variant="warning">
+			{#snippet title()}
+				{m.lines === 1 ? 'A line' : `${m.lines} lines`} added to this on a phone after it went out
+				{m.lines === 1 ? 'is' : 'are'} on
+				<a href={resolve('/invoices/[id]', { id: m.id })}>{m.number}</a>.
+			{/snippet}
+		</Banner>
 	{/each}
 	{#if stored}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t why">{stored}</p></div>
-		</div>
+		<Banner variant="critical" title={stored} />
 	{/if}
 
 	<div class="state">

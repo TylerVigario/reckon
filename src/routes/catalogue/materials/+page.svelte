@@ -1,7 +1,7 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { dated, percent, quantity, todayIn } from '#lib/format.ts';
-	import Octicon from '#lib/Octicon.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import StockOnPhone from '#lib/StockOnPhone.svelte';
 	import { readProblem } from '#lib/json.ts';
@@ -135,22 +135,16 @@
 	<StockOnPhone today={data.today} kinds={data.kinds} />
 
 	{#if data.open}
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t">A count is open</p>
-				<p class="banner-d">
-					{data.open.counted} counted so far.
-					<a href={resolve('/catalogue/counts/[id]', { id: data.open.id })}>Carry on counting</a>
-				</p>
-			</div>
-		</div>
+		{@const open = data.open}
+		<Banner title="A count is open">
+			{#snippet description()}
+				{open.counted} counted so far.
+				<a href={resolve('/catalogue/counts/[id]', { id: open.id })}>Carry on counting</a>
+			{/snippet}
+		</Banner>
 	{/if}
 	{#if failed}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{failed}</p></div>
-		</div>
+		<Banner variant="critical" title={failed} />
 	{/if}
 
 	<section class="box" aria-labelledby="stock-h">

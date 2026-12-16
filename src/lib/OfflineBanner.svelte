@@ -3,7 +3,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { clock, datedAt, todayIn } from '#lib/format.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
-	import Octicon from './Octicon.svelte';
+	import Banner from './primer/Banner.svelte';
 
 	/**
 	 * Says, at the top of a screen that works with no signal, that it has none,
@@ -16,9 +16,11 @@
 	 * any network, reachable server or not. When the server is back the screen
 	 * fetches itself again, so it stops showing the copy.
 	 *
-	 * Drawn as Primer's Banner, its attention colours, as a strip across the
-	 * screen under its header: the cloud struck through when the server is out
-	 * of reach, the upload when it is there and changes are still to go.
+	 * Primer's Banner, compact and flush, across the screen under its header:
+	 * a warning while the server is out of reach, and while it is there and
+	 * changes are still to go, the upload, as information. Said as it appears
+	 * on a screen already open, and as what it says changes -- the server gone,
+	 * back, a change more or less to send.
 	 */
 	let {
 		asOf,
@@ -66,29 +68,11 @@
 </script>
 
 {#if !reachable || waiting > 0}
-	<div class="offline" role="status">
-		<Octicon name={reachable ? 'upload' : 'cloudOffline'} />
-		<span>
-			{#if !reachable}Offline · as of {when}{waiting > 0
-					? ` · ${changes}`
-					: ''}{:else}{changes}{/if}
-		</span>
-	</div>
+	<Banner
+		variant={reachable ? 'info' : 'warning'}
+		leadingVisual="upload"
+		layout="compact"
+		flush
+		title={reachable ? changes : `Offline · as of ${when}${waiting > 0 ? ` · ${changes}` : ''}`}
+	/>
 {/if}
-
-<style>
-	.offline {
-		display: flex;
-		align-items: center;
-		gap: var(--base-size-8);
-		padding: var(--base-size-8) max(var(--pad), calc((100% - var(--col)) / 2));
-		font-size: var(--text-body-size-small);
-		line-height: var(--text-body-lineHeight-small);
-		color: var(--fgColor-default);
-		background: var(--bgColor-attention-muted);
-		border-bottom: var(--borderWidth-thin) solid var(--borderColor-attention-muted);
-	}
-	.offline > :global(svg) {
-		color: var(--fgColor-attention);
-	}
-</style>

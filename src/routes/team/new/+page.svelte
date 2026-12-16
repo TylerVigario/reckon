@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { ACCESS, ACCESS_WORDS, type Access } from '#lib/access.ts';
@@ -67,27 +68,20 @@
 
 <div class="pad">
 	{#if data.cannotSend}
-		<div class="banner warn" role="status">
-			<Octicon name="alert" />
-			<div class="banner-m">
-				<p class="banner-t">Email isn’t set up, so nobody can be invited</p>
-				<p class="banner-d">
-					{#if data.cannotSend === 'SMTP_HOST'}
-						Adding someone emails them a link to make their passkey, and reckon has no relay to send
-						it through: <code>SMTP_HOST</code> is unset. Whoever runs reckon sets it where reckon is
-						installed. Until then, <code>bin/reckon user add</code> on the server adds someone and prints
-						their link, to hand to them.
-					{:else}
-						Adding someone emails them a link to make their passkey, and reckon has no address to
-						build it from: <code>SITE_URL</code> is unset. Whoever runs reckon sets it where reckon is
-						installed.
-					{/if}
-				</p>
-				<p class="banner-d">
-					<a href={resolve('/settings/integrations')}>Email, on Integrations</a>
-				</p>
-			</div>
-		</div>
+		<Banner variant="warning" title="Email isn’t set up, so nobody can be invited">
+			{#snippet description()}
+				{#if data.cannotSend === 'SMTP_HOST'}
+					Adding someone emails them a link to make their passkey, and reckon has no relay to send
+					it through: <code>SMTP_HOST</code> is unset. Whoever runs reckon sets it where reckon is
+					installed. Until then, <code>bin/reckon user add</code> on the server adds someone and prints
+					their link, to hand to them.
+				{:else}
+					Adding someone emails them a link to make their passkey, and reckon has no address to
+					build it from: <code>SITE_URL</code> is unset. Whoever runs reckon sets it where reckon is installed.
+				{/if}
+				<a href={resolve('/settings/integrations')}>Email, on Integrations</a>
+			{/snippet}
+		</Banner>
 	{:else}
 		<form class="box" onsubmit={add} novalidate>
 			<div class="box-row form">

@@ -96,7 +96,7 @@
 	}
 	/* A field's label and a banner's words read from the left, as a form's do. */
 	.auth-b :global(.fc),
-	.auth-b :global(.banner) {
+	.auth-b :global([data-component='Banner']) {
 		text-align: left;
 	}
 	.auth-b :global(.btn) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { refreshAll } from '$app/navigation';
 	import ActionMenu from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
@@ -74,10 +75,7 @@
 </script>
 
 {#if failed}
-	<div class="banner crit" role="alert">
-		<Octicon name="alert" />
-		<div class="banner-m"><p class="banner-t">{failed}</p></div>
-	</div>
+	<Banner variant="critical" title={failed} />
 {/if}
 
 <section class="box" aria-labelledby="ask-h">

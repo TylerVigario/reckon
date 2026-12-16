@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import Top from '#lib/Top.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import {
 		QUEUE_CHANGED,
 		changesHeld,
@@ -144,10 +144,7 @@
 
 <div class="pad">
 	{#if stored}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t why">{stored}</p></div>
-		</div>
+		<Banner variant="critical" title={stored} />
 	{/if}
 
 	{#if !field && data.totals && data.totals.overdueCount > 0}

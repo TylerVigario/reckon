@@ -30,6 +30,27 @@ describe('the content security policy', () => {
 		expect(config).toMatch(directive);
 	});
 
+	// Primer's live region draws itself hidden with a <style> in its shadow
+	// root; the hash admits that sheet, from the version installed, and no other.
+	it("admits the live region's own stylesheet, and only that one", () => {
+		// The browser's build, the one bundled for the page.
+		const element = readFileSync(
+			new URL('../node_modules/@primer/live-region-element/dist/esm/define.js', import.meta.url),
+			'utf8'
+		);
+		const sheet = /const visuallyHiddenStyles = `([^`]*)`;/.exec(element);
+		expect(sheet, "the live region's stylesheet is where it was").not.toBeNull();
+		const hash = createHash('sha256').update(sheet![1]).digest('base64');
+
+		const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
+		const directive = new RegExp(
+			String.raw`'style-src':\s*\[\s*'self',\s*'sha256-` +
+				hash.replace(/[+/=]/g, (c) => `\\${c}`) +
+				String.raw`'\s*\]`
+		);
+		expect(config).toMatch(directive);
+	});
+
 	// The Maps JavaScript API, for the address field, and nothing more of
 	// Google's: its scripts, and its requests for places.
 	it("admits Google's address lookup, and no more than it uses", () => {

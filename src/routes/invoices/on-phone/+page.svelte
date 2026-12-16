@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Top from '#lib/Top.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import {
 		discardDraft,
@@ -115,25 +115,14 @@
 
 <div class="pad">
 	{#if draft === null}
-		<div class="banner" role="status">
-			<Octicon name="info" />
-			<div class="banner-m">
-				<p class="banner-t why">
-					That draft is not on this phone. It may have reached the server already.
-				</p>
-			</div>
-		</div>
+		<Banner title="That draft is not on this phone. It may have reached the server already." />
 	{:else if draft}
 		{#if draft.refused}
-			<div class="banner crit" role="alert">
-				<Octicon name="alert" />
-				<div class="banner-m">
-					<p class="banner-t why refusal">
-						Refused: {draft.refused.detail} It is kept on this phone, with its lines, until it is let
-						go.
-					</p>
-				</div>
-			</div>
+			<Banner
+				variant="critical"
+				title="Refused: {draft.refused
+					.detail} It is kept on this phone, with its lines, until it is let go."
+			/>
 		{:else}
 			<p class="note">Started on this phone. It takes its number when it reaches the server.</p>
 		{/if}

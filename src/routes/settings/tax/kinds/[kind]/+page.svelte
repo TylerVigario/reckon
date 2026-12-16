@@ -1,11 +1,11 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Detail from '#lib/Detail.svelte';
 	import Dialog from '#lib/Dialog.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import { dated } from '#lib/format.ts';
 	import { parseAnswerField, parseKindField } from '#lib/kind-fields.ts';
 	import { readProblem } from '#lib/json.ts';
@@ -77,10 +77,7 @@
 
 <div class="pad">
 	{#if problem}
-		<div class="banner crit" role="alert">
-			<Octicon name="alert" />
-			<div class="banner-m"><p class="banner-t">{problem}</p></div>
-		</div>
+		<Banner variant="critical" title={problem} />
 	{/if}
 
 	<section class="box" aria-labelledby="kind-h">

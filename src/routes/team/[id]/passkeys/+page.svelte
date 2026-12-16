@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Banner from '#lib/primer/Banner.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { readProblem } from '#lib/json.ts';
@@ -24,7 +25,7 @@
 	const isMe = $derived(p.id === data.me);
 	const when = (iso: string) => `${datedAt(iso, personalZone())}, ${clock(iso, personalZone())}`;
 
-	type Said = { title: string; detail: string; tone: 'good' | 'crit' };
+	type Said = { title: string; detail: string; variant: 'success' | 'critical' };
 	let said = $state<Said | null>(null);
 	let ending = $state<{ id: string; label: string } | null>(null);
 	let working = $state(false);
@@ -57,23 +58,19 @@
 			detail: left
 				? `${first} is signed out everywhere, and signs in again with ${left === 1 ? 'their other passkey' : 'one of their other passkeys'}. We emailed ${p.email} to say so.`
 				: `It was their last, so ${first} can’t sign in until you send them a new link. We emailed ${p.email} to say so.`,
-			tone: 'good'
+			variant: 'success'
 		};
 		await refreshAll();
 	}
 </script>
 
 {#if said}
-	<div class="banner {said.tone}" role="status">
-		<Octicon name={said.tone === 'good' ? 'checkCircle' : 'alert'} />
-		<div class="banner-m">
-			<p class="banner-t">{said.title}</p>
-			<p class="banner-d">{said.detail}</p>
-		</div>
-		<button type="button" class="ib" aria-label="Dismiss" onclick={() => (said = null)}>
-			<Octicon name="x" />
-		</button>
-	</div>
+	<Banner
+		variant={said.variant}
+		title={said.title}
+		description={said.detail}
+		onDismiss={() => (said = null)}
+	/>
 {/if}
 
 <section class="box" aria-labelledby="passkeys-h">
