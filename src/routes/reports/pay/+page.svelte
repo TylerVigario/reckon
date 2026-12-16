@@ -150,8 +150,18 @@
 							{/if}
 							{#if also}<span class="sub">{also}</span>{/if}
 							<span class="sub">{lastOf(p)}</span>
+							<!-- Under the name, so two never crowd it: what is owed at no figure yet, and why. -->
+							{#if p.unknown.rule > 0 || p.unknown.charge > 0}
+								<span class="labs">
+									{#if p.unknown.rule > 0}
+										<span class="lab warn">{p.unknown.rule} with no rule</span>
+									{/if}
+									{#if p.unknown.charge > 0}
+										<span class="lab warn">{p.unknown.charge} awaiting a charge</span>
+									{/if}
+								</span>
+							{/if}
 						</span>
-						{#if p.unknown > 0}<span class="lab warn">{p.unknown} with no rule</span>{/if}
 						<span class="fig">
 							<span class="v">{money(p.owed)}</span>
 							<span class="sub">owed</span>
@@ -181,14 +191,21 @@
 						{:else}
 							<span class="sub">{drove(r)}</span>
 						{/if}
-						{#if (r.kind === 'job' && !r.billable) || r.paid_by.length}
+						<!-- Under the name, with what else is said of it, so none crowds it. -->
+						{#if r.paid === null || (r.kind === 'job' && !r.billable) || r.paid_by.length}
 							<span class="labs">
+								{#if r.paid === null}
+									<span class="lab warn">
+										{r.kind === 'job' && r.waits_on === 'charge'
+											? 'Retainer not charged'
+											: 'No rule pays it'}
+									</span>
+								{/if}
 								{#if r.kind === 'job' && !r.billable}<span class="lab">Not billable</span>{/if}
 								{@render paidBy(r.paid_by)}
 							</span>
 						{/if}
 					</span>
-					{#if r.paid === null}<span class="lab warn">No rule pays it</span>{/if}
 					<span class="fig">
 						<span class="v">{money(r.paid)}</span>
 						<span class="sub">kept {money(r.kept)}</span>
@@ -203,8 +220,16 @@
 				<div class="box-row line tot">
 					<span class="what">
 						<span class="n">Pay due</span>
-						{#if data.due === null}
-							<span class="sub warn">No rule pays {data.unknown} of these, so it is not known</span>
+						{#if data.unknown.rule > 0}
+							<span class="sub warn">
+								No rule pays {data.unknown.rule} of these, so it is not known
+							</span>
+						{/if}
+						{#if data.unknown.charge > 0}
+							<span class="sub warn">
+								{data.unknown.charge} of these {data.unknown.charge === 1 ? 'waits' : 'wait'} on a retainer’s
+								period being charged{data.unknown.rule > 0 ? '' : ', so it is not known yet'}
+							</span>
 						{/if}
 						{#if dueSaid}<span class="sub">{dueSaid}</span>{/if}
 					</span>

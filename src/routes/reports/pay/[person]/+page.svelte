@@ -26,7 +26,8 @@
 	const clientUuid = crypto.randomUUID();
 
 	// What can be paid: a figure, and what it pays. Everything that can starts
-	// ticked; what no rule pays, or a role has not said what it pays, cannot be.
+	// ticked; what is not known yet -- no rule pays it, or its retainer's period
+	// is not charged -- or a role has not said what it pays, cannot be.
 	const payable = (i: { amount: string | null; paidAs: PaidAs | null }) =>
 		i.amount !== null && i.paidAs !== null;
 	let ticked = $state<string[]>(
@@ -136,8 +137,15 @@
 	<span class="what">
 		<span class="n">{i.place} · {day(i.day)}</span>
 		<span class="sub">{i.said}</span>
+		<!-- Under what it is, so it never crowds it, as Pay's rows say it. -->
+		{#if i.amount === null}
+			<span class="labs">
+				<span class="lab warn">
+					{i.waitsOn === 'charge' ? 'Retainer not charged' : 'No rule pays it'}
+				</span>
+			</span>
+		{/if}
 	</span>
-	{#if i.amount === null}<span class="lab warn">No rule pays it</span>{/if}
 	<span class="v" class:muted={i.amount === null}>{i.amount === null ? '—' : money(i.amount)}</span>
 {/snippet}
 
@@ -330,8 +338,11 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.lab {
-		flex: 0 0 auto;
+	.labs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-top: 4px;
 	}
 	.v {
 		flex: 0 0 auto;

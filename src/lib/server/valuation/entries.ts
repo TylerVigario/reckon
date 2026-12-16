@@ -239,12 +239,21 @@ export type Context = {
 	places: number;
 };
 
+/** What pay not known waits on: a rule that reaches them, or a retainer's period charged. */
+export type PayWaitsOn = 'rule' | 'charge';
+
 export type PersonPay = {
 	userId: string;
 	coveredSeconds: number | null;
 	timePaid: Decimal | null;
 	coveredPaid: Decimal | null;
 	paid: Decimal | null;
+	/**
+	 * What `paid` waits on where it is not known: a rule that reaches them, or
+	 * the charge of the retainer's period their rule takes a share of. A rule
+	 * missing is said first, since charging the period would not make it known.
+	 */
+	waitsOn: PayWaitsOn | null;
 	/** The rules that set it, where one reached them: what a payment says it was paid by. */
 	timeRule: PayRule | null;
 	coveredRule: PayRule | null;
@@ -333,25 +342,50 @@ export function worth(entries: readonly Entry[], ctx: Context): Map<string, Wort
 				: null;
 
 		const payees = e.crew === 'team' ? crewOf(e) : ctx.people.filter((p) => p.id === e.workedBy);
+		// A capped pool whose period is not charged cannot be drawn: how much of
+		// the entry it covers, and how much is billed, is not known, and nor is
+		// what either pays -- not nothing.
+		const undrawn = c.coveredSeconds === null;
 		const people: PersonPay[] = payees.map((p) => {
 			const billedTime = billedSeconds !== null && billedSeconds > 0;
 			const covered = !!c.coveredSeconds && c.coveredSeconds > 0;
-			const timeRule = billedTime
-				? ruleOn(ctx.rules, e.serviceId, p, e.entityId, 'time', e.workedOn)
-				: null;
-			const coveredRule = covered
-				? ruleOn(ctx.rules, e.serviceId, p, e.entityId, 'covered_time', e.workedOn)
-				: null;
-			const timePaid = billedTime ? timePay(timeRule, billedSeconds, billed, places) : zero;
-			const coveredPaid = covered ? coveredPay(coveredRule, shareEach, places) : zero;
+			const timeRule =
+				billedTime || undrawn
+					? ruleOn(ctx.rules, e.serviceId, p, e.entityId, 'time', e.workedOn)
+					: null;
+			const coveredRule =
+				covered || undrawn
+					? ruleOn(ctx.rules, e.serviceId, p, e.entityId, 'covered_time', e.workedOn)
+					: null;
+			const timePaid = undrawn
+				? null
+				: billedTime
+					? timePay(timeRule, billedSeconds, billed, places)
+					: zero;
+			const coveredPaid = undrawn
+				? null
+				: covered
+					? coveredPay(coveredRule, shareEach, places)
+					: zero;
 			return {
 				userId: p.id,
 				coveredSeconds: c.coveredSeconds,
 				timePaid,
 				coveredPaid,
 				paid: timePaid && coveredPaid ? timePaid.add(coveredPaid) : null,
-				timeRule,
-				coveredRule
+				// Undrawn, the charge decides which rule pays it -- unless none would.
+				waitsOn: undrawn
+					? timeRule || coveredRule
+						? 'charge'
+						: 'rule'
+					: timePaid === null || (coveredPaid === null && coveredRule === null)
+						? 'rule'
+						: coveredPaid === null
+							? 'charge'
+							: null,
+				// What set it, so what a payment says it was paid by: nothing, undrawn.
+				timeRule: undrawn ? null : timeRule,
+				coveredRule: undrawn ? null : coveredRule
 			};
 		});
 		const known = people.filter((p) => p.paid !== null);
