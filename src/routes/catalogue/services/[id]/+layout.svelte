@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import RecordHead from '#lib/RecordHead.svelte';
@@ -79,11 +79,11 @@
 	}
 
 	// Mileage is reckon's own: it stays, and stays offered.
-	const menu = $derived(
+	const menu = $derived<ActionMenuItem[]>(
 		s.reckons_own !== null
 			? []
 			: unused
-				? [{ label: 'Delete', danger: true, onselect: (): void => void (deleting = 'asking') }]
+				? [{ label: 'Delete', variant: 'danger', onselect: (): void => void (deleting = 'asking') }]
 				: s.active
 					? [{ label: 'Retire', onselect: (): void => void (retiring = true) }]
 					: [{ label: 'Offer again', onselect: (): void => void setOffered(true) }]

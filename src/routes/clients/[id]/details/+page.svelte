@@ -2,7 +2,7 @@
 	import { goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Detail from '#lib/Detail.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { parseClientField, PAYS_BY } from '#lib/client-fields.ts';
@@ -58,7 +58,7 @@
 		}
 		await refreshAll();
 	}
-	const menu = (x: Exemption) => [
+	const menu = (x: Exemption): ActionMenuItem[] => [
 		...(x.ended_on
 			? []
 			: [
@@ -67,8 +67,8 @@
 				]),
 		{
 			label: 'Take it off',
-			danger: true,
-			inactive: x.billed ? 'An invoice that went out was untaxed by it.' : undefined,
+			variant: 'danger',
+			inactiveText: x.billed ? 'An invoice that went out was untaxed by it.' : undefined,
 			onselect: () => void (asking = { x, end: false })
 		}
 	];

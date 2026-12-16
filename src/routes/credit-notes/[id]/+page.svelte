@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { day } from '#lib/format.ts';
@@ -72,10 +72,10 @@
 		asking = false;
 		await refreshAll();
 	}
-	const menu = $derived(
+	const menu = $derived<ActionMenuItem[]>(
 		n.voided_on
 			? []
-			: [{ label: 'Void it', danger: true, onselect: (): void => void (asking = true) }]
+			: [{ label: 'Void it', variant: 'danger', onselect: (): void => void (asking = true) }]
 	);
 </script>
 

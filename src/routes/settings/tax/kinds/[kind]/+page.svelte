@@ -2,7 +2,7 @@
 	import { goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Detail from '#lib/Detail.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -56,9 +56,9 @@
 		await goto(resolve('/settings/tax'));
 	}
 	const removable = $derived(k.code === null && !k.sold && k.items.length === 0);
-	const menu = $derived(
+	const menu = $derived<ActionMenuItem[]>(
 		removable
-			? [{ label: 'Remove', danger: true, onselect: (): void => void (removing = true) }]
+			? [{ label: 'Remove', variant: 'danger', onselect: (): void => void (removing = true) }]
 			: []
 	);
 </script>

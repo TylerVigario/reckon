@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import RecordHead from '#lib/RecordHead.svelte';
@@ -201,18 +201,18 @@
 				: undefined
 	);
 
-	const menu = $derived(
+	const menu = $derived<ActionMenuItem[]>(
 		p.active
 			? [
 					where === 'invited' || where === 'expired' || where === 'uninvited'
 						? {
 								label: where === 'uninvited' ? 'Send invitation' : 'Resend invitation',
-								inactive: unsent,
+								inactiveText: unsent,
 								onselect: (): void => void resend()
 							}
 						: {
 								label: 'Send a new link',
-								inactive: isMe ? 'Your own passkeys are on Your profile' : unsent,
+								inactiveText: isMe ? 'Your own passkeys are on Your profile' : unsent,
 								onselect: (): void => ask('reset')
 							},
 					'divider' as const,
@@ -220,8 +220,8 @@
 						? [
 								{
 									label: 'End their passkeys',
-									danger: true,
-									inactive: isMe
+									variant: 'danger' as const,
+									inactiveText: isMe
 										? 'Your own passkeys are on Your profile'
 										: !p.has_passkey
 											? 'They have no passkey'
@@ -232,8 +232,8 @@
 						: []),
 					{
 						label: 'Deactivate',
-						danger: true,
-						inactive: isMe
+						variant: 'danger' as const,
+						inactiveText: isMe
 							? 'You can’t deactivate yourself'
 							: lastFull
 								? 'Someone has to keep Full access'

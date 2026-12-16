@@ -2,7 +2,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { parseAll } from '#lib/field-rules.ts';
@@ -142,7 +142,11 @@
 							? []
 							: [
 									'divider' as const,
-									{ label: 'Delete', danger: true, onselect: () => void (deleting = u) }
+									{
+										label: 'Delete',
+										variant: 'danger' as const,
+										onselect: () => void (deleting = u)
+									}
 								])
 					]}
 				/>

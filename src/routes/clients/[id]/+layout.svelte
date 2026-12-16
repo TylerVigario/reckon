@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
 	import RecordHead from '#lib/RecordHead.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { money } from '#lib/money.svelte.ts';
@@ -110,15 +110,15 @@
 		if (await send({ method: 'DELETE' }, 'Not removed')) await goto(resolve('/clients'));
 	}
 
-	const menu = $derived([
+	const menu = $derived<ActionMenuItem[]>([
 		c.active
 			? { label: 'Mark inactive', onselect: (): void => void (asking = 'inactive') }
 			: { label: 'Mark active', onselect: (): void => void setActive(true) },
 		'divider' as const,
 		{
 			label: 'Remove',
-			danger: true,
-			inactive: c.recorded ? 'Work has been recorded for them.' : undefined,
+			variant: 'danger',
+			inactiveText: c.recorded ? 'Work has been recorded for them.' : undefined,
 			onselect: (): void => void (asking = 'remove')
 		}
 	]);

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Top from '#lib/Top.svelte';
-	import ActionMenu from '#lib/ActionMenu.svelte';
+	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
 	import Detail from '#lib/Detail.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -74,14 +74,18 @@
 		}
 		await goto(resolve('/settings/vehicles'));
 	}
-	const menu = $derived([
+	const menu = $derived<ActionMenuItem[]>([
 		v.retired_on
 			? { label: 'Back in use', onselect: (): void => void retire(false) }
 			: { label: 'Retire', onselect: (): void => void retire(true) },
 		...(v.trips === 0
 			? [
 					'divider' as const,
-					{ label: 'Remove', danger: true, onselect: (): void => void (removing = true) }
+					{
+						label: 'Remove',
+						variant: 'danger' as const,
+						onselect: (): void => void (removing = true)
+					}
 				]
 			: [])
 	]);
