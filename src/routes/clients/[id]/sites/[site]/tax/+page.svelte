@@ -1,11 +1,11 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
 	import Octicon from '#lib/Octicon.svelte';
 	import { dated, levied, pct } from '#lib/format.ts';
 	import { Decimal } from '#lib/decimal.ts';
 	import { readJson, readProblem } from '#lib/json.ts';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { resolve } from '$app/paths';
 	import Outside from '#lib/Outside.svelte';
 	import { AGENCY, whereToLook } from '#lib/state-agencies.ts';
@@ -159,14 +159,15 @@
 		<div class="box-h">
 			<h2 class="box-t" id="cdtfa-h">What CDTFA has said</h2>
 			{#if !field}
-				<button
+				<Button
 					type="button"
-					class="btn sm"
+					size="small"
 					onclick={askAgain}
-					{@attach busy(asking && 'Asking CDTFA')}
+					loading={asking}
+					loadingAnnouncement="Asking CDTFA"
 				>
 					{placed ? 'Ask CDTFA again' : 'Ask CDTFA'}
-				</button>
+				</Button>
 			{/if}
 		</div>
 		{#if answered}
@@ -311,14 +312,14 @@
 								<option value={a.id}>{a.name} · {pct(a.rate_pct)}</option>
 							{/each}
 						</select>
-						<button
+						<Button
 							type="submit"
-							class="btn"
 							disabled={placed && choice === s.area_id}
-							{@attach busy(choosing && 'Saving')}
+							loading={choosing}
+							loadingAnnouncement="Saving"
 						>
 							{placed ? 'Move it' : 'Choose'}
-						</button>
+						</Button>
 					</div>
 					{#if agency}
 						<p class="fc-c">

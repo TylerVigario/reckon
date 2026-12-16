@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
@@ -14,7 +15,6 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import type { LayoutProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * One person, as Primer draws a record: their name heading it with the
@@ -281,30 +281,32 @@
 				</span>
 			{:else if where === 'uninvited'}
 				<span class="muted">Has no passkey, and has never been sent an invitation</span>
-				<button
+				<Button
 					type="button"
-					class="btn sm"
+					size="small"
 					onclick={resend}
 					disabled={!!unsent}
-					{@attach busy(working && 'Sending the invitation')}
+					loading={working}
+					loadingAnnouncement="Sending the invitation"
 				>
 					Send invitation
-				</button>
+				</Button>
 			{:else if where === 'expired'}
 				<span class="muted">
 					{p.waiting
 						? `Sent at ${at(p.waiting.sent_at)}, and not used within the hour`
 						: 'No invitation waiting'}
 				</span>
-				<button
+				<Button
 					type="button"
-					class="btn sm"
+					size="small"
 					onclick={resend}
 					disabled={!!unsent}
-					{@attach busy(working && 'Sending the invitation')}
+					loading={working}
+					loadingAnnouncement="Sending the invitation"
 				>
 					Resend invitation
-				</button>
+				</Button>
 			{:else}
 				<span class="muted">
 					{p.last_signed_in_at
@@ -322,14 +324,14 @@
 							? 'Has no passkey: their new link lapsed unused'
 							: 'Has no passkey, so can’t sign in'}
 					</span>
-					<button
+					<Button
 						type="button"
-						class="btn sm"
+						size="small"
 						onclick={() => ask('reset')}
 						disabled={working || !!unsent || isMe}
 					>
 						{lapsed ? 'Send another' : 'Send a new link'}
-					</button>
+					</Button>
 				{/if}
 			{/if}
 		{/snippet}

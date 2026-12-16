@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -6,7 +7,6 @@
 	import { safeNext } from '#lib/safe-next.ts';
 	import Authentication from '#lib/Authentication.svelte';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 	let { data }: PageProps = $props();
 	const business = $derived(page.data.operator?.trading_name?.trim() || 'reckon');
 
@@ -83,9 +83,15 @@
 				<label class="fc-l" for="email">Email</label>
 				<input id="email" class="ti" name="email" type="email" autocomplete="username webauthn" />
 			</div>
-			<button class="btn pri" type="submit" {@attach busy(signing && 'Signing in')}>
+			<Button
+				block
+				variant="primary"
+				type="submit"
+				loading={signing}
+				loadingAnnouncement="Signing in"
+			>
 				Sign in with a passkey
-			</button>
+			</Button>
 		</form>
 	{:else}
 		<!-- Nothing here can be done without one, so there is no form to fill. -->

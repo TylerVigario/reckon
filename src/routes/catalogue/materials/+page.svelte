@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { dated, percent, quantity, todayIn } from '#lib/format.ts';
@@ -14,7 +16,6 @@
 	import { unitPrice } from '#lib/money.svelte.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * Materials: what is on the shelf, as a Primer box with a row each -- what
@@ -117,15 +118,18 @@
 
 <Top title="Catalogue" sub="What can go on a line" back={resolve('/more')} backLabel="More">
 	{#snippet actions()}
-		<button
+		<Button
 			type="button"
-			class="btn sm"
+			size="small"
 			onclick={count}
-			{@attach busy(starting && 'Starting a count')}
+			loading={starting}
+			loadingAnnouncement="Starting a count"
 		>
 			Count
-		</button>
-		<a class="btn sm pri" href={resolve('/catalogue/receipts/new')}>Receive stock</a>
+		</Button>
+		<LinkButton size="small" variant="primary" href={resolve('/catalogue/receipts/new')}>
+			Receive stock
+		</LinkButton>
 	{/snippet}
 </Top>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { sumMoney } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
 	import { onMount } from 'svelte';
@@ -77,7 +78,7 @@
 
 <Top title="Today" sub={fullDay(data.today)}>
 	{#snippet actions()}
-		<a class="btn pri sm" href={resolve('/timesheet/start')}>Start</a>
+		<LinkButton variant="primary" size="small" href={resolve('/timesheet/start')}>Start</LinkButton>
 	{/snippet}
 </Top>
 

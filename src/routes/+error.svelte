@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import Authentication from '#lib/Authentication.svelte';
@@ -32,7 +33,7 @@
 			<div class="blank">
 				<h2 class="blank-h" id="error-h">{heading}</h2>
 				{#if rest}<p class="blank-d">{rest}</p>{/if}
-				<a class="btn pri" href={resolve('/')}>Today</a>
+				<LinkButton variant="primary" href={resolve('/')}>Today</LinkButton>
 			</div>
 		</section>
 	</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -9,7 +10,6 @@
 	import { readProblem } from '#lib/json.ts';
 	import { changesHeld, flush, linesHeld } from '#lib/queue.ts';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 	let { data }: PageProps = $props();
 
 	const i = $derived(data.invoice);
@@ -156,24 +156,25 @@
 		<Banner variant="critical" title={why} />
 	{/if}
 	<div class="acts">
-		<button
-			class="btn pri"
+		<Button
+			variant="primary"
 			type="button"
 			disabled={held > 0 || !online || i.lines === 0 || (sending && sendingBy !== 'share')}
 			onclick={() => send('share')}
-			{@attach busy(sending && sendingBy === 'share' && 'Sending the invoice')}
+			loading={sending && sendingBy === 'share'}
+			loadingAnnouncement="Sending the invoice"
 		>
 			Send — share the link
-		</button>
-		<button
-			class="btn"
+		</Button>
+		<Button
 			type="button"
 			disabled={held > 0 || !online || i.lines === 0 || (sending && sendingBy !== 'copy')}
 			onclick={() => send('copy')}
-			{@attach busy(sending && sendingBy === 'copy' && 'Sending the invoice')}
+			loading={sending && sendingBy === 'copy'}
+			loadingAnnouncement="Sending the invoice"
 		>
 			Send — copy the link
-		</button>
+		</Button>
 	</div>
 	<p class="note">
 		Sharing opens your phone’s share sheet: Messages, Mail. Once it is sent the invoice cannot

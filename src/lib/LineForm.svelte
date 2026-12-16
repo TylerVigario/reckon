@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -40,7 +42,6 @@
 	import { shrink } from '#lib/receipt.ts';
 	import type { Costing, Shelf } from '#lib/stock-draw.ts';
 	import type { ResolvedPathname } from '$app/types';
-	import { busy } from './busy.svelte.ts';
 
 	/**
 	 * ADD A LINE: goods drawn from stock, goods bought for the job, or a cost
@@ -766,7 +767,7 @@
 									{item.short} on the shelf
 								</span>
 							</span>
-							<button type="button" class="btn sm" onclick={() => (choosing = true)}>Change</button>
+							<Button type="button" size="small" onclick={() => (choosing = true)}>Change</Button>
 						</div>
 					{:else}
 						<input
@@ -983,13 +984,14 @@
 			{/if}
 		</div>
 		<div class="box-row keep">
-			<button
-				class="btn pri"
-				{@attach busy(saving && (editing ? 'Saving the change' : 'Adding the line'))}
+			<Button
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement={editing ? 'Saving the change' : 'Adding the line'}
 			>
 				{editing ? 'Save the change' : 'Add the line'}
-			</button>
-			<a class="btn" href={back}>Cancel</a>
+			</Button>
+			<LinkButton href={back}>Cancel</LinkButton>
 		</div>
 	</form>
 </div>

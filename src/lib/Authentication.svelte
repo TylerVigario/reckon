@@ -99,9 +99,6 @@
 	.auth-b :global([data-component='Banner']) {
 		text-align: left;
 	}
-	.auth-b :global(.btn) {
-		width: 100%;
-	}
 	.auth-f {
 		display: flex;
 		flex-direction: column;

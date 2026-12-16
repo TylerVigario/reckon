@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -230,18 +231,18 @@
 				<p class="box-row none">Nothing filed or paid in {stateName(s.state)} yet.</p>
 			{/each}
 			<div class="box-row acts">
-				<a
-					class="btn sm"
+				<LinkButton
+					size="small"
 					href={resolve('/reports/sales-tax/[state]/returns/new', { state: s.state })}
 				>
 					Record a return
-				</a>
-				<a
-					class="btn sm"
+				</LinkButton>
+				<LinkButton
+					size="small"
 					href={resolve('/reports/sales-tax/[state]/payments/new', { state: s.state })}
 				>
 					Record a payment
-				</a>
+				</LinkButton>
 			</div>
 		</section>
 	{/each}

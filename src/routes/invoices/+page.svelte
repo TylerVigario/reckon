@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
@@ -136,7 +138,7 @@
 
 <Top title="Invoices" {sub}>
 	{#snippet actions()}
-		{#if !field}<a class="btn sm" href={resolve('/invoices/new')}>New draft</a>{/if}
+		{#if !field}<LinkButton size="small" href={resolve('/invoices/new')}>New draft</LinkButton>{/if}
 	{/snippet}
 </Top>
 
@@ -176,26 +178,27 @@
 							Refused: {q.refused.detail} It is kept on this phone until it is let go.
 						</p>
 						<div class="acts">
-							<button class="btn sm" onclick={() => letGo(q.line.client_uuid)}>
+							<Button size="small" onclick={() => letGo(q.line.client_uuid)}>
 								{confirming === q.line.client_uuid ? 'Tap again to discard' : 'Discard'}
-							</button>
+							</Button>
 						</div>
 					{:else}
 						<p class="refusal">
 							Refused: {q.refused.detail} Fixed, it goes on {q.line.draft.who}’s next draft.
 						</p>
 						<div class="acts">
-							<a
-								class="btn sm pri"
+							<LinkButton
+								size="small"
+								variant="primary"
 								href={resolve(
 									`/invoices/on-phone/add?fix=${encodeURIComponent(q.line.client_uuid)}`
 								)}
 							>
 								Fix
-							</a>
-							<button class="btn sm" onclick={() => letGo(q.line.client_uuid)}>
+							</LinkButton>
+							<Button size="small" onclick={() => letGo(q.line.client_uuid)}>
 								{confirming === q.line.client_uuid ? 'Tap again to discard' : 'Discard'}
-							</button>
+							</Button>
 						</div>
 					{/if}
 				</div>
@@ -212,15 +215,15 @@
 							it waits on this phone. Put back, it goes on {q.change.draft.who}’s next draft.
 						</p>
 						<div class="acts">
-							<button class="btn sm pri" onclick={() => restore(q)}>
+							<Button size="small" variant="primary" onclick={() => restore(q)}>
 								Put it back, with your change
-							</button>
-							<button class="btn sm" onclick={() => letChangeGo(q)}>Let your change go</button>
+							</Button>
+							<Button size="small" onclick={() => letChangeGo(q)}>Let your change go</Button>
 						</div>
 					{:else}
 						<p class="refusal">Refused: {q.refused?.detail}</p>
 						<div class="acts">
-							<button class="btn sm" onclick={() => letChangeGo(q)}>Let your change go</button>
+							<Button size="small" onclick={() => letChangeGo(q)}>Let your change go</Button>
 						</div>
 					{/if}
 				</div>

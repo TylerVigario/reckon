@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -92,9 +93,9 @@
 	<section class="box" aria-labelledby="radius-h">
 		<div class="box-h">
 			<h2 class="box-t" id="radius-h">Free radius</h2>
-			<button type="button" class="btn sm" onclick={() => (radiusing = true)}>
+			<Button type="button" size="small" onclick={() => (radiusing = true)}>
 				{data.radius.current || data.radius.scheduled.length ? 'Change' : 'Set a radius'}
-			</button>
+			</Button>
 		</div>
 		{#if data.radius.current}
 			<div class="box-row line">
@@ -109,13 +110,9 @@
 				</span>
 				{#if data.radius.current.effective_from === data.today}
 					<span class="acts">
-						<button
-							type="button"
-							class="btn sm"
-							onclick={() => (takingRadius = data.radius.current)}
-						>
+						<Button type="button" size="small" onclick={() => (takingRadius = data.radius.current)}>
 							Take back
-						</button>
+						</Button>
 					</span>
 				{/if}
 			</div>
@@ -133,9 +130,9 @@
 					</span>
 				</span>
 				<span class="acts">
-					<button type="button" class="btn sm" disabled={takingBack} onclick={() => takeBack(r)}>
+					<Button type="button" size="small" disabled={takingBack} onclick={() => takeBack(r)}>
 						Take back
-					</button>
+					</Button>
 				</span>
 			</div>
 		{/each}
@@ -205,9 +202,9 @@
 	<section class="box" aria-labelledby="rate-h">
 		<div class="box-h">
 			<h2 class="box-t" id="rate-h">{data.mileage.name}</h2>
-			<button type="button" class="btn sm" onclick={() => (pricing = 'mile')}>
+			<Button type="button" size="small" onclick={() => (pricing = 'mile')}>
 				{data.current ? 'Change' : 'Set a rate'}
-			</button>
+			</Button>
 		</div>
 		{#each data.rates as r (r.id)}
 			<div class="box-row line">
@@ -293,9 +290,9 @@
 	<section class="box" aria-labelledby="drive-h">
 		<div class="box-h">
 			<h2 class="box-t" id="drive-h">Drive time</h2>
-			<button type="button" class="btn sm" onclick={() => (pricing = 'hour')}>
+			<Button type="button" size="small" onclick={() => (pricing = 'hour')}>
 				{data.drive.current ? 'Change' : 'Set a rate'}
-			</button>
+			</Button>
 		</div>
 		{#each data.drive.rates as r (r.id)}
 			<div class="box-row line">

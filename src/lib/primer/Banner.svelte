@@ -28,16 +28,17 @@
 	export type BannerAction = {
 		label: string;
 		onclick: () => void;
-		/** What it is doing while it works (#lib/busy). */
-		working?: string | false;
+		/** Working, as a Button is (#lib/primer/ButtonBase). */
+		loading?: boolean;
+		loadingAnnouncement?: string;
 	};
 </script>
 
 <script lang="ts">
 	import { onMount, tick, type Snippet } from 'svelte';
 	import { arriving } from '../arrival.ts';
-	import { busy } from '../busy.svelte.ts';
 	import Octicon from '../Octicon.svelte';
+	import Button from './Button.svelte';
 	import type { OcticonName } from '../octicons.ts';
 	import { announced } from './live-region.ts';
 
@@ -94,15 +95,15 @@
 {/snippet}
 
 {#snippet action(a: BannerAction, secondary: boolean)}
-	<button
+	<Button
 		type="button"
-		class="btn"
-		class:gho={secondary}
+		variant={secondary ? 'invisible' : 'default'}
 		onclick={a.onclick}
-		{@attach busy(a.working)}
+		loading={a.loading}
+		loadingAnnouncement={a.loadingAnnouncement}
 	>
 		{a.label}
-	</button>
+	</Button>
 {/snippet}
 
 <section

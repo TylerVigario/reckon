@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
@@ -6,7 +8,6 @@
 	import Octicon from '#lib/Octicon.svelte';
 	import { explainedAs, parseExemption, REASONS, supportedAs } from '#lib/exemption-fields.ts';
 	import { readProblem } from '#lib/json.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { stateName } from '#lib/us-states.ts';
 	import type { PageProps } from './$types';
 
@@ -184,10 +185,15 @@
 			</fieldset>
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the exemption')}>
+			<Button
+				type="submit"
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement="Adding the exemption"
+			>
 				Add exemption
-			</button>
-			<a class="btn" href={details}>Cancel</a>
+			</Button>
+			<LinkButton href={details}>Cancel</LinkButton>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>
 	</form>

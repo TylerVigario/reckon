@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import type { Snippet } from 'svelte';
 	import Octicon from './Octicon.svelte';
 	import type { Parsed } from './field-rules.ts';
 	import { readJson, readProblem } from './json.ts';
-	import { busy } from './busy.svelte.ts';
 
 	/**
 	 * One detail of a record, as Primer draws it in a box: its label, what it
@@ -227,15 +227,17 @@
 						{@render field()}
 					{/if}
 				{/if}
-				<button
+				<Button
 					type="button"
-					class="btn sm pri"
+					size="small"
+					variant="primary"
 					onclick={save}
-					{@attach busy(saving && `Saving ${label.toLowerCase()}`)}
+					loading={saving}
+					loadingAnnouncement={`Saving ${label.toLowerCase()}`}
 				>
 					Save
-				</button>
-				<button type="button" class="btn sm" onclick={leave} disabled={saving}>Cancel</button>
+				</Button>
+				<Button type="button" size="small" onclick={leave} disabled={saving}>Cancel</Button>
 			</div>
 			{#if error}
 				<p class="fc-e" id="{id}-c"><Octicon name="alert" />{error}</p>

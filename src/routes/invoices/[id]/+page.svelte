@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
@@ -233,17 +235,26 @@
 <Top {title} {sub} back={resolve('/invoices')} backLabel="Invoices">
 	{#snippet actions()}
 		{#if i.status === 'draft'}
-			<a class="btn sm" href={resolve('/invoices/[id]/add', { id: i.id })}>Add a line</a>
+			<LinkButton size="small" href={resolve('/invoices/[id]/add', { id: i.id })}>
+				Add a line
+			</LinkButton>
 			{#if opens(data.user?.access, '/invoices/[id]/send')}
-				<a class="btn pri sm" href={resolve('/invoices/[id]/send', { id: i.id })}>Send</a>
+				<LinkButton
+					variant="primary"
+					size="small"
+					href={resolve('/invoices/[id]/send', { id: i.id })}
+				>
+					Send
+				</LinkButton>
 			{/if}
 		{:else if i.status === 'sent' && Number(data.totals.owed) > 0 && opens(data.user?.access, '/clients/[id]/payments/new')}
-			<a
-				class="btn pri sm"
+			<LinkButton
+				variant="primary"
+				size="small"
 				href="{resolve('/clients/[id]/payments/new', { id: i.client })}?invoice={i.id}"
 			>
 				Record a payment
-			</a>
+			</LinkButton>
 		{/if}
 	{/snippet}
 </Top>
@@ -325,10 +336,10 @@
 							: ''}. Your change to it waits on this phone.
 					</p>
 					<div class="acts">
-						<button class="btn sm pri" onclick={() => restore(q)}>
+						<Button size="small" variant="primary" onclick={() => restore(q)}>
 							Put it back, with your change
-						</button>
-						<button class="btn sm" onclick={() => letChangeGo(q)}>Let your change go</button>
+						</Button>
+						<Button size="small" onclick={() => letChangeGo(q)}>Let your change go</Button>
 					</div>
 				</div>
 			{/each}
@@ -346,10 +357,12 @@
 						Refused: {q.refused?.detail} It is kept on this phone until it is fixed or let go.
 					</p>
 					<div class="acts">
-						<a class="btn sm pri" href={fixAt(q.line.client_uuid)}>Fix</a>
-						<button class="btn sm" onclick={() => letGo(q.line.client_uuid)}>
+						<LinkButton size="small" variant="primary" href={fixAt(q.line.client_uuid)}>
+							Fix
+						</LinkButton>
+						<Button size="small" onclick={() => letGo(q.line.client_uuid)}>
 							{confirming === q.line.client_uuid ? 'Tap again to discard' : 'Discard'}
-						</button>
+						</Button>
 					</div>
 				</div>
 			{/each}
@@ -371,9 +384,9 @@
 								: 'Opens without signing in. Anyone with it can see this invoice.'}
 				</span>
 				<div class="acts">
-					<button type="button" class="btn sm" onclick={copyLink}>Copy</button>
+					<Button type="button" size="small" onclick={copyLink}>Copy</Button>
 					{#if canShare}
-						<button type="button" class="btn sm" onclick={shareLink}>Share</button>
+						<Button type="button" size="small" onclick={shareLink}>Share</Button>
 					{/if}
 				</div>
 			</div>
@@ -588,9 +601,9 @@
 			{/each}
 			{#if opens(data.user?.access, '/invoices/[id]/credit')}
 				<div class="box-row acts">
-					<a class="btn sm" href={resolve('/invoices/[id]/credit', { id: i.id })}>
+					<LinkButton size="small" href={resolve('/invoices/[id]/credit', { id: i.id })}>
 						Write a credit note
-					</a>
+					</LinkButton>
 				</div>
 			{/if}
 		</section>

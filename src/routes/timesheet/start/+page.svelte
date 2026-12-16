@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { servicesHeld, type ServiceEntry } from '#lib/queue.ts';
 	import { pricesAdded, servicesAdded } from '#lib/services-held.ts';
@@ -132,8 +134,8 @@
 			/>
 		</div>
 		<div class="box-row keep">
-			<button class="btn pri">Start the clock</button>
-			<a class="btn" href={resolve('/timesheet')}>Cancel</a>
+			<Button variant="primary">Start the clock</Button>
+			<LinkButton href={resolve('/timesheet')}>Cancel</LinkButton>
 		</div>
 	</form>
 	<p class="note">

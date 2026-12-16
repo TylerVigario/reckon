@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -8,7 +9,6 @@
 	import Octicon from '#lib/Octicon.svelte';
 	import { parseField } from '#lib/settings-fields.ts';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * How the business looks on what it sends: its mark, uploaded as a file,
@@ -32,7 +32,7 @@
 		<div class="box-h">
 			<h2 class="box-t" id="mark-h">Mark</h2>
 			{#if o?.has_logo}
-				<button type="button" class="btn sm" onclick={() => (removing = true)}>Remove</button>
+				<Button type="button" size="small" onclick={() => (removing = true)}>Remove</Button>
 			{/if}
 		</div>
 		<div class="box-row mark">
@@ -71,9 +71,9 @@
 					<p class="fc-c" id="logo-c">PNG, JPEG, SVG or WebP, under 512 KB.</p>
 				{/if}
 			</div>
-			<button class="btn" type="submit" {@attach busy(uploading && 'Uploading the logo')}>
+			<Button type="submit" loading={uploading} loadingAnnouncement="Uploading the logo">
 				Upload
-			</button>
+			</Button>
 		</form>
 	</section>
 

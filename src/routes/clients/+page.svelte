@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
 	import { clientOpens, entityTabs } from '#lib/section-tabs.ts';
@@ -33,7 +34,7 @@
 		<div class="box-h">
 			<h2 class="box-t" id="clients-h">Clients</h2>
 			{#if opens(data.user?.access, '/clients/new')}
-				<a class="btn sm" href={resolve('/clients/new')}>Add client</a>
+				<LinkButton size="small" href={resolve('/clients/new')}>Add client</LinkButton>
 			{/if}
 		</div>
 		{#each data.clients as c (c.id)}

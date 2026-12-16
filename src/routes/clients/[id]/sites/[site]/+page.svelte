@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { typesAreas } from '#lib/us-states.ts';
 	import { goto, refreshAll } from '$app/navigation';
 	import Detail from '#lib/Detail.svelte';
@@ -150,14 +151,14 @@
 							/>
 						</div>
 					{/key}
-					<button
+					<Button
 						type="button"
-						class="btn sm"
+						size="small"
 						disabled={moved === 'saving'}
 						onclick={() => ((moving = false), (moved = ''))}
 					>
 						Cancel
-					</button>
+					</Button>
 				</div>
 				{#if moved === 'saving'}
 					<p class="fc-c">

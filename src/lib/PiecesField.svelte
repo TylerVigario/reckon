@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { Decimal } from '#lib/decimal.ts';
 	import { pct } from '#lib/format.ts';
@@ -109,15 +110,15 @@
 					/>
 					<span aria-hidden="true">%</span>
 				</span>
-				<button
+				<Button
 					type="button"
-					class="btn gho sm"
+					variant="invisible"
+					size="small"
+					leadingVisual="x"
 					aria-label="Take away piece {i + 1}"
 					disabled={pieces.length === 1}
 					onclick={() => drop(i)}
-				>
-					<Octicon name="x" />
-				</button>
+				></Button>
 			</div>
 			<div class="on">
 				<label class="fc-l sr" for="{id}-{i}-k">What piece {i + 1} falls on</label>
@@ -139,7 +140,7 @@
 		</div>
 	{/each}
 	<div class="foot">
-		<button type="button" class="btn sm" onclick={add}>Add a piece</button>
+		<Button type="button" size="small" onclick={add}>Add a piece</Button>
 		<span class="sum">
 			{total ? `${pct(total.toString())} ${byKind ? 'on every kind' : 'in all'}` : ''}
 		</span>

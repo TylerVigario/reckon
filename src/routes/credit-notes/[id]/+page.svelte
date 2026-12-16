@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
@@ -115,9 +116,9 @@
 							: 'Opens without signing in. Anyone with it can see this credit note.'}
 			</span>
 			<div class="acts">
-				<button type="button" class="btn sm" onclick={copyLink}>Copy</button>
+				<Button type="button" size="small" onclick={copyLink}>Copy</Button>
 				{#if canShare}
-					<button type="button" class="btn sm" onclick={shareLink}>Share</button>
+					<Button type="button" size="small" onclick={shareLink}>Share</Button>
 				{/if}
 			</div>
 		</div>

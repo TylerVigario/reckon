@@ -111,7 +111,7 @@ const check = (/** @type {boolean} */ pass, /** @type {string} */ what) =>
 
 const tap = (/** @type {string} */ label) =>
 	run((/** @type {string} */ text) => {
-		const b = [...document.querySelectorAll('button, a.btn')].find(
+		const b = [...document.querySelectorAll('button, a[data-component="Button"]')].find(
 			(x) => x.textContent?.trim() === text
 		);
 		/** @type {HTMLElement | undefined} */ (b)?.click();

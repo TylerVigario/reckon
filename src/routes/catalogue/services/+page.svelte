@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import StockOnPhone from '#lib/StockOnPhone.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
@@ -83,7 +84,9 @@
 
 <Top title="Catalogue" sub="What can go on a line" back={resolve('/more')} backLabel="More">
 	{#snippet actions()}
-		<a class="btn sm pri" href={resolve('/catalogue/services/new')}>New service</a>
+		<LinkButton size="small" variant="primary" href={resolve('/catalogue/services/new')}>
+			New service
+		</LinkButton>
 	{/snippet}
 </Top>
 

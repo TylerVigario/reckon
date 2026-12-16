@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { parseAll } from '#lib/field-rules.ts';
@@ -10,7 +12,6 @@
 	import { untrack } from 'svelte';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { busy } from '#lib/busy.svelte.ts';
 	/**
 	 * A vehicle, added: what it is called, whose it is, which decides who its
 	 * miles pay, not who drives it, and never changes; and, where the business
@@ -122,10 +123,15 @@
 			</fieldset>
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the vehicle')}>
+			<Button
+				type="submit"
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement="Adding the vehicle"
+			>
 				Add vehicle
-			</button>
-			<a class="btn" href={back}>Cancel</a>
+			</Button>
+			<LinkButton href={back}>Cancel</LinkButton>
 			{#if problem}<p class="fc-e"><Octicon name="alert" />{problem}</p>{/if}
 		</div>
 	</form>

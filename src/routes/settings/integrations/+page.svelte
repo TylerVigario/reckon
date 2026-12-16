@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { enhance } from '$app/forms';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -6,7 +7,6 @@
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	let { data, form }: PageProps = $props();
 	let testing = $state(false);
@@ -58,9 +58,14 @@
 							};
 						}}
 					>
-						<button class="btn sm" type="submit" {@attach busy(testing && 'Sending a test email')}>
+						<Button
+							size="small"
+							type="submit"
+							loading={testing}
+							loadingAnnouncement="Sending a test email"
+						>
 							Send a test email
-						</button>
+						</Button>
 						{#if form?.tested}
 							<p class="said" role="status">
 								{form.tested.sent

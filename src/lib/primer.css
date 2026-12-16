@@ -495,7 +495,7 @@ select.ti {
 	max-width: 30rem;
 	color: var(--fgColor-muted);
 }
-.blank .btn {
+.blank [data-component='Button'] {
 	margin-top: var(--base-size-8);
 }
 
@@ -528,147 +528,6 @@ select.ti {
 	margin-top: var(--base-size-2);
 	font-size: var(--text-body-size-small);
 	color: var(--fgColor-muted);
-}
-
-/* Primer's Button: its default, primary, danger and invisible variants in its
-   own button tokens, at rest, hovered, pressed and disabled; its medium and
-   small sizes on a mouse, and Primer's own touch target
-   (control-minTarget-auto, 44px) on a touch screen. A link drawn as a button
-   is the height of a button beside it. */
-.btn {
-	--btn-fg: var(--button-default-fgColor-rest);
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--base-size-8);
-	box-sizing: border-box;
-	min-height: max(var(--control-medium-size), var(--control-minTarget-auto, 0px));
-	padding: 0 var(--control-medium-paddingInline-normal);
-	font-family: inherit;
-	font-size: var(--text-body-size-medium);
-	font-weight: var(--base-text-weight-medium);
-	color: var(--btn-fg);
-	text-align: center;
-	text-decoration: none;
-	white-space: nowrap;
-	background: var(--bgColor-muted);
-	border: var(--borderWidth-thin) solid var(--button-default-borderColor-rest);
-	border-radius: var(--borderRadius-medium);
-	box-shadow: var(--button-default-shadow-resting);
-	cursor: pointer;
-	user-select: none;
-	transition: 80ms cubic-bezier(0.65, 0, 0.35, 1);
-	transition-property: color, fill, background-color, border-color;
-}
-.btn:hover:not(:disabled, [aria-disabled='true']) {
-	background: var(--button-default-bgColor-hover);
-	border-color: var(--button-default-borderColor-hover);
-}
-.btn:active:not(:disabled, [aria-disabled='true']) {
-	background: var(--button-default-bgColor-active);
-	border-color: var(--button-default-borderColor-active);
-	transition: none;
-}
-.btn:focus-visible {
-	outline: 2px solid var(--focus-outlineColor);
-	outline-offset: -2px;
-}
-.btn.pri {
-	--btn-fg: var(--button-primary-fgColor-rest);
-	background: var(--button-primary-bgColor-rest);
-	border-color: var(--button-primary-borderColor-rest);
-	box-shadow: var(--shadow-resting-small);
-}
-.btn.pri:hover:not(:disabled, [aria-disabled='true']) {
-	background: var(--button-primary-bgColor-hover);
-	border-color: var(--button-primary-borderColor-hover);
-}
-.btn.pri:active:not(:disabled, [aria-disabled='true']) {
-	background: var(--button-primary-bgColor-active);
-	border-color: var(--button-primary-borderColor-active);
-	box-shadow: var(--button-primary-shadow-selected);
-}
-/* What cannot be taken back: Primer's danger button where it is offered,
-   filled where it is confirmed (#lib/Dialog). */
-.btn.danger {
-	--btn-fg: var(--button-danger-fgColor-rest);
-	background: var(--button-danger-bgColor-rest);
-	border-color: var(--button-danger-borderColor-rest);
-}
-.btn.danger:hover:not(:disabled, [aria-disabled='true']),
-.btn.danger.solid {
-	--btn-fg: var(--button-danger-fgColor-hover);
-	background: var(--button-danger-bgColor-hover);
-	border-color: var(--button-danger-borderColor-hover);
-}
-.btn.danger:active:not(:disabled, [aria-disabled='true']) {
-	--btn-fg: var(--button-danger-fgColor-active);
-	background: var(--button-danger-bgColor-active);
-	border-color: var(--button-danger-borderColor-active);
-	box-shadow: var(--button-danger-shadow-selected);
-}
-/* Invisible: an action beside the content, not the page's own. */
-.btn.gho {
-	--btn-fg: var(--button-default-fgColor-rest);
-	background: transparent;
-	border-color: var(--button-invisible-borderColor-rest);
-	box-shadow: none;
-}
-.btn.gho:hover:not(:disabled, [aria-disabled='true']) {
-	background: var(--button-invisible-bgColor-hover);
-	border-color: var(--button-invisible-borderColor-hover);
-}
-.btn.sm {
-	min-height: max(var(--control-small-size), var(--control-minTarget-auto, 0px));
-	padding: 0 var(--control-small-paddingInline-condensed);
-	font-size: var(--text-body-size-small);
-}
-/* A button that can't be used now, in Primer's disabled colours. */
-.btn:disabled,
-.btn[aria-disabled='true']:not([data-loading='true']) {
-	--btn-fg: var(--control-fgColor-disabled);
-	background: var(--button-default-bgColor-disabled);
-	border-color: var(--button-default-borderColor-disabled);
-	box-shadow: none;
-	cursor: not-allowed;
-}
-.btn.pri:disabled,
-.btn.pri[aria-disabled='true']:not([data-loading='true']) {
-	--btn-fg: var(--button-primary-fgColor-disabled);
-	background: var(--button-primary-bgColor-disabled);
-	border-color: var(--button-primary-borderColor-disabled);
-}
-.btn.danger:disabled,
-.btn.danger[aria-disabled='true']:not([data-loading='true']) {
-	--btn-fg: var(--button-danger-fgColor-disabled);
-	background: var(--button-danger-bgColor-disabled);
-	border-color: var(--button-danger-borderColor-disabled);
-}
-/* A button that is working (#lib/busy) keeps its colours, as Primer's loading
-   Button does, with its spinner where the label was: the label stays, unseen,
-   so the button keeps its width. */
-.btn[data-loading='true'] {
-	color: transparent;
-	cursor: default;
-}
-.btn[data-loading='true']::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	width: 16px;
-	height: 16px;
-	margin: auto;
-	box-sizing: border-box;
-	border: 2px solid color-mix(in srgb, var(--btn-fg) 25%, transparent);
-	border-top-color: var(--btn-fg);
-	border-radius: 50%;
-	animation: btn-spin 1s linear infinite;
-}
-@keyframes btn-spin {
-	to {
-		transform: rotate(1turn);
-	}
 }
 
 .ib {
@@ -735,7 +594,6 @@ a.lk:hover {
 
 @media (pointer: coarse) {
 	.ti,
-	.btn,
 	.seg a {
 		min-height: 44px;
 	}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -10,7 +12,6 @@
 	import { AREA_FIELDS, parseFrom, parsePieces } from '#lib/area-fields.ts';
 	import { parseAll } from '#lib/field-rules.ts';
 	import { readJson, readProblem } from '#lib/json.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { AGENCY } from '#lib/state-agencies.ts';
 	import { NO_STATE_TAX, stateName } from '#lib/us-states.ts';
 	import type { PageProps } from './$types';
@@ -167,10 +168,15 @@
 			<PiecesField bind:pieces state={data.state} kinds={data.kinds} {errors} id="a-p" />
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the area')}>
+			<Button
+				type="submit"
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement="Adding the area"
+			>
 				Add area
-			</button>
-			<a class="btn" href={site ?? back}>Cancel</a>
+			</Button>
+			<LinkButton href={site ?? back}>Cancel</LinkButton>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>
 	</form>

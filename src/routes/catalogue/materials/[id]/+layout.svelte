@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu from '#lib/primer/ActionMenu.svelte';
@@ -224,9 +226,15 @@
 
 <Top title={m.name} back={resolve('/catalogue/materials')} backLabel="Materials">
 	{#snippet actions()}
-		<button type="button" class="btn sm" onclick={adjust}>Adjust</button>
+		<Button type="button" size="small" onclick={adjust}>Adjust</Button>
 		{#if m.active}
-			<a class="btn sm pri" href={resolve(`/catalogue/receipts/new?material=${m.id}`)}>Receive</a>
+			<LinkButton
+				size="small"
+				variant="primary"
+				href={resolve(`/catalogue/receipts/new?material=${m.id}`)}
+			>
+				Receive
+			</LinkButton>
 		{/if}
 		<ActionMenu label="Actions for {m.name}" items={menu} />
 	{/snippet}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -6,7 +8,6 @@
 	import { KIND_FIELDS, parseAnswers } from '#lib/kind-fields.ts';
 	import { parseAll } from '#lib/field-rules.ts';
 	import { readJson, readProblem } from '#lib/json.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { stateName } from '#lib/us-states.ts';
 	import type { PageProps } from './$types';
 
@@ -118,10 +119,15 @@
 			{/if}
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the kind')}>
+			<Button
+				type="submit"
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement="Adding the kind"
+			>
 				Add kind
-			</button>
-			<a class="btn" href={back}>Cancel</a>
+			</Button>
+			<LinkButton href={back}>Cancel</LinkButton>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>
 	</form>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { untrack } from 'svelte';
@@ -216,7 +217,7 @@
 			<span class="v">{money(total.toString())}</span>
 		</div>
 		<div class="box-row keep">
-			<button type="button" class="btn pri" onclick={open}>Record payment</button>
+			<Button type="button" variant="primary" onclick={open}>Record payment</Button>
 		</div>
 	</section>
 	<p class="note">

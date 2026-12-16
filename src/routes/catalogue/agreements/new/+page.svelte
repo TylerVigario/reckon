@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { untrack } from 'svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -7,7 +9,6 @@
 	import { goto } from '$app/navigation';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	let { data }: PageProps = $props();
 
@@ -233,10 +234,15 @@
 			</div>
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Creating the agreement')}>
+			<Button
+				type="submit"
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement="Creating the agreement"
+			>
 				Create, then say what it covers
-			</button>
-			<a class="btn" href={resolve('/catalogue/agreements')}>Cancel</a>
+			</Button>
+			<LinkButton href={resolve('/catalogue/agreements')}>Cancel</LinkButton>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>
 	</form>

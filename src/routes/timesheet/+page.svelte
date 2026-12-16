@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import Top from '#lib/Top.svelte';
@@ -33,7 +35,6 @@
 	import { rateFor } from '#lib/rates.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	let { data }: PageProps = $props();
 
@@ -222,7 +223,7 @@
 
 <Top title="Time" {sub}>
 	{#snippet actions()}
-		<a class="btn sm" href={resolve('/timesheet/manual')}>Add past work</a>
+		<LinkButton size="small" href={resolve('/timesheet/manual')}>Add past work</LinkButton>
 	{/snippet}
 </Top>
 
@@ -269,16 +270,20 @@
 					</span>
 					<div class="acts">
 						{#if c?.what === 'removed'}
-							<button class="btn sm pri" onclick={() => again(q)}>
+							<Button size="small" variant="primary" onclick={() => again(q)}>
 								Add it again, with your change
-							</button>
-							<button class="btn sm" onclick={() => letGo(q.change.entry_id, true)}>
+							</Button>
+							<Button size="small" onclick={() => letGo(q.change.entry_id, true)}>
 								{confirming === q.change.entry_id ? 'Tap again to let it go' : 'Let the change go'}
-							</button>
+							</Button>
 						{:else}
-							<a class="btn sm pri" href={resolve('/timesheet/[id]', { id: q.change.entry_id })}>
+							<LinkButton
+								size="small"
+								variant="primary"
+								href={resolve('/timesheet/[id]', { id: q.change.entry_id })}
+							>
 								{c ? 'Decide' : 'Fix'}
-							</a>
+							</LinkButton>
 						{/if}
 					</div>
 				</div>
@@ -303,15 +308,16 @@
 						</span>
 					</span>
 					<div class="acts">
-						<a
-							class="btn sm pri"
+						<LinkButton
+							size="small"
+							variant="primary"
 							href={resolve(`/timesheet/manual?fix=${encodeURIComponent(e.client_uuid)}`)}
 						>
 							Fix
-						</a>
-						<button class="btn sm danger" onclick={() => letGo(e.client_uuid)}>
+						</LinkButton>
+						<Button size="small" variant="danger" onclick={() => letGo(e.client_uuid)}>
 							{confirming === e.client_uuid ? 'Tap again to discard' : 'Discard'}
-						</button>
+						</Button>
 					</div>
 				</div>
 			{/each}
@@ -343,8 +349,8 @@
 						aria-invalid={moveWhy ? 'true' : undefined}
 						aria-describedby={moveWhy ? `move-${t.id}-e` : undefined}
 					/>
-					<button class="btn pri" onclick={() => setStart(t)}>Set</button>
-					<button class="btn" onclick={() => (moving = null)}>Cancel</button>
+					<Button variant="primary" onclick={() => setStart(t)}>Set</Button>
+					<Button onclick={() => (moving = null)}>Cancel</Button>
 				</span>
 				{#if moveWhy}<span class="fc-e" id={`move-${t.id}-e`}>
 						<Octicon name="alert" />{moveWhy}
@@ -391,15 +397,16 @@
 				</span>
 			</div>
 			<div class="box-row keep">
-				<button
-					class="btn pri"
+				<Button
+					variant="primary"
 					disabled={stopping && stoppingId !== live.id}
 					onclick={() => stop(live)}
-					{@attach busy(stopping && stoppingId === live.id && 'Stopping the timer')}
+					loading={stopping && stoppingId === live.id}
+					loadingAnnouncement="Stopping the timer"
 				>
 					Stop
-				</button>
-				<a class="btn" href={resolve('/timesheet/start')}>Start another</a>
+				</Button>
+				<LinkButton href={resolve('/timesheet/start')}>Start another</LinkButton>
 			</div>
 		</section>
 	{:else}
@@ -409,7 +416,7 @@
 				<p class="blank-d">
 					A timer runs on this phone, signal or not, and is put down as an entry when it stops.
 				</p>
-				<a class="btn pri" href={resolve('/timesheet/start')}>Start a timer</a>
+				<LinkButton variant="primary" href={resolve('/timesheet/start')}>Start a timer</LinkButton>
 			</div>
 		</section>
 	{/if}
@@ -437,14 +444,15 @@
 					<span class="v">{c.hm}</span>
 					<span class="sub">running</span>
 				</span>
-				<button
-					class="btn sm"
+				<Button
+					size="small"
 					disabled={stopping && stoppingId !== t.id}
 					onclick={() => stop(t)}
-					{@attach busy(stopping && stoppingId === t.id && 'Stopping the timer')}
+					loading={stopping && stoppingId === t.id}
+					loadingAnnouncement="Stopping the timer"
 				>
 					Stop
-				</button>
+				</Button>
 			</div>
 		{/each}
 

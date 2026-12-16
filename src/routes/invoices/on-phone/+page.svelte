@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -104,9 +106,12 @@
 >
 	{#snippet actions()}
 		{#if draft && !draft.refused}
-			<a class="btn sm" href={resolve(`/invoices/on-phone/add?draft=${encodeURIComponent(uuid)}`)}>
+			<LinkButton
+				size="small"
+				href={resolve(`/invoices/on-phone/add?draft=${encodeURIComponent(uuid)}`)}
+			>
 				Add a line
-			</a>
+			</LinkButton>
 		{/if}
 	{/snippet}
 </Top>
@@ -164,9 +169,9 @@
 		</section>
 
 		<div class="acts">
-			<button class="btn danger" onclick={letGo}>
+			<Button variant="danger" onclick={letGo}>
 				{confirming ? 'Tap again to let it go, with its lines' : 'Let go of this draft'}
-			</button>
+			</Button>
 		</div>
 	{/if}
 </div>

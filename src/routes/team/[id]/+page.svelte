@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -12,7 +13,6 @@
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * One person's details, the first of their tabs (+layout.svelte): a box
@@ -244,24 +244,26 @@
 				: `Link sent at ${at(c.sent_at)} · works until ${at(c.until)}. ${isMe ? 'You sign' : `${first} signs`} in with ${p.email} until ${isMe ? 'you' : 'they'} use it.`}
 		</span>
 		<span class="acts">
-			<button
+			<Button
 				type="button"
-				class="btn sm"
+				size="small"
 				onclick={() => changeAgain('POST')}
 				disabled={!!unsent || !p.active || (working && again !== 'POST')}
-				{@attach busy(working && again === 'POST' && 'Sending the link again')}
+				loading={working && again === 'POST'}
+				loadingAnnouncement="Sending the link again"
 			>
 				Send again
-			</button>
-			<button
+			</Button>
+			<Button
 				type="button"
-				class="btn sm"
+				size="small"
 				onclick={() => changeAgain('DELETE')}
 				disabled={working && again !== 'DELETE'}
-				{@attach busy(working && again === 'DELETE' && 'Cancelling the change')}
+				loading={working && again === 'DELETE'}
+				loadingAnnouncement="Cancelling the change"
 			>
 				Cancel change
-			</button>
+			</Button>
 		</span>
 	{/if}
 {/snippet}
@@ -283,15 +285,17 @@
 						onkeydown={keys}
 						use:focus
 					/>
-					<button
+					<Button
 						type="button"
-						class="btn sm pri"
+						size="small"
+						variant="primary"
 						onclick={save}
-						{@attach busy(saving && `Saving ${label.toLowerCase()}`)}
+						loading={saving}
+						loadingAnnouncement={`Saving ${label.toLowerCase()}`}
 					>
 						Save
-					</button>
-					<button type="button" class="btn sm" onclick={leave} disabled={saving}>Cancel</button>
+					</Button>
+					<Button type="button" size="small" onclick={leave} disabled={saving}>Cancel</Button>
 				</div>
 				{#if error}
 					<p class="fc-e" id="about-{key}"><Octicon name="alert" />{error}</p>

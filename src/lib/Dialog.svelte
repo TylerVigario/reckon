@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	/**
 	 * Primer's Dialog, for a change that reaches further than the thing it is
 	 * made on, or that is taken back only by someone noticing: who can see
@@ -17,7 +18,6 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import Octicon from './Octicon.svelte';
-	import { busy } from './busy.svelte.ts';
 
 	let {
 		open,
@@ -68,21 +68,17 @@
 	</header>
 	<div class="body">{@render children()}</div>
 	<footer>
-		<button type="button" class="btn" data-cancel onclick={onclose} disabled={working}>
-			Cancel
-		</button>
-		<button
+		<Button type="button" data-cancel onclick={onclose} disabled={working}>Cancel</Button>
+		<Button
 			type="button"
-			class="btn"
-			class:pri={tone === 'plain'}
-			class:danger={tone === 'danger'}
-			class:solid={tone === 'danger'}
+			variant={tone === 'danger' ? 'danger' : 'primary'}
 			data-go
 			onclick={ongo}
-			{@attach busy(working && going)}
+			loading={working}
+			loadingAnnouncement={going}
 		>
 			{go}
-		</button>
+		</Button>
 	</footer>
 </dialog>
 
@@ -160,7 +156,7 @@
 			border-bottom: 0;
 			border-radius: 12px 12px 0 0;
 		}
-		footer .btn {
+		footer > :global([data-component='Button']) {
 			flex: 1 1 0;
 		}
 		dialog[open]:has(.body :global(input)) {

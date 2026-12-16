@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -13,7 +14,6 @@
 	import { Decimal } from '#lib/decimal.ts';
 	import { dated, levied, pct } from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { AGENCY } from '#lib/state-agencies.ts';
 	import { stateName } from '#lib/us-states.ts';
 	import type { PageProps } from './$types';
@@ -158,14 +158,15 @@
 	<section class="box" aria-labelledby="rate-h">
 		<div class="box-h">
 			<h2 class="box-t" id="rate-h">Rate today</h2>
-			<button
+			<Button
 				type="button"
-				class="btn sm"
+				size="small"
 				onclick={confirm}
-				{@attach busy(confirming && 'Confirming')}
+				loading={confirming}
+				loadingAnnouncement="Confirming"
 			>
 				Confirm
-			</button>
+			</Button>
 		</div>
 		<div class="box-row kv">
 			<span class="kv-l">Rate</span>
@@ -231,7 +232,7 @@
 		<div class="box-h">
 			<h2 class="box-t" id="rates-h">Rates</h2>
 			{#if !typing}
-				<button type="button" class="btn sm" onclick={startTyping}>New rate</button>
+				<Button type="button" size="small" onclick={startTyping}>New rate</Button>
 			{/if}
 		</div>
 		{#if typing}
@@ -265,10 +266,15 @@
 				</div>
 				<PiecesField bind:pieces state={data.state} kinds={data.kinds} {errors} id="r-p" />
 				<div class="keep">
-					<button type="submit" class="btn pri" {@attach busy(saving && 'Saving the rate')}>
+					<Button
+						type="submit"
+						variant="primary"
+						loading={saving}
+						loadingAnnouncement="Saving the rate"
+					>
 						Save rate
-					</button>
-					<button type="button" class="btn" onclick={() => (typing = false)}>Cancel</button>
+					</Button>
+					<Button type="button" onclick={() => (typing = false)}>Cancel</Button>
 				</div>
 			</form>
 		{/if}
@@ -285,14 +291,14 @@
 				</span>
 				<span class="num">{pct(total(r.pieces))}</span>
 				{#if r.removable}
-					<button
+					<Button
 						type="button"
-						class="btn gho sm"
+						variant="invisible"
+						size="small"
+						leadingVisual="x"
 						aria-label="Take away the rate from {dated(r.from)}"
 						onclick={() => (dropping = r.from)}
-					>
-						<Octicon name="x" />
-					</button>
+					></Button>
 				{/if}
 			</div>
 		{/each}

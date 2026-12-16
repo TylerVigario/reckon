@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -96,7 +97,7 @@
 				</span>
 			</span>
 			{#if !isMe}
-				<button type="button" class="btn sm danger" onclick={() => ask(k)}>End</button>
+				<Button type="button" size="small" variant="danger" onclick={() => ask(k)}>End</Button>
 			{/if}
 		</div>
 	{:else}

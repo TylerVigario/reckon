@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
 	import { dated, miles } from '#lib/format.ts';
@@ -30,7 +31,7 @@
 	<section class="box" aria-labelledby="vehicles-h">
 		<div class="box-h">
 			<h2 class="box-t" id="vehicles-h">Vehicles</h2>
-			<a class="btn sm" href={resolve('/settings/vehicles/new')}>Add vehicle</a>
+			<LinkButton size="small" href={resolve('/settings/vehicles/new')}>Add vehicle</LinkButton>
 		</div>
 		{#each data.vehicles as v (v.id)}
 			<a class="box-row" href={resolve('/settings/vehicles/[id]', { id: v.id })}>

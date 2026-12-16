@@ -1,7 +1,8 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { forInput } from '#lib/currency.ts';
 	import { Decimal, sum } from '#lib/decimal.ts';
 	import { day } from '#lib/format.ts';
@@ -237,10 +238,15 @@
 				<p class="box-row fc-e"><Octicon name="alert" />{errors.placed}</p>
 			{/if}
 			<div class="box-row keep">
-				<button type="submit" class="btn pri" {@attach busy(saving && 'Recording the payment')}>
+				<Button
+					type="submit"
+					variant="primary"
+					loading={saving}
+					loadingAnnouncement="Recording the payment"
+				>
 					Record payment
-				</button>
-				<a class="btn" href={back}>Cancel</a>
+				</Button>
+				<LinkButton href={back}>Cancel</LinkButton>
 				{#if problem}<p class="fc-e"><Octicon name="alert" />{problem}</p>{/if}
 			</div>
 		</section>

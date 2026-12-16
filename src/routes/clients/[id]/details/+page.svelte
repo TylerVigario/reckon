@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Detail from '#lib/Detail.svelte';
@@ -150,9 +151,9 @@
 	<div class="box-h">
 		<h2 class="box-t" id="tax-h">Sales tax</h2>
 		{#if data.collects.length}
-			<a class="btn sm" href={resolve('/clients/[id]/exemptions/new', { id: c.slug })}>
+			<LinkButton size="small" href={resolve('/clients/[id]/exemptions/new', { id: c.slug })}>
 				Add exemption
-			</a>
+			</LinkButton>
 		{/if}
 	</div>
 	{#if problem}<p class="box-row im crit" role="alert"><Octicon name="alert" />{problem}</p>{/if}

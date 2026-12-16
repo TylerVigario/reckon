@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
@@ -97,7 +98,8 @@
 		primaryAction={{
 			label: `Use ${localeName(offer)}`,
 			onclick: takeBrowser,
-			working: taking && `Using ${localeName(offer)}`
+			loading: taking,
+			loadingAnnouncement: `Using ${localeName(offer)}`
 		}}
 	/>
 {/if}
@@ -190,9 +192,9 @@
 		<span class="kv-end">
 			{#if !me.email_verified && !form?.confirmed && !changingNow}
 				<form method="POST" action="?/confirm" use:enhance>
-					<button type="submit" class="btn sm">
+					<Button type="submit" size="small">
 						{form?.sent || data.confirmation ? 'Send again' : 'Confirm email'}
-					</button>
+					</Button>
 				</form>
 			{/if}
 		</span>
@@ -217,8 +219,5 @@
 <style>
 	.no {
 		color: var(--fgColor-danger);
-	}
-	.kv-end .btn {
-		white-space: nowrap;
 	}
 </style>

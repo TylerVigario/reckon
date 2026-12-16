@@ -147,7 +147,10 @@ const textOf = (/** @type {string} */ selector) =>
 			document.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
 		selector
 	);
-const submit = () => evaluate(`document.querySelector('#receive button.btn.pri').click()`);
+const submit = () =>
+	evaluate(
+		`document.querySelector('#receive [data-component="Button"][data-variant="primary"]').click()`
+	);
 /** A button on the page, or in the dialog that is open, by what it says. */
 const press = (/** @type {string} */ label) =>
 	run((/** @type {string} */ want) => {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Top from '#lib/Top.svelte';
@@ -9,7 +11,6 @@
 	import { warm } from '#lib/warm.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	let { data }: PageProps = $props();
 	let client = $state(untrack(() => data.client ?? data.clients[0]?.id ?? ''));
@@ -85,10 +86,15 @@
 			</div>
 		</div>
 		<div class="box-row keep">
-			<button class="btn pri" disabled={!client} {@attach busy(saving && 'Starting the draft')}>
+			<Button
+				variant="primary"
+				disabled={!client}
+				loading={saving}
+				loadingAnnouncement="Starting the draft"
+			>
 				Start the draft
-			</button>
-			<a class="btn" href={resolve('/invoices')}>Cancel</a>
+			</Button>
+			<LinkButton href={resolve('/invoices')}>Cancel</LinkButton>
 		</div>
 	</form>
 </div>

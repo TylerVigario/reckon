@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { goto } from '$app/navigation';
 	import Top from '#lib/Top.svelte';
 	import { parseSiteField, SITE_FIELDS } from '#lib/site-fields.ts';
@@ -9,7 +11,6 @@
 	import AddressField from '#lib/AddressField.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import type { Resolved } from '#lib/google.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import Outside from '#lib/Outside.svelte';
 	import { pct } from '#lib/format.ts';
 	import { AGENCY, whereToLook } from '#lib/state-agencies.ts';
@@ -316,14 +317,17 @@
 			</p>
 		</div>
 		<div class="box-row keep">
-			<button
+			<Button
 				type="submit"
-				class="btn pri"
-				{@attach busy(saving && (asksCdtfa ? 'Asking CDTFA' : 'Saving'))}
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement={asksCdtfa ? 'Asking CDTFA' : 'Saving'}
 			>
 				{asksCdtfa ? 'Create and price it' : 'Create it'}
-			</button>
-			<a class="btn" href={resolve('/clients/[id]/sites', { id: data.client.slug })}>Cancel</a>
+			</Button>
+			<LinkButton href={resolve('/clients/[id]/sites', { id: data.client.slug })}>
+				Cancel
+			</LinkButton>
 			{#if asksCdtfa}<p class="fc-c">CDTFA prices it as it is made.</p>{/if}
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import PriceForm from '#lib/service/PriceForm.svelte';
 	import { dated, fixed } from '#lib/format.ts';
@@ -63,9 +64,9 @@
 <section class="box" aria-labelledby="prices-h">
 	<div class="box-h">
 		<h2 class="box-t" id="prices-h">What the client pays</h2>
-		<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}>
+		<Button type="button" size="small" onclick={() => (editing = { preset: null })}>
 			{data.prices.length ? 'Add a price' : 'Price it'}
-		</button>
+		</Button>
 	</div>
 	{#each data.prices as p (p.id)}
 		<div class="box-row line">
@@ -86,18 +87,18 @@
 			</span>
 			<span class="acts">
 				{#if p.state === 'current'}
-					<button type="button" class="btn sm" onclick={() => (editing = { preset: p })}>
+					<Button type="button" size="small" onclick={() => (editing = { preset: p })}>
 						Change
-					</button>
+					</Button>
 				{/if}
 				{#if takeable(p)}
-					<button
+					<Button
 						type="button"
-						class="btn sm"
+						size="small"
 						onclick={() => (p.state === 'scheduled' ? takeBack(p) : (taking = p))}
 					>
 						Take back
-					</button>
+					</Button>
 				{/if}
 			</span>
 		</div>
