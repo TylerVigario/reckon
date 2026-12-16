@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { dated, day } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { paymentSaid } from '#lib/payment-fields.ts';
@@ -21,9 +22,9 @@
 <section class="box" aria-labelledby="ret-h">
 	<div class="box-h">
 		<h2 class="box-t" id="ret-h">Retainers</h2>
-		<a class="btn sm" href="{resolve('/catalogue/agreements/new')}?client={c.slug}">
+		<LinkButton size="small" href="{resolve('/catalogue/agreements/new')}?client={c.slug}">
 			New agreement
-		</a>
+		</LinkButton>
 	</div>
 	{#each data.agreements as ag (ag.id)}
 		<a class="box-row" href={resolve('/catalogue/agreements/[id]', { id: ag.id })}>
@@ -51,9 +52,9 @@
 <section class="box" aria-labelledby="inv-h">
 	<div class="box-h">
 		<h2 class="box-t" id="inv-h">Latest invoices</h2>
-		<a class="btn sm" href={resolve('/clients/[id]/payments/new', { id: c.slug })}>
+		<LinkButton size="small" href={resolve('/clients/[id]/payments/new', { id: c.slug })}>
 			Record a payment
-		</a>
+		</LinkButton>
 	</div>
 	{#each data.recent as i (i.id)}
 		<a class="box-row" href={resolve('/invoices/[id]', { id: i.id })}>

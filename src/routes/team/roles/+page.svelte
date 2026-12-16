@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
@@ -14,7 +15,6 @@
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * The roles people are paid as, as Primer's DataTable: a header row in the
@@ -154,17 +154,19 @@
 		<td data-label="Held by" class="muted">{r ? people(r.holders) : ''}</td>
 		<td class="act">
 			<div class="keep">
-				<button
+				<Button
 					type="button"
-					class="btn sm pri"
+					size="small"
+					variant="primary"
 					onclick={save}
-					{@attach busy(saving && (r ? 'Saving the role' : 'Adding the role'))}
+					loading={saving}
+					loadingAnnouncement={r ? 'Saving the role' : 'Adding the role'}
 				>
 					{r ? 'Save' : 'Add role'}
-				</button>
-				<button type="button" class="btn sm" onclick={() => (editing = null)} disabled={saving}>
+				</Button>
+				<Button type="button" size="small" onclick={() => (editing = null)} disabled={saving}>
 					Cancel
-				</button>
+				</Button>
 			</div>
 		</td>
 	</tr>
@@ -178,7 +180,9 @@
 <Top title="Team" back={resolve('/more')} backLabel="More">
 	{#snippet actions()}
 		{#if editing === null}
-			<button type="button" class="btn pri sm" onclick={() => open('new')}>Add role</button>
+			<Button type="button" variant="primary" size="small" onclick={() => open('new')}>
+				Add role
+			</Button>
 		{/if}
 	{/snippet}
 </Top>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Segmented from '#lib/Segmented.svelte';
@@ -201,9 +202,10 @@
 					</div>
 					{#if r.putOn}
 						<div class="acts">
-							<button
+							<Button
 								type="button"
-								class="btn sm pri"
+								size="small"
+								variant="primary"
 								disabled={working !== null}
 								onclick={() => putOn(r)}
 							>
@@ -212,7 +214,7 @@
 									: r.putOn.onto
 										? `Put on ${r.putOn.onto}`
 										: 'Put on a new draft'}
-							</button>
+							</Button>
 						</div>
 					{/if}
 				</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { count, day, miles, pct } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
@@ -27,9 +28,9 @@
 	<div class="box-h">
 		<h2 class="box-t" id="sites-h">Sites</h2>
 		{#if opens(data.user?.access, '/clients/[id]/sites/new')}
-			<a class="btn sm" href={resolve('/clients/[id]/sites/new', { id: data.client.slug })}>
+			<LinkButton size="small" href={resolve('/clients/[id]/sites/new', { id: data.client.slug })}>
 				New site
-			</a>
+			</LinkButton>
 		{/if}
 	</div>
 	{#each data.sites as s (s.id)}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -220,8 +222,8 @@
 						aria-invalid={moveWhy ? 'true' : undefined}
 						aria-describedby={moveWhy ? `move-${k}-e` : undefined}
 					/>
-					<button type="button" class="btn pri" onclick={() => setMove(k)}>Set</button>
-					<button type="button" class="btn" onclick={() => (moving = null)}>Cancel</button>
+					<Button type="button" variant="primary" onclick={() => setMove(k)}>Set</Button>
+					<Button type="button" onclick={() => (moving = null)}>Cancel</Button>
 				</span>
 				{#if moveWhy}<span class="fc-e" id="move-{k}-e">
 						<Octicon name="alert" />{moveWhy}
@@ -426,15 +428,15 @@
 								</button>
 							</span>
 						{/each}
-						<button type="button" class="btn add" onclick={() => (picking = true)}>
+						<Button type="button" class="add" onclick={() => (picking = true)}>
 							{planned.length ? 'Add another stop' : 'Add a stop'}
-						</button>
+						</Button>
 						<p class="fc-c">Now, or on the way.</p>
 					</div>
 				</div>
 				<div class="box-row keep">
-					<button class="btn pri">Leave now</button>
-					<a class="btn" href={resolve('/trips')}>Cancel</a>
+					<Button variant="primary">Leave now</Button>
+					<LinkButton href={resolve('/trips')}>Cancel</LinkButton>
 				</div>
 			</form>
 			<p class="note">
@@ -447,7 +449,7 @@
 			<section class="box" aria-label="The trip">
 				<div class="box-row">{@render timeline(trip)}</div>
 				<div class="box-row keep">
-					<a class="btn pri" href={finishAt(trip)}>Check it and save</a>
+					<LinkButton variant="primary" href={finishAt(trip)}>Check it and save</LinkButton>
 				</div>
 			</section>
 			<p class="note">
@@ -463,17 +465,17 @@
 				<div class="box-row">{@render timeline(trip)}</div>
 				<div class="box-row keep">
 					{#if next && next.what !== 'done'}
-						<button
+						<Button
 							type="button"
-							class="btn pri"
+							variant="primary"
 							disabled={resting}
 							aria-describedby="d-doing"
 							onclick={tapNext}
 						>
 							{TAP[next.what]}
-						</button>
+						</Button>
 					{/if}
-					<button type="button" class="btn" onclick={() => (picking = true)}>Add a stop</button>
+					<Button type="button" onclick={() => (picking = true)}>Add a stop</Button>
 				</div>
 			</section>
 			<p class="note">
@@ -493,7 +495,7 @@
 	.fields > :global(*) {
 		max-width: 480px;
 	}
-	.add {
+	.fc > :global(.add) {
 		align-self: flex-start;
 	}
 	.keep {

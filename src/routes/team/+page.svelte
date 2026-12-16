@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
 	import { teamTabs } from '#lib/section-tabs.ts';
@@ -51,7 +52,7 @@
 
 <Top title="Team" back={resolve('/more')} backLabel="More">
 	{#snippet actions()}
-		<a class="btn pri sm" href={resolve('/team/new')}>Add person</a>
+		<LinkButton variant="primary" size="small" href={resolve('/team/new')}>Add person</LinkButton>
 	{/snippet}
 </Top>
 

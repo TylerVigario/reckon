@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Top from '#lib/Top.svelte';
 	import { clock, day, elapsed, miles, names } from '#lib/format.ts';
 	import { doingOf, driving, lastTap, type Driving } from '#lib/trip/driving.ts';
@@ -102,7 +104,7 @@
 
 <Top title="Trips" {sub}>
 	{#snippet actions()}
-		<a class="btn sm" href={resolve('/trips/new')}>New</a>
+		<LinkButton size="small" href={resolve('/trips/new')}>New</LinkButton>
 	{/snippet}
 </Top>
 
@@ -135,7 +137,7 @@
 					A trip is kept on this phone as it is driven, signal or not, each time tapped as it
 					happens.
 				</p>
-				<a class="btn pri" href={resolve('/trips/driving')}>Start a trip</a>
+				<LinkButton variant="primary" href={resolve('/trips/driving')}>Start a trip</LinkButton>
 			</div>
 		</section>
 	{/if}
@@ -158,10 +160,10 @@
 					</span>
 					{#if q.refused}
 						<span class="acts">
-							<a class="btn sm pri" href={fix(q.trip.key)}>Fix</a>
-							<button type="button" class="btn sm danger" onclick={() => letGo(q.trip.key)}>
+							<LinkButton size="small" variant="primary" href={fix(q.trip.key)}>Fix</LinkButton>
+							<Button type="button" size="small" variant="danger" onclick={() => letGo(q.trip.key)}>
 								{confirming === q.trip.key ? 'Tap again to discard' : 'Discard'}
-							</button>
+							</Button>
 						</span>
 					{:else}
 						<span class="lab acc">Waiting to send</span>
@@ -225,7 +227,7 @@
 				<p class="blank-d">
 					A trip is each drive for work: where it went, and whom each leg was for.
 				</p>
-				<a class="btn pri" href={resolve('/trips/new')}>New trip</a>
+				<LinkButton variant="primary" href={resolve('/trips/new')}>New trip</LinkButton>
 			</div>
 		</section>
 	{/if}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
@@ -11,7 +13,6 @@
 	import { periodKey } from '#lib/filing-periods.ts';
 	import { keptAs, parseReturn } from '#lib/tax-filing-fields.ts';
 	import { readProblem } from '#lib/json.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { stateName } from '#lib/us-states.ts';
 	import type { PageProps } from './$types';
@@ -214,10 +215,15 @@
 			</div>
 		</div>
 		<div class="box-row keep">
-			<button type="submit" class="btn pri" {@attach busy(saving && 'Recording the return')}>
+			<Button
+				type="submit"
+				variant="primary"
+				loading={saving}
+				loadingAnnouncement="Recording the return"
+			>
 				Record return
-			</button>
-			<a class="btn" href={back}>Cancel</a>
+			</Button>
+			<LinkButton href={back}>Cancel</LinkButton>
 			{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 		</div>
 	</form>

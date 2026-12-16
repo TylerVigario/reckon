@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -124,7 +125,7 @@
 	<section class="box" aria-labelledby="units-h">
 		<div class="box-h">
 			<h2 class="box-t" id="units-h">Units</h2>
-			<button type="button" class="btn sm" onclick={add}>Add unit</button>
+			<Button type="button" size="small" onclick={add}>Add unit</Button>
 		</div>
 		{#each data.units as u (u.id)}
 			<div class="box-row" id="unit-{u.id}">

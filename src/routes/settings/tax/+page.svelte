@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -10,7 +12,6 @@
 	import { AGENCY } from '#lib/state-agencies.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { names } from '#lib/format.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import type { PageProps } from './$types';
 
 	/**
@@ -139,14 +140,15 @@
 		<section class="box" aria-labelledby="reg-{r.state}-h">
 			<div class="box-h">
 				<h2 class="box-t" id="reg-{r.state}-h">{stateName(r.state)}</h2>
-				<button
+				<Button
 					type="button"
-					class="btn sm"
+					size="small"
 					onclick={() => stop(r.state)}
-					{@attach busy(working === r.state && 'Stopping')}
+					loading={working === r.state}
+					loadingAnnouncement="Stopping"
 				>
 					{stopping === r.state ? 'Tap again to stop' : 'Stop collecting'}
-				</button>
+				</Button>
 			</div>
 			{#if stopping === r.state}
 				<p class="box-row im warn" role="status">
@@ -281,13 +283,13 @@
 						{/each}
 					</fieldset>
 					<div>
-						<button
+						<Button
 							type="submit"
-							class="btn"
-							{@attach busy(working !== null && working === adding && 'Saving')}
+							loading={working !== null && working === adding}
+							loadingAnnouncement="Saving"
 						>
 							Collect tax there
-						</button>
+						</Button>
 					</div>
 				</form>
 			{/if}
@@ -298,7 +300,7 @@
 	<section class="box" aria-labelledby="kinds-h">
 		<div class="box-h">
 			<h2 class="box-t" id="kinds-h">Kinds of sale</h2>
-			<a class="btn sm" href={resolve('/settings/tax/kinds/new')}>New kind</a>
+			<LinkButton size="small" href={resolve('/settings/tax/kinds/new')}>New kind</LinkButton>
 		</div>
 		{#each data.kinds as k (k.id)}
 			<a class="box-row kind" href={resolve('/settings/tax/kinds/[kind]', { kind: k.id })}>

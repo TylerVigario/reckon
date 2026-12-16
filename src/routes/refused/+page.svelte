@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { page } from '$app/state';
 	import Top from '#lib/Top.svelte';
 	import { resolve } from '$app/paths';
@@ -23,12 +24,12 @@
 					That reaches your own time and trips, team work you were on, drafts to add lines to, and
 					your own pay. To have your access changed, contact {data.contact}.
 				</p>
-				<a class="btn pri" href={resolve('/')}>Today</a>
+				<LinkButton variant="primary" href={resolve('/')}>Today</LinkButton>
 				<a class="lk" href={resolve('/timesheet')}>Your time</a>
 			{:else}
 				<h2 class="blank-h" id="refused-h">You have Full access</h2>
 				<p class="blank-d">Every screen is open to you.</p>
-				<a class="btn pri" href={resolve('/')}>Today</a>
+				<LinkButton variant="primary" href={resolve('/')}>Today</LinkButton>
 			{/if}
 		</div>
 	</section>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { goto, refreshAll } from '$app/navigation';
@@ -26,7 +28,6 @@
 	import { opens } from '#lib/access.ts';
 	import { reasonSaid } from '#lib/exemption-fields.ts';
 	import { stateName } from '#lib/us-states.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	let { data }: PageProps = $props();
 	// Its history is Full's to read (#lib/access).
@@ -295,12 +296,12 @@
 <Top title={l.description} {sub} {back} backLabel={l.number}>
 	{#snippet actions()}
 		{#if draft && byHand && !conflict && data.changeable}
-			<a
-				class="btn sm"
+			<LinkButton
+				size="small"
 				href={resolve('/invoices/[id]/lines/[line]/change', { id: l.invoice_id, line: l.id })}
 			>
 				Change
-			</a>
+			</LinkButton>
 		{/if}
 	{/snippet}
 </Top>
@@ -375,10 +376,15 @@
 			</section>
 		{/each}
 		<div class="acts">
-			<button class="btn pri" onclick={keepPicks} {@attach busy(deciding && 'Keeping these')}>
+			<Button
+				variant="primary"
+				onclick={keepPicks}
+				loading={deciding}
+				loadingAnnouncement="Keeping these"
+			>
 				Keep these
-			</button>
-			<a class="btn" href={back}>Later</a>
+			</Button>
+			<LinkButton href={back}>Later</LinkButton>
 		</div>
 	{:else if conflict?.what === 'changed' && mine}
 		<Banner
@@ -386,15 +392,15 @@
 			title={`${conflict.by ?? 'Someone'} changed this line${conflict.at ? ` at ${when(conflict.at)}` : ''}, after it was taken off on this phone.`}
 		/>
 		<div class="acts">
-			<button class="btn danger" onclick={offAnyway}>Take it off anyway</button>
-			<button class="btn" onclick={letGo}>Keep it</button>
+			<Button variant="danger" onclick={offAnyway}>Take it off anyway</Button>
+			<Button onclick={letGo}>Keep it</Button>
 		</div>
 	{:else if mine?.refused}
 		<Banner
 			variant="critical"
 			title={`Refused: ${mine.refused.detail} Your change is kept on this phone until it is fixed or let go.`}
 		/>
-		<div class="acts"><button class="btn" onclick={letGo}>Let the change go</button></div>
+		<div class="acts"><Button onclick={letGo}>Let the change go</Button></div>
 	{:else if mine}
 		<Banner
 			title={mine.change.act === 'remove'
@@ -413,7 +419,7 @@
 						<img src={href} alt={`The receipt${l.bought_from ? ` from ${l.bought_from}` : ''}`} />
 					</a>
 				{:else}
-					<a class="btn" {href}>The receipt, a PDF</a>
+					<LinkButton {href}>The receipt, a PDF</LinkButton>
 				{/if}
 			</div>
 		</section>
@@ -577,22 +583,23 @@
 
 	{#if draft && charge && data.changeable && agreements}
 		<div class="acts">
-			<button
-				class="btn"
+			<Button
 				disabled={doing !== null}
 				onclick={() => chargeAct('give')}
-				{@attach busy(doing === 'give' && 'Giving it')}
+				loading={doing === 'give'}
+				loadingAnnouncement="Giving it"
 			>
 				{asked === 'give' ? `Tap again to give this ${charge.word}` : `Give this ${charge.word}`}
-			</button>
-			<button
-				class="btn danger"
+			</Button>
+			<Button
+				variant="danger"
 				disabled={doing !== null}
 				onclick={() => chargeAct('off')}
-				{@attach busy(doing === 'off' && 'Taking it off')}
+				loading={doing === 'off'}
+				loadingAnnouncement="Taking it off"
 			>
 				{asked === 'off' ? 'Tap again to take it off' : 'Take it off the draft'}
-			</button>
+			</Button>
 		</div>
 		<p class="muted small">
 			Given, it charges nothing and comes off. Taken off, it waits on Unbilled, still charged, until
@@ -602,14 +609,15 @@
 
 	{#if draft && work && data.changeable}
 		<div class="acts">
-			<button
-				class="btn danger"
+			<Button
+				variant="danger"
 				disabled={doing !== null}
 				onclick={() => chargeAct('off')}
-				{@attach busy(doing === 'off' && 'Taking it off')}
+				loading={doing === 'off'}
+				loadingAnnouncement="Taking it off"
 			>
 				{asked === 'off' ? 'Tap again to take it off' : 'Take it off the draft'}
-			</button>
+			</Button>
 		</div>
 		<p class="muted small">
 			It changes as {work.what.toLowerCase()} does, until the invoice goes out. Taken off, it waits on
@@ -619,9 +627,9 @@
 
 	{#if draft && byHand && !conflict && mine?.change.act !== 'remove' && data.changeable}
 		<div class="acts">
-			<button class="btn danger" onclick={takeOff}>
+			<Button variant="danger" onclick={takeOff}>
 				{confirming ? 'Tap again to take it off' : 'Take it off the draft'}
-			</button>
+			</Button>
 		</div>
 	{/if}
 </div>

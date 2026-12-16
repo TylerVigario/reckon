@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -12,7 +14,6 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * A new service: what it is called, what it is charged per, what kind of
@@ -203,10 +204,15 @@
 				</div>
 			</div>
 			<div class="box-row keep">
-				<button type="submit" class="btn pri" {@attach busy(saving && 'Adding the service')}>
+				<Button
+					type="submit"
+					variant="primary"
+					loading={saving}
+					loadingAnnouncement="Adding the service"
+				>
 					Add the service
-				</button>
-				<a class="btn" href={resolve('/catalogue/services')}>Cancel</a>
+				</Button>
+				<LinkButton href={resolve('/catalogue/services')}>Cancel</LinkButton>
 				{#if saying}<p class="fc-e"><Octicon name="alert" />{saying}</p>{/if}
 			</div>
 		</form>

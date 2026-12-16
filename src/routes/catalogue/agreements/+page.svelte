@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { allotted } from '#lib/format.ts';
 	import { besides } from '#lib/agreement/meter.ts';
 	import Top from '#lib/Top.svelte';
@@ -21,7 +22,9 @@
 
 <Top title="Catalogue" sub="What can go on a line" back={resolve('/more')} backLabel="More">
 	{#snippet actions()}
-		<a class="btn sm pri" href={resolve('/catalogue/agreements/new')}>New agreement</a>
+		<LinkButton size="small" variant="primary" href={resolve('/catalogue/agreements/new')}>
+			New agreement
+		</LinkButton>
 	{/snippet}
 </Top>
 

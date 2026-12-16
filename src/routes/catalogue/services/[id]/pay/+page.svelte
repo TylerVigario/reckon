@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import RuleForm from '#lib/service/RuleForm.svelte';
 	import { dated } from '#lib/format.ts';
@@ -57,9 +58,9 @@
 <section class="box" aria-labelledby="rules-h">
 	<div class="box-h">
 		<h2 class="box-t" id="rules-h">Who is paid, and how</h2>
-		<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}>
+		<Button type="button" size="small" onclick={() => (editing = { preset: null })}>
 			Add a rule
-		</button>
+		</Button>
 	</div>
 	{#each data.rules as r (r.id)}
 		{@const w = paysWhat(r, { money, unitPrice })}
@@ -71,18 +72,18 @@
 			{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
 			<span class="acts">
 				{#if r.state === 'current'}
-					<button type="button" class="btn sm" onclick={() => (editing = { preset: r })}>
+					<Button type="button" size="small" onclick={() => (editing = { preset: r })}>
 						Change
-					</button>
+					</Button>
 				{/if}
 				{#if takeable(r)}
-					<button
+					<Button
 						type="button"
-						class="btn sm"
+						size="small"
 						onclick={() => (r.state === 'scheduled' ? takeBack(r) : (taking = r))}
 					>
 						Take back
-					</button>
+					</Button>
 				{/if}
 			</span>
 		</div>

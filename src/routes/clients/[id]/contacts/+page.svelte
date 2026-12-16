@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { refreshAll } from '$app/navigation';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -78,7 +79,9 @@
 	<div class="box-h">
 		<h2 class="box-t" id="contacts-h">Contacts</h2>
 		{#if !field && data.contacts.length}
-			<a class="btn sm" href={resolve('/clients/[id]/contacts/new', { id: c.slug })}>Add contact</a>
+			<LinkButton size="small" href={resolve('/clients/[id]/contacts/new', { id: c.slug })}>
+				Add contact
+			</LinkButton>
 		{/if}
 	</div>
 	{#if data.contacts.length}
@@ -96,9 +99,13 @@
 			<p class="blank-t">No contacts yet</p>
 			{#if !field}
 				<p class="muted">Add someone to send this client’s invoices to.</p>
-				<a class="btn pri sm" href={resolve('/clients/[id]/contacts/new', { id: c.slug })}>
+				<LinkButton
+					variant="primary"
+					size="small"
+					href={resolve('/clients/[id]/contacts/new', { id: c.slug })}
+				>
 					Add contact
-				</a>
+				</LinkButton>
 			{/if}
 		</div>
 	{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { page } from '$app/state';
 	import Top from '#lib/Top.svelte';
 	import { resolve } from '$app/paths';
@@ -107,7 +108,7 @@
 	</nav>
 	<form class="out" method="POST" action="/logout" onsubmit={beforeSigningOut}>
 		<p class="note">Signed in as {page.data.user?.name}{field ? ' · Field' : ''}</p>
-		<button class="btn" type="submit"><Octicon name="signOut" />Sign out</button>
+		<Button leadingVisual="signOut" type="submit">Sign out</Button>
 	</form>
 </div>
 

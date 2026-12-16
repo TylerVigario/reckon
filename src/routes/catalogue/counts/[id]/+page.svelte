@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu from '#lib/primer/ActionMenu.svelte';
@@ -108,9 +109,10 @@
 >
 	{#snippet actions()}
 		{#if open}
-			<button
+			<Button
 				type="button"
-				class="btn sm pri"
+				size="small"
+				variant="primary"
 				disabled={data.lines.length === 0}
 				onclick={() => {
 					problem = '';
@@ -118,7 +120,7 @@
 				}}
 			>
 				Apply
-			</button>
+			</Button>
 			<ActionMenu
 				label="Actions for this count"
 				items={[

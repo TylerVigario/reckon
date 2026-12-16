@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Dialog from '#lib/Dialog.svelte';
@@ -166,7 +168,9 @@
 <Top {title} {sub} back={resolve('/trips')} backLabel="Trips">
 	{#snippet actions()}
 		{#if data.trip.changeable && !data.trip.invoiced && !data.trip.paid_for}
-			<a class="btn sm" href={resolve('/trips/[id]/change', { id: data.trip.id })}>Change</a>
+			<LinkButton size="small" href={resolve('/trips/[id]/change', { id: data.trip.id })}>
+				Change
+			</LinkButton>
 		{/if}
 	{/snippet}
 </Top>
@@ -185,9 +189,12 @@
 			)[0] ?? changed.refused.detail}"
 		/>
 		<div class="acts">
-			<a class="btn pri" href={resolve(`/trips/new?fix=${encodeURIComponent(data.trip.id)}`)}>
+			<LinkButton
+				variant="primary"
+				href={resolve(`/trips/new?fix=${encodeURIComponent(data.trip.id)}`)}
+			>
 				Fix it
-			</a>
+			</LinkButton>
 		</div>
 	{:else if changed}
 		<Banner
@@ -407,9 +414,9 @@
 	{:else if !data.offline}
 		<!-- Removing needs the server; a trip opened with no signal does not offer it. -->
 		<div class="acts">
-			<button type="button" class="btn danger" onclick={() => (removing = true)}>
+			<Button type="button" variant="danger" onclick={() => (removing = true)}>
 				Remove this trip
-			</button>
+			</Button>
 		</div>
 	{/if}
 </div>

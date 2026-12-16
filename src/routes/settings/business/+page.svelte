@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { untrack } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -128,14 +129,14 @@
 								onchosen={(a) => moveTo({ formatted: a.formatted, placeId: a.placeId })}
 							/>
 						</div>
-						<button
+						<Button
 							type="button"
-							class="btn sm"
+							size="small"
 							disabled={moved === 'saving'}
 							onclick={() => ((moving = false), (moved = ''))}
 						>
 							Cancel
-						</button>
+						</Button>
 					</div>
 					{#if moved === 'saving'}
 						<p class="fc-c">Saving, and measuring every site’s drive from here…</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { dated, periodSaid } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
@@ -93,14 +94,14 @@
 			{#if !p.line?.sent}
 				<div class="acts">
 					{#if p.given}
-						<button
+						<Button
 							type="button"
-							class="btn sm"
+							size="small"
 							disabled={working !== null}
 							onclick={() => act(p.id, 'put-on')}
 						>
 							{busy(p.id, 'put-on') ? 'Charging…' : 'Charge it after all'}
-						</button>
+						</Button>
 					{:else}
 						{#if !p.line}
 							{#if data.drafts.length > 1}
@@ -114,9 +115,10 @@
 									{#each data.drafts as d (d.id)}<option value={d.id}>{d.number}</option>{/each}
 								</select>
 							{/if}
-							<button
+							<Button
 								type="button"
-								class="btn sm pri"
+								size="small"
+								variant="primary"
 								disabled={working !== null}
 								onclick={() =>
 									act(p.id, 'put-on', { invoice_id: onto[p.id] ?? data.drafts[0]?.id ?? null })}
@@ -128,16 +130,16 @@
 										: data.drafts.length
 											? 'Put on the draft'
 											: 'Put on a new draft'}
-							</button>
+							</Button>
 						{/if}
-						<button
+						<Button
 							type="button"
-							class="btn sm"
+							size="small"
 							disabled={working !== null}
 							onclick={() => act(p.id, 'give')}
 						>
 							{busy(p.id, 'give') ? 'Giving…' : 'Give it'}
-						</button>
+						</Button>
 					{/if}
 				</div>
 			{/if}

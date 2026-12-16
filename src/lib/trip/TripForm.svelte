@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import { tick, untrack } from 'svelte';
@@ -39,7 +41,6 @@
 	import type { StopDraft, StopPlace, TripDraft } from './draft.ts';
 	import StopPicker from './StopPicker.svelte';
 	import { finish } from './driving.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * A trip being recorded, or -- given `start` and `tripId` -- a saved one being
@@ -891,15 +892,14 @@
 				{#if errors.times}<div class="err">{@render wrong('times')}</div>{/if}
 			</div>
 			<div class="box-row">
-				<button
+				<Button
 					type="button"
-					class="btn"
 					onclick={startAdding}
 					data-invalid={errors.stops ? '' : undefined}
 					aria-describedby={errors.stops ? 't-stops-e' : undefined}
 				>
 					Add a stop
-				</button>
+				</Button>
 			</div>
 		</section>
 
@@ -1144,10 +1144,12 @@
 				</div>
 			</div>
 			<div class="box-row keep">
-				<button class="btn pri" {@attach busy(saving && 'Saving the trip')}>Save the trip</button>
-				<a class="btn" href={tripId ? resolve('/trips/[id]', { id: tripId }) : resolve('/trips')}>
+				<Button variant="primary" loading={saving} loadingAnnouncement="Saving the trip">
+					Save the trip
+				</Button>
+				<LinkButton href={tripId ? resolve('/trips/[id]', { id: tripId }) : resolve('/trips')}>
 					Cancel
-				</a>
+				</LinkButton>
 			</div>
 		</section>
 	</form>

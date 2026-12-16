@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { deserialize } from '$app/forms';
@@ -12,7 +14,6 @@
 	import { authClient, passkeysWork } from '#lib/auth-client.ts';
 	import Authentication from '#lib/Authentication.svelte';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * Where a link reckon emailed opens (+page.server.ts). The code is after the
@@ -171,14 +172,16 @@
 			{#if other}
 				<p class="muted">{other.name} is signed in in this browser, and is signed out first.</p>
 			{/if}
-			<button
-				class="btn pri"
+			<Button
+				block
+				variant="primary"
 				type="button"
 				onclick={make}
-				{@attach busy(making && 'Making your passkey')}
+				loading={making}
+				loadingAnnouncement="Making your passkey"
 			>
 				{view.purpose === 'invite' ? 'Make your passkey' : 'Make a new passkey'}
-			</button>
+			</Button>
 		{/if}
 	</Authentication>
 {:else if view.at === 'made'}
@@ -191,7 +194,7 @@
 			Keep more than one, on another phone or computer or a security key, so losing one doesn’t lock
 			you out.
 		</p>
-		<a class="btn pri" href={resolve('/')}>Open reckon</a>
+		<LinkButton block variant="primary" href={resolve('/')}>Open reckon</LinkButton>
 		{#snippet footer()}
 			<p><a href={resolve('/profile/passkeys')}>Your passkeys</a></p>
 		{/snippet}
@@ -199,18 +202,28 @@
 {:else if view.at === 'confirmed'}
 	<Authentication title="Email confirmed" role="status">
 		<p>{view.email} is confirmed as yours.</p>
-		<a class="btn pri" href={data.signedInAs ? resolve('/profile') : resolve('/login')}>
+		<LinkButton
+			block
+			variant="primary"
+			href={data.signedInAs ? resolve('/profile') : resolve('/login')}
+		>
 			{data.signedInAs ? 'Back to your profile' : 'Sign in'}
-		</a>
+		</LinkButton>
 	</Authentication>
 {:else if view.at === 'change'}
 	{@const who = view.name}
 	<Authentication title="Confirm your new email">
 		<form onsubmit={change}>
 			<p>For {view.name}. You’ll sign in to {business} as {view.email} from now on.</p>
-			<button class="btn pri" type="submit" {@attach busy(saving && 'Confirming your email')}>
+			<Button
+				block
+				variant="primary"
+				type="submit"
+				loading={saving}
+				loadingAnnouncement="Confirming your email"
+			>
 				Confirm email
-			</button>
+			</Button>
 		</form>
 		{#snippet footer()}
 			<p>If you aren’t {who}, close this page. Nothing changes unless you confirm.</p>
@@ -219,9 +232,13 @@
 {:else if view.at === 'changed'}
 	<Authentication title="Email changed" role="status">
 		<p>Sign in with {view.email} from now on. It’s confirmed as yours.</p>
-		<a class="btn pri" href={data.signedInAs ? resolve('/profile') : resolve('/login')}>
+		<LinkButton
+			block
+			variant="primary"
+			href={data.signedInAs ? resolve('/profile') : resolve('/login')}
+		>
 			{data.signedInAs ? 'Back to your profile' : 'Sign in'}
-		</a>
+		</LinkButton>
 	</Authentication>
 {:else if view.at === 'taken'}
 	<Authentication title="That email is taken" role="alert" footer={signIn}>

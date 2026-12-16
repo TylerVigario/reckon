@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -9,7 +11,6 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * Adding a person, as a Primer form: each label above its field, what it
@@ -151,10 +152,15 @@
 				</fieldset>
 			</div>
 			<div class="box-row keep">
-				<button type="submit" class="btn pri" {@attach busy(saving && 'Adding and inviting')}>
+				<Button
+					type="submit"
+					variant="primary"
+					loading={saving}
+					loadingAnnouncement="Adding and inviting"
+				>
 					Add and invite
-				</button>
-				<a class="btn" href={resolve('/team')}>Cancel</a>
+				</Button>
+				<LinkButton href={resolve('/team')}>Cancel</LinkButton>
 				{#if problem}
 					<p class="fc-e"><Octicon name="alert" />{problem}</p>
 				{:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { refreshAll } from '$app/navigation';
 	import ActionMenu from '#lib/primer/ActionMenu.svelte';
@@ -81,7 +82,7 @@
 <section class="box" aria-labelledby="ask-h">
 	<div class="box-h">
 		<h2 class="box-t" id="ask-h">Who to ask for</h2>
-		{#if !field}<button type="button" class="btn sm" onclick={add}>Add</button>{/if}
+		{#if !field}<Button type="button" size="small" onclick={add}>Add</Button>{/if}
 	</div>
 	{#each data.contacts as p (p.id)}
 		<div class="box-row">

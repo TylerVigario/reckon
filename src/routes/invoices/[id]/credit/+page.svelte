@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -9,7 +10,6 @@
 	import { day } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import { readProblem } from '#lib/json.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import {
 		creditOn,
 		creditTotals,
@@ -157,14 +157,14 @@
 						aria-invalid={errors[key] ? 'true' : undefined}
 						aria-describedby={errors[key] ? `c-${l.id}-e` : undefined}
 					/>
-					<button
+					<Button
 						type="button"
-						class="btn sm"
+						size="small"
 						aria-label="All of {l.description}"
 						onclick={() => (typed[l.id] = forInput(l.price_left))}
 					>
 						All
-					</button>
+					</Button>
 					{@render wrong(key, `c-${l.id}`)}
 				</div>
 			{:else}
@@ -235,24 +235,25 @@
 			<Banner variant="critical" title={why} />
 		{/if}
 		<div class="acts">
-			<button
-				class="btn pri"
+			<Button
+				variant="primary"
 				type="button"
 				disabled={!shown.length || (issuing && issuingBy !== 'share')}
 				onclick={() => issue('share')}
-				{@attach busy(issuing && issuingBy === 'share' && 'Issuing the credit note')}
+				loading={issuing && issuingBy === 'share'}
+				loadingAnnouncement="Issuing the credit note"
 			>
 				Issue — share the link
-			</button>
-			<button
-				class="btn"
+			</Button>
+			<Button
 				type="button"
 				disabled={!shown.length || (issuing && issuingBy !== 'copy')}
 				onclick={() => issue('copy')}
-				{@attach busy(issuing && issuingBy === 'copy' && 'Issuing the credit note')}
+				loading={issuing && issuingBy === 'copy'}
+				loadingAnnouncement="Issuing the credit note"
 			>
 				Issue — copy the link
-			</button>
+			</Button>
 		</div>
 		<p class="note">
 			It’s issued as it’s saved, with the next number, and can’t be changed after. One issued by

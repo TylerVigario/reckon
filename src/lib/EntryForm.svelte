@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { secondsAsHours, zoneName } from '#lib/format.ts';
 	import type { EntryChoices, EntryFields, EntrySeed } from '#lib/entry-form.ts';
@@ -9,7 +11,6 @@
 	import { focusFirstInvalid, workErrors } from '#lib/work-fields.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import { at, clockOf, endAfter, endingAt, lengthText, parseLength } from '#lib/work-times.ts';
-	import { busy } from './busy.svelte.ts';
 
 	/**
 	 * A time entry's form: what the work was (#lib/WorkFields), and when -- the
@@ -323,8 +324,10 @@
 		</WorkFields>
 	</div>
 	<div class="box-row keep">
-		<button class="btn pri" {@attach busy(saving && savingLabel)}>{saveLabel}</button>
-		<a class="btn" href={cancel}>Cancel</a>
+		<Button variant="primary" loading={saving} loadingAnnouncement={savingLabel}>
+			{saveLabel}
+		</Button>
+		<LinkButton href={cancel}>Cancel</LinkButton>
 	</div>
 </form>
 

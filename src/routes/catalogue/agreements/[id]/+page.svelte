@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import CoverageForm from '#lib/agreement/CoverageForm.svelte';
 	import { besides, carrySaid } from '#lib/agreement/meter.ts';
@@ -67,9 +68,9 @@
 	<div class="box-h">
 		<h2 class="box-t" id="covers-h">What it covers</h2>
 		{#if data.services.length}
-			<button type="button" class="btn sm" onclick={() => (editing = { preset: null })}>
+			<Button type="button" size="small" onclick={() => (editing = { preset: null })}>
 				Cover a service
-			</button>
+			</Button>
 		{/if}
 	</div>
 	{#each data.covers as c (c.service_id)}
@@ -91,10 +92,8 @@
 					</span>{/if}
 			</span>
 			<span class="acts">
-				<button type="button" class="btn sm" onclick={() => (editing = { preset: c })}>
-					Change
-				</button>
-				<button type="button" class="btn sm" onclick={() => (uncovering = c)}>Stop covering</button>
+				<Button type="button" size="small" onclick={() => (editing = { preset: c })}>Change</Button>
+				<Button type="button" size="small" onclick={() => (uncovering = c)}>Stop covering</Button>
 			</span>
 		</div>
 	{:else}

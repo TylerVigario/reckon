@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -8,7 +10,6 @@
 	import { dated, pct } from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
 	import { parseAnswerField } from '#lib/kind-fields.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import { AGENCY } from '#lib/state-agencies.ts';
 	import { stateName } from '#lib/us-states.ts';
 	import type { PageProps } from './$types';
@@ -110,9 +111,9 @@
 		<section class="box" aria-labelledby="areas-h">
 			<div class="box-h">
 				<h2 class="box-t" id="areas-h">Areas</h2>
-				<a class="btn sm" href={resolve('/settings/tax/[state]/new', { state: data.state })}>
+				<LinkButton size="small" href={resolve('/settings/tax/[state]/new', { state: data.state })}>
 					New area
-				</a>
+				</LinkButton>
 			</div>
 			{#if why}<p class="box-row im crit" role="alert"><Octicon name="alert" />{why}</p>{/if}
 			{#each data.areas as a (a.id)}
@@ -127,14 +128,15 @@
 					{#if a.stale}
 						<span class="end">
 							<span class="lab warn">Not confirmed this quarter</span>
-							<button
+							<Button
 								type="button"
-								class="btn sm"
+								size="small"
 								onclick={() => confirm(a.id)}
-								{@attach busy(confirming === a.id && 'Confirming')}
+								loading={confirming === a.id}
+								loadingAnnouncement="Confirming"
 							>
 								Confirm
-							</button>
+							</Button>
 						</span>
 					{:else}
 						<span class="lab">Confirmed {dated(a.confirmed_on)}</span>

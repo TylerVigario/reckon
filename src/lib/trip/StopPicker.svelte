@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import { tick, untrack } from 'svelte';
 	import Top from '#lib/Top.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -189,8 +190,8 @@
 			{/if}
 		</div>
 		<div class="box-row keep">
-			<button class="btn pri">Add the stop</button>
-			<button class="btn" type="button" onclick={oncancel}>{backLabel}</button>
+			<Button variant="primary">Add the stop</Button>
+			<Button type="button" onclick={oncancel}>{backLabel}</Button>
 		</div>
 	</form>
 </div>

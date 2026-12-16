@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -25,7 +27,6 @@
 	import Octicon from '#lib/Octicon.svelte';
 	import type { PageProps } from './$types';
 	import { resolve } from '$app/paths';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * STOCK RECEIVED, AS A RECEIPT OR INVOICE SAYS IT (#lib/stock-fields), as
@@ -443,7 +444,7 @@
 				<div class="box-h">
 					<h2 class="box-t" id="items-h">What was on it</h2>
 					{#if items.length < MOST_ITEMS}
-						<button type="button" class="btn sm" onclick={() => open(null)}>Add an item</button>
+						<Button type="button" size="small" onclick={() => open(null)}>Add an item</Button>
 					{/if}
 				</div>
 				{#each items as it, i (it.key)}
@@ -463,8 +464,8 @@
 						</span>
 						{#if !materialOf(it)}<span class="lab acc">New</span>{/if}
 						<span class="acts">
-							<button type="button" class="btn sm" onclick={() => open(it)}>Edit</button>
-							<button type="button" class="btn sm" onclick={() => remove(it.key)}>Remove</button>
+							<Button type="button" size="small" onclick={() => open(it)}>Edit</Button>
+							<Button type="button" size="small" onclick={() => remove(it.key)}>Remove</Button>
 						</span>
 					</div>
 				{:else}
@@ -483,15 +484,16 @@
 				<span class="all">Total <span class="v">{money(totals.all)}</span></span>
 			</p>
 			<div class="keep">
-				<button
+				<Button
 					type="submit"
-					class="btn pri"
+					variant="primary"
 					disabled={items.length === 0}
-					{@attach busy(saving && 'Receiving the stock')}
+					loading={saving}
+					loadingAnnouncement="Receiving the stock"
 				>
 					{items.length > 1 ? `Receive ${items.length} items` : 'Receive'}
-				</button>
-				<a class="btn" href={resolve('/catalogue/receipts')}>Cancel</a>
+				</Button>
+				<LinkButton href={resolve('/catalogue/receipts')}>Cancel</LinkButton>
 			</div>
 		</div>
 	</form>

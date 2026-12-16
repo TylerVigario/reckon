@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { setOwner } from '#lib/owner.ts';
@@ -23,6 +25,7 @@
 	import '@primer/primitives/dist/css/functional/themes/light.css';
 	import '@primer/primitives/dist/css/functional/themes/dark.css';
 	import '@primer/primitives/dist/css/base/size/size.css';
+	import '@primer/primitives/dist/css/base/motion/motion.css';
 	import '@primer/primitives/dist/css/base/typography/typography.css';
 	import '@primer/primitives/dist/css/functional/size/border.css';
 	import '@primer/primitives/dist/css/functional/size/radius.css';
@@ -273,7 +276,7 @@
 		<!-- Primer: "a skip link near the global navigation that allows users
 		     skip over all the global navigation items and go straight to the
 		     main content". -->
-		<a class="skip btn" href="#main">Skip to content</a>
+		<LinkButton class="skip" href="#main">Skip to content</LinkButton>
 		<div class="pane">
 			<a class="mark" href={resolve('/')}>
 				<img src={tabIcon} alt="" />
@@ -322,7 +325,9 @@
 						</a>
 					</li>
 				</ul>
-				<button class="btn sm gho" type="submit"><Octicon name="signOut" />Sign out</button>
+				<Button size="small" variant="invisible" leadingVisual="signOut" type="submit">
+					Sign out
+				</Button>
 			</form>
 		</div>
 
@@ -493,14 +498,14 @@
 	}
 
 	/* Out of sight until it has the focus, then at the top of the page. */
-	.skip {
+	.app > :global(.skip) {
 		position: absolute;
 		top: var(--base-size-8);
 		left: var(--base-size-8);
 		z-index: 60;
 		transform: translateY(-200%);
 	}
-	.skip:focus-visible {
+	.app > :global(.skip:focus-visible) {
 		transform: none;
 	}
 
@@ -625,7 +630,7 @@
 			padding-top: var(--base-size-16);
 			border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 		}
-		.foot .btn {
+		.foot :global([data-component='Button']) {
 			align-self: flex-start;
 		}
 		.foot .ava {

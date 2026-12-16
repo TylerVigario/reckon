@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -187,9 +189,9 @@
 </script>
 
 {#snippet discard(key: string, go: () => Promise<void>, label = 'Discard')}
-	<button type="button" class="btn sm" onclick={() => letGo(key, go)}>
+	<Button type="button" size="small" onclick={() => letGo(key, go)}>
 		{confirming === key ? `Tap again to ${label.toLowerCase()}` : label}
-	</button>
+	</Button>
 {/snippet}
 
 {#if any}
@@ -219,14 +221,15 @@
 				</span>
 				{#if q.refused}
 					<span class="acts">
-						<a
-							class="btn sm pri"
+						<LinkButton
+							size="small"
+							variant="primary"
 							href={resolve(
 								`/catalogue/receipts/new?fix=${encodeURIComponent(q.receipt.client_uuid)}`
 							)}
 						>
 							Fix
-						</a>
+						</LinkButton>
 						{@render discard(q.receipt.client_uuid, () => discardReceipt(q.receipt.client_uuid))}
 					</span>
 				{/if}
@@ -250,17 +253,20 @@
 				{#if q.refused}
 					<span class="acts">
 						{#if onfix}
-							<button type="button" class="btn sm pri" onclick={() => onfix?.(q)}>Fix</button>
+							<Button type="button" size="small" variant="primary" onclick={() => onfix?.(q)}>
+								Fix
+							</Button>
 						{:else}
-							<a
-								class="btn sm pri"
+							<LinkButton
+								size="small"
+								variant="primary"
 								href={resolve(
 									`/catalogue/materials/[id]?fix=${encodeURIComponent(q.adjust.client_uuid)}`,
 									{ id: q.adjust.material_id }
 								)}
 							>
 								Fix
-							</a>
+							</LinkButton>
 						{/if}
 						{@render discard(q.adjust.client_uuid, () => discardAdjust(q.adjust.client_uuid))}
 					</span>
@@ -287,19 +293,22 @@
 				</span>
 				<span class="acts">
 					{#if c}
-						<button type="button" class="btn sm pri" onclick={() => mine(q)}>Keep mine</button>
+						<Button type="button" size="small" variant="primary" onclick={() => mine(q)}>
+							Keep mine
+						</Button>
 						{@render discard(
 							q.change.key,
 							() => discardMaterialChange(q.change.key),
 							'Keep theirs'
 						)}
 					{:else}
-						<a
-							class="btn sm pri"
+						<LinkButton
+							size="small"
+							variant="primary"
 							href={resolve('/catalogue/materials/[id]/details', { id: q.change.material_id })}
 						>
 							Fix
-						</a>
+						</LinkButton>
 						{@render discard(q.change.key, () => discardMaterialChange(q.change.key))}
 					{/if}
 				</span>
@@ -312,14 +321,15 @@
 					<span class="why"><Octicon name="alert" />Refused: {q.refused?.detail}</span>
 				</span>
 				<span class="acts">
-					<a
-						class="btn sm pri"
+					<LinkButton
+						size="small"
+						variant="primary"
 						href={resolve(
 							`/catalogue/services/new?fix=${encodeURIComponent(q.service.client_uuid)}`
 						)}
 					>
 						Fix
-					</a>
+					</LinkButton>
 					{@render discard(q.service.client_uuid, () => discardService(q.service.client_uuid))}
 				</span>
 			</div>
@@ -341,7 +351,9 @@
 					</span>
 				</span>
 				<span class="acts">
-					<button type="button" class="btn sm pri" onclick={countAgain}>Put on a new count</button>
+					<Button type="button" size="small" variant="primary" onclick={countAgain}>
+						Put on a new count
+					</Button>
 					{@render discard('counted', async () => {
 						for (const q of refusedCounted) await discardCounted(q.counted.key);
 					})}

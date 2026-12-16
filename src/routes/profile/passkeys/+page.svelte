@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
@@ -6,7 +7,6 @@
 	import { authClient, passkeysWork } from '#lib/auth-client.ts';
 	import { clock, datedAt } from '#lib/format.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
-	import { busy } from '#lib/busy.svelte.ts';
 	import Octicon from '#lib/Octicon.svelte';
 	import type { PageProps } from './$types';
 
@@ -51,7 +51,12 @@
 	<Banner
 		title="Make a passkey for this device"
 		description="You signed in with a passkey from another device. Make one here, and next time this one signs you in by itself."
-		primaryAction={{ label: 'Make a passkey', onclick: add, working: adding && 'Making a passkey' }}
+		primaryAction={{
+			label: 'Make a passkey',
+			onclick: add,
+			loading: adding,
+			loadingAnnouncement: 'Making a passkey'
+		}}
 		secondaryAction={{ label: 'Not now', onclick: () => location.assign(data.next) }}
 	/>
 {/if}
@@ -92,8 +97,8 @@
 							required
 							maxlength="100"
 						/>
-						<button type="submit" class="btn">Save</button>
-						<button type="button" class="btn" onclick={() => (renaming = null)}>Cancel</button>
+						<Button type="submit">Save</Button>
+						<Button type="button" onclick={() => (renaming = null)}>Cancel</Button>
 					</div>
 				</form>
 			{:else}
@@ -114,10 +119,10 @@
 					{/if}
 				</span>
 				<div class="acts">
-					<button type="button" class="btn sm" onclick={() => (renaming = p.id)}>Rename</button>
+					<Button type="button" size="small" onclick={() => (renaming = p.id)}>Rename</Button>
 					<form method="POST" action="?/remove" use:enhance>
 						<input type="hidden" name="id" value={p.id} />
-						<button type="submit" class="btn sm danger">Remove</button>
+						<Button type="submit" size="small" variant="danger">Remove</Button>
 					</form>
 				</div>
 			{/if}
@@ -143,9 +148,9 @@
 	/>
 {:else if !data.offer}
 	<div class="add">
-		<button type="button" class="btn" onclick={add} {@attach busy(adding && 'Making a passkey')}>
+		<Button type="button" onclick={add} loading={adding} loadingAnnouncement="Making a passkey">
 			Add a passkey
-		</button>
+		</Button>
 		<p class="note">
 			{data.passkeys.length === 1
 				? 'It’s your only one. Add another, on another phone or computer or a security key, so losing it doesn’t lock you out.'

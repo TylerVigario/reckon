@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkButton from '#lib/primer/LinkButton.svelte';
+	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -25,7 +27,6 @@
 	} from '#lib/queue.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import type { PageProps } from './$types';
-	import { busy } from '#lib/busy.svelte.ts';
 
 	/**
 	 * One time entry, changed after the fact (+page.server.ts): the Add past work
@@ -427,10 +428,15 @@
 			</section>
 		{/each}
 		<div class="acts">
-			<button class="btn pri" onclick={keepPicks} {@attach busy(deciding && 'Keeping these')}>
+			<Button
+				variant="primary"
+				onclick={keepPicks}
+				loading={deciding}
+				loadingAnnouncement="Keeping these"
+			>
 				Keep these
-			</button>
-			<a class="btn" href={time}>Later</a>
+			</Button>
+			<LinkButton href={time}>Later</LinkButton>
 		</div>
 	{:else if conflict?.what === 'removed' && mine}
 		<Banner
@@ -438,8 +444,8 @@
 			title={`${conflict.by ?? 'Someone'} removed this entry at ${at(conflict.at)}, while your change waited on this phone.`}
 		/>
 		<div class="acts">
-			<button class="btn pri" onclick={again}>Add it again, with your change</button>
-			<button class="btn" onclick={() => letGo(true)}>Let the change go</button>
+			<Button variant="primary" onclick={again}>Add it again, with your change</Button>
+			<Button onclick={() => letGo(true)}>Let the change go</Button>
 		</div>
 	{:else if conflict?.what === 'changed' && mine}
 		<Banner
@@ -447,14 +453,14 @@
 			title={`${conflict.by ?? 'Someone'} changed this entry${conflict.at ? ` at ${at(conflict.at)}` : ''}, after it was removed on this phone.`}
 		/>
 		<div class="acts">
-			<button class="btn danger" onclick={removeAnyway}>Remove it anyway</button>
-			<button class="btn" onclick={() => letGo()}>Keep it</button>
+			<Button variant="danger" onclick={removeAnyway}>Remove it anyway</Button>
+			<Button onclick={() => letGo()}>Keep it</Button>
 		</div>
 	{:else if mine?.change.act === 'remove' && !mine.refused}
 		<Banner title="Removed on this phone: it goes when it reaches the server." />
 		{@render entry()}
 		<div class="acts">
-			<button class="btn" onclick={() => letGo()}>Keep it after all</button>
+			<Button onclick={() => letGo()}>Keep it after all</Button>
 		</div>
 	{:else}
 		{#key mine?.queued_at ?? 0}
@@ -479,11 +485,11 @@
 				{#snippet below()}
 					<div class="acts">
 						{#if mine}
-							<button class="btn" type="button" onclick={() => letGo()}>Let the change go</button>
+							<Button type="button" onclick={() => letGo()}>Let the change go</Button>
 						{/if}
-						<button class="btn danger" type="button" onclick={() => (removing = true)}>
+						<Button variant="danger" type="button" onclick={() => (removing = true)}>
 							Remove this entry
-						</button>
+						</Button>
 					</div>
 				{/snippet}
 			</EntryForm>
