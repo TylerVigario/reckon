@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { dated, periodSaid } from '#lib/format.ts';
@@ -88,7 +89,7 @@
 						{/if}
 					</span>
 				</span>
-				{#if p.given}<span class="lab good">Given</span>{/if}
+				{#if p.given}<Label variant="success">Given</Label>{/if}
 				<span class="v" class:muted={p.given}>{money(p.amount)}</span>
 			</div>
 			{#if !p.line?.sent}
@@ -185,9 +186,6 @@
 	.sub {
 		color: var(--fgColor-muted);
 		font-size: var(--text-body-size-small);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.v {
 		font-family: var(--fontStack-monospace);

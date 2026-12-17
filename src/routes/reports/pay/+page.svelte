@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
 	import Segmented from '#lib/Segmented.svelte';
@@ -109,7 +111,7 @@
 
 {#snippet paidBy(list: { who: string; paid_on: string }[])}
 	{#each list as b (b.who + b.paid_on)}
-		<span class="lab good">{b.who} paid {day(b.paid_on)}</span>
+		<Label variant="success">{b.who} paid {day(b.paid_on)}</Label>
 	{/each}
 {/snippet}
 
@@ -152,14 +154,14 @@
 							<span class="sub">{lastOf(p)}</span>
 							<!-- Under the name, so two never crowd it: what is owed at no figure yet, and why. -->
 							{#if p.unknown.rule > 0 || p.unknown.charge > 0}
-								<span class="labs">
+								<LabelGroup as="span" class="labs">
 									{#if p.unknown.rule > 0}
-										<span class="lab warn">{p.unknown.rule} with no rule</span>
+										<Label variant="attention">{p.unknown.rule} with no rule</Label>
 									{/if}
 									{#if p.unknown.charge > 0}
-										<span class="lab warn">{p.unknown.charge} awaiting a charge</span>
+										<Label variant="attention">{p.unknown.charge} awaiting a charge</Label>
 									{/if}
-								</span>
+								</LabelGroup>
 							{/if}
 						</span>
 						<span class="fig">
@@ -193,17 +195,19 @@
 						{/if}
 						<!-- Under the name, with what else is said of it, so none crowds it. -->
 						{#if r.paid === null || (r.kind === 'job' && !r.billable) || r.paid_by.length}
-							<span class="labs">
+							<LabelGroup as="span" class="labs">
 								{#if r.paid === null}
-									<span class="lab warn">
+									<Label variant="attention">
 										{r.kind === 'job' && r.waits_on === 'charge'
 											? 'Retainer not charged'
 											: 'No rule pays it'}
-									</span>
+									</Label>
 								{/if}
-								{#if r.kind === 'job' && !r.billable}<span class="lab">Not billable</span>{/if}
+								{#if r.kind === 'job' && !r.billable}<Label variant="secondary">
+										Not billable
+									</Label>{/if}
 								{@render paidBy(r.paid_by)}
-							</span>
+							</LabelGroup>
 						{/if}
 					</span>
 					<span class="fig">
@@ -252,7 +256,7 @@
 						<span class="n">{r.service} · {r.who}</span>
 						<span class="sub">{terms(r)}</span>
 					</span>
-					{#if r.unpaid}<span class="lab warn">No rule pays it</span>{/if}
+					{#if r.unpaid}<Label variant="attention">No rule pays it</Label>{/if}
 					<span class="fig"><span class="v">{money(r.kept)}</span></span>
 				</div>
 			{:else}
@@ -291,14 +295,8 @@
 	.sub.warn {
 		color: var(--fgColor-attention);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.fig {
 		flex: 0 0 auto;

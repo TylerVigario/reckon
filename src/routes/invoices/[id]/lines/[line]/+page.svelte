@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -324,7 +325,7 @@
 			<section class="box" aria-label={LABEL[f] ?? f}>
 				<div class="box-h">
 					<h2 class="box-t">{LABEL[f] ?? f}</h2>
-					<span class="lab good">Merged</span>
+					<Label variant="success">Merged</Label>
 				</div>
 				<div class="box-row line">
 					<span class="what">
@@ -347,7 +348,7 @@
 			<section class="box" aria-label="{LABEL[f] ?? f}, pick one">
 				<div class="box-h">
 					<h2 class="box-t">{LABEL[f] ?? f} — pick one</h2>
-					<span class="lab warn">Both changed</span>
+					<Label variant="attention">Both changed</Label>
 				</div>
 				<div role="radiogroup" aria-label={LABEL[f] ?? f}>
 					{#each choices(f) as c (c.value)}

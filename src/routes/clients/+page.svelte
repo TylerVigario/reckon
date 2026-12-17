@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
@@ -44,7 +45,7 @@
 					<span class="sub">{c.site_labels ?? 'No sites'}</span>
 					{#if full && c.contact}<span class="sub">Invoices go to {c.contact}</span>{/if}
 				</span>
-				{#if !c.active}<span class="lab">Inactive</span>{/if}
+				{#if !c.active}<Label variant="secondary">Inactive</Label>{/if}
 				{#if n(c.owed) > 0}
 					<span class="fig">
 						<span class="v">{money(c.owed)}</span>
@@ -81,9 +82,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.fig {
 		flex: 0 0 auto;

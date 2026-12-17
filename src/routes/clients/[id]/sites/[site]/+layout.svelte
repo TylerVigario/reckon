@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Top from '#lib/Top.svelte';
 	import RecordHead from '#lib/RecordHead.svelte';
 	import Day from '#lib/Day.svelte';
@@ -52,9 +53,11 @@
 <div class="pad">
 	<RecordHead label="{s.label}’s record" {tabs}>
 		{#snippet state()}
-			{#if !s.active}<span class="lab">Closed</span>{/if}
-			{#if s.stale}<span class="lab warn">Rate not confirmed this quarter</span>{/if}
-			{#if s.collected && s.rate_pct === null}<span class="lab warn">In no tax area yet</span>{/if}
+			{#if !s.active}<Label variant="secondary">Closed</Label>{/if}
+			{#if s.stale}<Label variant="attention">Rate not confirmed this quarter</Label>{/if}
+			{#if s.collected && s.rate_pct === null}<Label variant="attention">
+					In no tax area yet
+				</Label>{/if}
 			<span class="muted">
 				{s.rate_pct !== null ? `${pct(s.rate_pct)} tax` : s.collected ? 'No rate' : 'Not taxed'} ·
 				{#if entries}

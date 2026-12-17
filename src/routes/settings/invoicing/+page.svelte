@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -107,7 +108,7 @@
 	<section class="box" aria-labelledby="send-h">
 		<div class="box-h">
 			<h2 class="box-t" id="send-h">Delivery</h2>
-			<span class="lab">Not in use yet</span>
+			<Label variant="secondary">Not in use yet</Label>
 		</div>
 		<Detail
 			name="auto_send"

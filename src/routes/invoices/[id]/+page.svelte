@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -291,8 +293,8 @@
 
 	<div class="state">
 		{#if i.status === 'draft'}
-			<span class="lab warn">Draft</span>
-			{#if i.by_reckon}<span class="lab">Started by reckon</span>{/if}
+			<Label variant="attention">Draft</Label>
+			{#if i.by_reckon}<Label variant="secondary">Started by reckon</Label>{/if}
 			<span class="muted">
 				{money(t.due)} due · {i.terms
 					? `net ${i.terms}`
@@ -303,11 +305,11 @@
 		{:else}
 			<!-- Paid is what is owed coming to nothing, not a status (0028). -->
 			{#if i.status === 'void'}
-				<span class="lab crit">Voided</span>
+				<Label variant="danger">Voided</Label>
 			{:else if Number(data.totals.owed) === 0}
-				<span class="lab good">Paid</span>
+				<Label variant="success">Paid</Label>
 			{:else}
-				<span class="lab good">Sent</span>
+				<Label variant="success">Sent</Label>
 			{/if}
 			<span class="muted">
 				{Number(data.totals.owed) === 0
@@ -440,23 +442,23 @@
 						<span class="n">{l.description}</span>
 						{#if l.detail}<span class="sub">{l.detail}{l.taxable ? ' · taxable' : ''}</span>{/if}
 						{#if l.receipt || l.moved_from || c || l.tax_by_hand || (field && l.mine)}
-							<span class="labs">
-								{#if field && l.mine}<span class="lab">Added by you</span>{/if}
-								{#if l.receipt}<span class="lab">Receipt</span>{/if}
-								{#if l.tax_by_hand}<span class="lab">Tax set by hand</span>{/if}
-								{#if l.moved_from}<span class="lab">Moved from {l.moved_from}</span>{/if}
+							<LabelGroup as="span" class="labs">
+								{#if field && l.mine}<Label variant="secondary">Added by you</Label>{/if}
+								{#if l.receipt}<Label variant="secondary">Receipt</Label>{/if}
+								{#if l.tax_by_hand}<Label variant="secondary">Tax set by hand</Label>{/if}
+								{#if l.moved_from}<Label variant="secondary">Moved from {l.moved_from}</Label>{/if}
 								{#if c?.refused?.conflict?.what === 'collided'}
-									<span class="lab warn">Changed in two places</span>
+									<Label variant="attention">Changed in two places</Label>
 								{:else if c?.refused?.conflict?.what === 'changed'}
-									<span class="lab warn">Taken off here, changed since</span>
+									<Label variant="attention">Taken off here, changed since</Label>
 								{:else if c?.refused}
-									<span class="lab crit">Change refused</span>
+									<Label variant="danger">Change refused</Label>
 								{:else if c?.change.act === 'remove'}
-									<span class="lab acc">Taken off on this phone</span>
+									<Label variant="accent">Taken off on this phone</Label>
 								{:else if c}
-									<span class="lab acc">Changed on this phone</span>
+									<Label variant="accent">Changed on this phone</Label>
 								{/if}
-							</span>
+							</LabelGroup>
 						{/if}
 					</span>
 					<span class="fig">
@@ -488,11 +490,11 @@
 				<span class="what">
 					<span class="n">{l.description}</span>
 					<span class="sub">{l.detail}{l.taxable ? ' · taxable' : ''}</span>
-					<span class="labs">
-						{#if q.line.receipt}<span class="lab">Receipt</span>{/if}
-						{#if l.tax_by_hand}<span class="lab">Tax set by hand</span>{/if}
-						<span class="lab acc">On this phone</span>
-					</span>
+					<LabelGroup as="span" class="labs">
+						{#if q.line.receipt}<Label variant="secondary">Receipt</Label>{/if}
+						{#if l.tax_by_hand}<Label variant="secondary">Tax set by hand</Label>{/if}
+						<Label variant="accent">On this phone</Label>
+					</LabelGroup>
 				</span>
 				<span class="fig">
 					<span class="v">{money(l.amount)}</span>
@@ -710,10 +712,7 @@
 	p.sub {
 		margin: 0;
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {

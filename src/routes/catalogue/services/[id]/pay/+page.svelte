@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import RuleForm from '#lib/service/RuleForm.svelte';
@@ -69,7 +70,7 @@
 				<span class="n">{r.payee} · {PAYS_FOR[r.pays_for]}</span>
 				<span class="sub">{r.client ?? 'Every client'} · {when(r)} · {w.v} {w.x}</span>
 			</span>
-			{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
+			{#if r.state === 'scheduled'}<Label variant="accent">Scheduled</Label>{/if}
 			<span class="acts">
 				{#if r.state === 'current'}
 					<Button type="button" size="small" onclick={() => (editing = { preset: r })}>
@@ -183,9 +184,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.acts {
 		flex: 1 0 100%;

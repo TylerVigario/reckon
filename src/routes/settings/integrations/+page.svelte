@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { enhance } from '$app/forms';
 	import Top from '#lib/Top.svelte';
@@ -31,9 +32,9 @@
 						<span class="sub">{i.sub}{i.detail ? ` · ${i.detail}` : ''}</span>
 					</span>
 					{#if i.connected}
-						<span class="lab good">Connected</span>
+						<Label variant="success">Connected</Label>
 					{:else}
-						<span class="lab">Not connected</span>
+						<Label variant="secondary">Not connected</Label>
 					{/if}
 				</div>
 				{#if i.connected && i.checked_at}
@@ -117,9 +118,6 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 		overflow-wrap: anywhere;
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.said {
 		display: flex;

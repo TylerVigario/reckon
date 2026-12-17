@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -140,11 +142,11 @@
 					<span class="what">
 						<span class="n">{l.description}</span>
 						<span class="sub">{l.detail}{l.taxable ? ' · taxable' : ''}</span>
-						<span class="labs">
-							{#if q.line.receipt}<span class="lab">Receipt</span>{/if}
-							{#if l.tax_by_hand}<span class="lab">Tax set by hand</span>{/if}
-							<span class="lab acc">On this phone</span>
-						</span>
+						<LabelGroup as="span" class="labs">
+							{#if q.line.receipt}<Label variant="secondary">Receipt</Label>{/if}
+							{#if l.tax_by_hand}<Label variant="secondary">Tax set by hand</Label>{/if}
+							<Label variant="accent">On this phone</Label>
+						</LabelGroup>
 					</span>
 					<span class="fig">
 						<span class="v">{money(l.amount)}</span>
@@ -199,10 +201,7 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { goto } from '$app/navigation';
@@ -132,7 +133,7 @@
 		<section class="box" aria-labelledby="lines-h">
 			<div class="box-h">
 				<h2 class="box-t" id="lines-h">{i.number}’s lines</h2>
-				<span class="lab">Sent {day(i.issued_on)}</span>
+				<Label variant="secondary">Sent {day(i.issued_on)}</Label>
 			</div>
 			{#each shown as l (l.id)}
 				{@const key = creditOn(l.id)}

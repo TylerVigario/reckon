@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
@@ -39,7 +40,7 @@
 					<span class="n">{v.name}</span>
 					<span class="sub">{about(v)}</span>
 				</span>
-				{#if v.retired_on}<span class="lab">Retired</span>{/if}
+				{#if v.retired_on}<Label variant="secondary">Retired</Label>{/if}
 			</a>
 		{:else}
 			<p class="box-row muted">
@@ -74,8 +75,5 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 </style>

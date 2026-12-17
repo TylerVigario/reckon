@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -108,7 +109,7 @@
 				</span>
 			{/if}
 		</span>
-		{#if out}<span class="lab warn">Out of stock</span>{/if}
+		{#if out}<Label variant="attention">Out of stock</Label>{/if}
 		<span class="fig">
 			{#if m.price !== null}<span class="v">{unitPrice(m.price)}</span>{/if}
 			<span class="sub">{quantity(m.on_hand)} {m.unit} left</span>
@@ -221,8 +222,5 @@
 	.v {
 		font-family: var(--fontStack-monospace);
 		font-weight: 600;
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 </style>

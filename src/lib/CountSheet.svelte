@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import Octicon from './Octicon.svelte';
@@ -166,8 +167,8 @@
 				{/if}
 			</span>
 		</span>
-		{#if line?.here}<span class="lab acc">On this phone</span>{/if}
-		{#if moves}<span class="lab warn">Moved since</span>{/if}
+		{#if line?.here}<Label variant="accent">On this phone</Label>{/if}
+		{#if moves}<Label variant="attention">Moved since</Label>{/if}
 		<span class="tv">
 			<input
 				id="c-{m.id}"
@@ -270,9 +271,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.tv {
 		position: relative;

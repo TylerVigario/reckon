@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
@@ -127,7 +128,7 @@
 	<section class="box" aria-labelledby="back-h">
 		<div class="box-h">
 			<h2 class="box-t" id="back-h">What it gives back</h2>
-			<a class="lab" href={invoice}>Of {n.invoice_number}</a>
+			<Label as="a" variant="secondary" href={invoice}>Of {n.invoice_number}</Label>
 		</div>
 		{#each data.lines as l, k (k)}
 			<div class="box-row line">
