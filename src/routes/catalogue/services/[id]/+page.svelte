@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import PriceForm from '#lib/service/PriceForm.svelte';
@@ -80,7 +81,7 @@
 						: ''}
 				</span>
 			</span>
-			{#if p.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
+			{#if p.state === 'scheduled'}<Label variant="accent">Scheduled</Label>{/if}
 			<span class="fig">
 				<span class="v">{unitPrice(p.rate)}</span>
 				<span class="sub">{per}</span>
@@ -113,7 +114,7 @@
 						: 'at its flat rate'}
 				</span>
 			</span>
-			<span class="lab acc">Retainer</span>
+			<Label variant="accent">Retainer</Label>
 			<span class="fig">
 				<span class="v">
 					{c.allotment === 'unlimited'
@@ -202,9 +203,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.fig {
 		flex: 0 0 auto;

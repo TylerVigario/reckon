@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
@@ -105,7 +106,7 @@
 
 <div class="pad">
 	{#if v.retired_on}
-		<div class="state"><span class="lab">Retired {dated(v.retired_on)}</span></div>
+		<div class="state"><Label variant="secondary">Retired {dated(v.retired_on)}</Label></div>
 	{/if}
 
 	{#if problem}

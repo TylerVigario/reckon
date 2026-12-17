@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
@@ -274,7 +275,7 @@
 <div class="pad">
 	<RecordHead label="{p.name}’s record" {tabs}>
 		{#snippet state()}
-			<span class="lab {STANDING[where].tone}">{STANDING[where].label}</span>
+			<Label variant={STANDING[where].variant}>{STANDING[where].label}</Label>
 			{#if where === 'invited' && p.waiting}
 				<span class="muted">
 					Invitation sent at {at(p.waiting.sent_at)} · works until {at(p.waiting.until)}

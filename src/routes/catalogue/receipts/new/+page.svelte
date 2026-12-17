@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -462,7 +463,7 @@
 							{/if}
 							{#if bad}<span class="fc-e"><Octicon name="alert" />{bad}</span>{/if}
 						</span>
-						{#if !materialOf(it)}<span class="lab acc">New</span>{/if}
+						{#if !materialOf(it)}<Label variant="accent">New</Label>{/if}
 						<span class="acts">
 							<Button type="button" size="small" onclick={() => open(it)}>Edit</Button>
 							<Button type="button" size="small" onclick={() => remove(it.key)}>Remove</Button>
@@ -672,9 +673,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.acts {
 		display: flex;

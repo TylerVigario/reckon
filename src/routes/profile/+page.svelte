@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { onMount } from 'svelte';
@@ -166,7 +167,7 @@
 		<span class="kv-v">
 			<span>
 				{me.email}
-				{#if me.email_verified || form?.confirmed}<span class="lab good">Confirmed</span>{/if}
+				{#if me.email_verified || form?.confirmed}<Label variant="success">Confirmed</Label>{/if}
 			</span>
 			{#if !(me.email_verified || form?.confirmed)}
 				<span class="kv-s">

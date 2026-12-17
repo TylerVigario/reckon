@@ -25,16 +25,19 @@ export async function changesByEntry(): Promise<Map<string, QueuedTimeChange>> {
 export const asChanged = <E extends object>(e: E, q: QueuedTimeChange | undefined): E =>
 	q ? { ...e, ...(q.change.shown satisfies ShownEntry) } : e;
 
-/** What a list says of an entry's change, and how loudly. */
-export function markOf(q: QueuedTimeChange): { tone: 'acc' | 'warn' | 'crit'; text: string } {
+/** What a list says of an entry's change, and in which of Primer's Label colours. */
+export function markOf(q: QueuedTimeChange): {
+	variant: 'accent' | 'attention' | 'danger';
+	text: string;
+} {
 	const c = q.refused?.conflict;
-	if (c?.what === 'collided') return { tone: 'warn', text: 'Changed in two places' };
-	if (c?.what === 'removed') return { tone: 'warn', text: 'Removed meanwhile' };
-	if (c?.what === 'changed') return { tone: 'warn', text: 'Changed since you removed it' };
-	if (q.refused) return { tone: 'crit', text: 'Change refused' };
+	if (c?.what === 'collided') return { variant: 'attention', text: 'Changed in two places' };
+	if (c?.what === 'removed') return { variant: 'attention', text: 'Removed meanwhile' };
+	if (c?.what === 'changed') return { variant: 'attention', text: 'Changed since you removed it' };
+	if (q.refused) return { variant: 'danger', text: 'Change refused' };
 	return q.change.act === 'remove'
-		? { tone: 'acc', text: 'Removed on this phone' }
-		: { tone: 'acc', text: 'Changed on this phone' };
+		? { variant: 'accent', text: 'Removed on this phone' }
+		: { variant: 'accent', text: 'Changed on this phone' };
 }
 
 /**

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { allotted } from '#lib/format.ts';
 	import { besides } from '#lib/agreement/meter.ts';
@@ -68,9 +69,9 @@
 							{/each}
 						</span>
 						{#if !a.ended && a.now.state === 'given'}
-							<span class="lab good">This {PERIOD_WORD[a.interval]} given freely</span>
+							<Label variant="success">This {PERIOD_WORD[a.interval]} given freely</Label>
 						{:else if !a.ended && a.now.state === 'uncharged'}
-							<span class="lab">Not charged yet this {PERIOD_WORD[a.interval]}</span>
+							<Label variant="secondary">Not charged yet this {PERIOD_WORD[a.interval]}</Label>
 						{/if}
 						<span class="end-fig">
 							<span class="v">{money(a.price)}</span>
@@ -107,9 +108,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.end-fig {
 		flex: 0 0 auto;

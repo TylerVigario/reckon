@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import IconButton from '#lib/primer/IconButton.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -284,7 +285,7 @@
 				<span class="what">
 					<span class="n">
 						From {dated(r.from)}
-						<span class="lab" class:acc={r.when === 'coming'}>{WHEN[r.when]}</span>
+						<Label variant={r.when === 'coming' ? 'accent' : 'secondary'}>{WHEN[r.when]}</Label>
 					</span>
 					<span class="sub">
 						{levied(r.pieces, names)}{r.typed_by ? ` · typed by ${r.typed_by}` : ''}
@@ -389,9 +390,8 @@
 	.n {
 		font-weight: 600;
 	}
-	.n .lab {
+	.n :global([data-component='Label']) {
 		margin-left: 4px;
-		font-weight: 400;
 	}
 	.sub {
 		font-size: 12px;

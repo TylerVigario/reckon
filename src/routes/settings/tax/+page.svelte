@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
@@ -308,7 +309,7 @@
 					<span class="n">{k.name}</span>
 					<span class="sub">{taxedWhere(k.taxed_in)} · {soldAs(k)}</span>
 				</span>
-				{#if !k.active}<span class="lab">Retired</span>{/if}
+				{#if !k.active}<Label variant="secondary">Retired</Label>{/if}
 			</a>
 		{/each}
 	</section>
@@ -400,9 +401,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	/* A detail that opens a page of its own: laid out as the details above it. */
 	a.kv {

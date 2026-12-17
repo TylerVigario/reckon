@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { Decimal } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
@@ -156,9 +157,9 @@
 				<div class="box-h">
 					<h2 class="box-t" id="rates-h">Rates worth asking again</h2>
 					{#if data.unchecked.length}
-						<span class="lab warn">Not confirmed this quarter</span>
+						<Label variant="attention">Not confirmed this quarter</Label>
 					{:else}
-						<span class="lab good">All confirmed</span>
+						<Label variant="success">All confirmed</Label>
 					{/if}
 				</div>
 				{#each data.unchecked as u (u.client + u.site)}
@@ -177,9 +178,9 @@
 				<div class="box-h">
 					<h2 class="box-t" id="over-h">Lines at an overridden rate</h2>
 					{#if data.overrides.length}
-						<span class="lab warn">{data.overrides.length} this year</span>
+						<Label variant="attention">{data.overrides.length} this year</Label>
 					{:else}
-						<span class="lab good">None</span>
+						<Label variant="success">None</Label>
 					{/if}
 				</div>
 				{#each data.overrides as o, i (o.invoice + i)}
@@ -223,9 +224,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.fig {
 		flex: 0 0 auto;

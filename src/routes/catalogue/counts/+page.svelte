@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Top from '#lib/Top.svelte';
 	import { dated } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
@@ -37,7 +38,7 @@
 					</span>
 				</span>
 				{#if c.open}
-					<span class="lab acc">Open</span>
+					<Label variant="accent">Open</Label>
 				{:else}
 					<span class="v" class:off={Number(c.net) < 0}>{money(c.net)}</span>
 				{/if}

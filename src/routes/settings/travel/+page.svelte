@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import IconButton from '#lib/primer/IconButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
@@ -127,7 +128,7 @@
 					<span class="n">Scheduled</span>
 					<span class="sub">Takes over <Day iso={r.effective_from} /></span>
 				</span>
-				<span class="lab acc">Scheduled</span>
+				<Label variant="accent">Scheduled</Label>
 				<span class="fig">
 					<span class="v">{reach(r.miles)}</span><span class="sub">
 						{r.miles === null ? 'every trip bills' : 'one way'}
@@ -221,7 +222,7 @@
 						<Day iso={r.effective_from} />
 					</span>
 				</span>
-				{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
+				{#if r.state === 'scheduled'}<Label variant="accent">Scheduled</Label>{/if}
 				<span class="fig">
 					<span class="v">{unitPrice(r.rate)}</span><span class="sub">a mile</span>
 				</span>
@@ -235,7 +236,7 @@
 						Trips are recorded all the same, and their miles bill once {data.mileage.name} has a rate.
 					</span>
 				</span>
-				<span class="lab warn">No rate</span>
+				<Label variant="attention">No rate</Label>
 			</div>
 		{/if}
 		<a class="box-row line" href={resolve('/catalogue/services/[id]', { id: data.mileage.id })}>
@@ -278,7 +279,7 @@
 							<span class="v">{unitPrice(o.current.rate)}</span><span class="sub">a mile</span>
 						</span>
 					{:else}
-						<span class="lab warn">No rate</span>
+						<Label variant="attention">No rate</Label>
 					{/if}
 				</a>
 			{/each}
@@ -309,7 +310,7 @@
 							: ''}
 					</span>
 				</span>
-				{#if r.state === 'scheduled'}<span class="lab acc">Scheduled</span>{/if}
+				{#if r.state === 'scheduled'}<Label variant="accent">Scheduled</Label>{/if}
 				<span class="fig">
 					<span class="v">{unitPrice(r.rate)}</span><span class="sub">an hour</span>
 				</span>
@@ -323,7 +324,7 @@
 							.drive.name} has a rate.
 					</span>
 				</span>
-				<span class="lab warn">No rate</span>
+				<Label variant="attention">No rate</Label>
 			</div>
 		{/each}
 		<a class="box-row line" href={resolve('/catalogue/services/[id]', { id: data.drive.id })}>
@@ -418,9 +419,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.fig {
 		flex: 0 0 auto;

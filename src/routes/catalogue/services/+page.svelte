@@ -1,4 +1,7 @@
 <script lang="ts">
+	import type { LabelVariant } from '#lib/primer/label.ts';
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import StockOnPhone from '#lib/StockOnPhone.svelte';
 	import Top from '#lib/Top.svelte';
@@ -47,23 +50,25 @@
 	 * to change. The pay is here and not the headline -- a service is what it
 	 * charges first.
 	 */
-	function notes(s: Service): { text: string; tone: '' | 'good' | 'acc' | 'warn' }[] {
-		const out: { text: string; tone: '' | 'good' | 'acc' | 'warn' }[] = [];
+	function notes(s: Service): { text: string; variant: LabelVariant }[] {
+		const out: { text: string; variant: LabelVariant }[] = [];
 		// Every client's rules, said; a client's own are counted, and read on
 		// the service.
 		const live = s.rules.filter((r) => r.state === 'current');
 		for (const r of live.filter((r) => r.client === null)) {
 			const w = paysWhat(r, { money, unitPrice });
-			out.push({ text: `${r.payee} ${w.v}${w.x ? ` ${w.x}` : ''}`, tone: '' });
+			out.push({ text: `${r.payee} ${w.v}${w.x ? ` ${w.x}` : ''}`, variant: 'secondary' });
 		}
 		const theirs = live.filter((r) => r.client !== null).length;
-		if (theirs) out.push({ text: `${theirs} client rule${theirs === 1 ? '' : 's'}`, tone: '' });
+		if (theirs)
+			out.push({ text: `${theirs} client rule${theirs === 1 ? '' : 's'}`, variant: 'secondary' });
 		const paid = s.kept.filter((k) => !k.unpaid);
-		if (paid.length === 1) out.push({ text: `keeps ${money(paid[0].kept)} an hour`, tone: 'good' });
+		if (paid.length === 1)
+			out.push({ text: `keeps ${money(paid[0].kept)} an hour`, variant: 'success' });
 		for (const k of s.kept.filter((k) => k.unpaid))
-			out.push({ text: `no rule pays ${k.who}`, tone: 'warn' });
+			out.push({ text: `no rule pays ${k.who}`, variant: 'attention' });
 		const own = s.prices.filter((p) => p.client !== null && p.state === 'current').length;
-		if (own) out.push({ text: `${own} client price${own === 1 ? '' : 's'}`, tone: '' });
+		if (own) out.push({ text: `${own} client price${own === 1 ? '' : 's'}`, variant: 'secondary' });
 		// A client's agreements are one note: Harbor Light's two offices are one client.
 		for (const who of new Set(s.covered.map((c) => c.who))) {
 			const theirs = s.covered.filter((c) => c.who === who);
@@ -73,11 +78,11 @@
 					sites === 0
 						? `${who} retainer`
 						: `${who} · ${sites} site retainer${sites === 1 ? '' : 's'}`,
-				tone: 'acc'
+				variant: 'accent'
 			});
 		}
 		const next = s.prices.find((p) => p.state === 'scheduled');
-		if (next) out.push({ text: `changes ${dated(next.effective_from)}`, tone: 'acc' });
+		if (next) out.push({ text: `changes ${dated(next.effective_from)}`, variant: 'accent' });
 		return out;
 	}
 </script>
@@ -111,15 +116,15 @@
 								{p ? terms(s) : 'Not priced: nothing can be billed under it yet'}
 							</span>
 							{#if said.length}
-								<span class="labs">
+								<LabelGroup as="span" class="labs">
 									{#each said as n (n.text)}
-										<span class="lab {n.tone}">{n.text}</span>
+										<Label variant={n.variant}>{n.text}</Label>
 									{/each}
-								</span>
+								</LabelGroup>
 							{/if}
 						</span>
 						{#if s.active && !p && s.covered.length === 0}
-							<span class="lab warn">Not priced</span>
+							<Label variant="attention">Not priced</Label>
 						{/if}
 						<span class="fig">
 							<span class="v" class:muted={!p}>{p ? unitPrice(p.rate) : '—'}</span>
@@ -155,14 +160,8 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.fig {
 		flex: 0 0 auto;

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Top from '#lib/Top.svelte';
@@ -115,7 +117,7 @@
 		<section class="box" aria-labelledby="drive-h">
 			<div class="box-h">
 				<h2 class="box-t" id="drive-h">Driving</h2>
-				{#if trip.back !== undefined}<span class="lab warn">Not saved yet</span>{/if}
+				{#if trip.back !== undefined}<Label variant="attention">Not saved yet</Label>{/if}
 			</div>
 			<a class="box-row line" href={resolve('/trips/driving')}>
 				<span class="what">
@@ -166,7 +168,7 @@
 							</Button>
 						</span>
 					{:else}
-						<span class="lab acc">Waiting to send</span>
+						<Label variant="accent">Waiting to send</Label>
 					{/if}
 				</div>
 			{/each}
@@ -195,13 +197,13 @@
 							<span class="sub">{detail(t)}</span>
 							{#if t.legs > 1}
 								<span class="sub">One drive, {t.legs} legs</span>
-								<span class="labs">
+								<LabelGroup as="span" class="labs">
 									{#if t.balanced}
-										<span class="lab good">Every mile assigned</span>
+										<Label variant="success">Every mile assigned</Label>
 									{:else}
-										<span class="lab warn">Some miles assigned to nobody</span>
+										<Label variant="attention">Some miles assigned to nobody</Label>
 									{/if}
-								</span>
+								</LabelGroup>
 							{/if}
 						</span>
 						<span class="fig">
@@ -265,10 +267,7 @@
 	.sub.bad {
 		color: var(--fgColor-danger);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.acts {

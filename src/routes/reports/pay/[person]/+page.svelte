@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import Octicon from '#lib/Octicon.svelte';
@@ -140,11 +142,11 @@
 		<span class="sub">{i.said}</span>
 		<!-- Under what it is, so it never crowds it, as Pay's rows say it. -->
 		{#if i.amount === null}
-			<span class="labs">
-				<span class="lab warn">
+			<LabelGroup as="span" class="labs">
+				<Label variant="attention">
 					{i.waitsOn === 'charge' ? 'Retainer not charged' : 'No rule pays it'}
-				</span>
-			</span>
+				</Label>
+			</LabelGroup>
 		{/if}
 	</span>
 	<span class="v" class:muted={i.amount === null}>{i.amount === null ? '—' : money(i.amount)}</span>
@@ -339,10 +341,7 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.v {

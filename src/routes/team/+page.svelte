@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Top from '#lib/Top.svelte';
 	import UnderlineNav from '#lib/UnderlineNav.svelte';
@@ -78,7 +79,7 @@
 					<span class="e">{accessLine(p)}</span>
 				</span>
 				<span class="as">{p.role ?? 'Not paid'} · {ACCESS_WORDS[p.access].label}</span>
-				<span class="lab {STANDING[standing(p)].tone}">{STANDING[standing(p)].label}</span>
+				<Label variant={STANDING[standing(p)].variant}>{STANDING[standing(p)].label}</Label>
 			</a>
 		{/each}
 	</section>
@@ -108,7 +109,8 @@
 		flex: 0 0 auto;
 		color: var(--fgColor-muted);
 	}
-	.lab {
+	/* Each person's standing in a column of its own width. */
+	.box-row > :global([data-component='Label']) {
 		flex: 0 0 auto;
 		min-width: 96px;
 		justify-content: center;
@@ -118,7 +120,7 @@
 		.as {
 			display: none;
 		}
-		.lab {
+		.box-row > :global([data-component='Label']) {
 			min-width: 0;
 		}
 	}
