@@ -1,4 +1,5 @@
 <script lang="ts">
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Dialog from '#lib/Dialog.svelte';
@@ -311,15 +312,13 @@
 			</span>
 			<span class="end">
 				{#if editing === null}
-					<button
-						type="button"
-						class="ib"
+					<IconButton
+						icon="pencil"
+						variant="invisible"
 						data-edit={key}
 						aria-label="Edit {label.toLowerCase()}"
 						onclick={() => edit(key)}
-					>
-						<Octicon name="pencil" />
-					</button>
+					/>
 				{/if}
 			</span>
 		{/if}
@@ -359,9 +358,12 @@
 		</span>
 		<span class="end">
 			{#if editing === null}
-				<button type="button" class="ib" aria-label="Change access" onclick={() => ask('access')}>
-					<Octicon name="pencil" />
-				</button>
+				<IconButton
+					icon="pencil"
+					variant="invisible"
+					aria-label="Change access"
+					onclick={() => ask('access')}
+				/>
 			{/if}
 		</span>
 	</div>
@@ -373,9 +375,12 @@
 		</span>
 		<span class="end">
 			{#if editing === null}
-				<button type="button" class="ib" aria-label="Change role" onclick={() => ask('role')}>
-					<Octicon name="pencil" />
-				</button>
+				<IconButton
+					icon="pencil"
+					variant="invisible"
+					aria-label="Change role"
+					onclick={() => ask('role')}
+				/>
 			{/if}
 		</span>
 	</div>

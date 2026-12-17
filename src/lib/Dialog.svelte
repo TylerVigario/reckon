@@ -17,7 +17,7 @@
 	 * full-screen variant".
 	 */
 	import type { Snippet } from 'svelte';
-	import Octicon from './Octicon.svelte';
+	import IconButton from './primer/IconButton.svelte';
 
 	let {
 		open,
@@ -62,9 +62,13 @@
 <dialog bind:this={el} aria-labelledby={id} {onclose}>
 	<header>
 		<h2 {id}>{title}</h2>
-		<button type="button" class="x" aria-label="Close" onclick={onclose}>
-			<Octicon name="x" />
-		</button>
+		<IconButton
+			icon="x"
+			variant="invisible"
+			aria-label="Close"
+			onclick={onclose}
+			data-component="Dialog.CloseButton"
+		/>
 	</header>
 	<div class="body">{@render children()}</div>
 	<footer>
@@ -107,23 +111,6 @@
 		font-size: 14px;
 		font-weight: 600;
 	}
-	.x {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		padding: 0;
-		color: var(--fgColor-muted);
-		background: none;
-		border: 0;
-		border-radius: 6px;
-		cursor: pointer;
-	}
-	.x:hover {
-		color: var(--fgColor-default);
-		background: var(--bgColor-muted);
-	}
 	.body {
 		padding: 0 16px 16px;
 		display: flex;
@@ -141,12 +128,6 @@
 		gap: 8px;
 		padding: 16px;
 		border-top: 1px solid var(--borderColor-muted);
-	}
-	@media (pointer: coarse) {
-		.x {
-			width: 44px;
-			height: 44px;
-		}
 	}
 	@media (max-width: 543px) {
 		dialog {

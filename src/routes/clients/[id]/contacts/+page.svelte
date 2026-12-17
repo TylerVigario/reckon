@@ -1,4 +1,5 @@
 <script lang="ts">
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { refreshAll } from '$app/navigation';
 	import Dialog from '#lib/Dialog.svelte';
@@ -67,9 +68,12 @@
 				{/if}
 			</span>
 			<span class="kv-end">
-				<button type="button" class="ib" aria-label="Change who gets invoices" onclick={choose}>
-					<Octicon name="pencil" />
-				</button>
+				<IconButton
+					icon="pencil"
+					variant="invisible"
+					aria-label="Change who gets invoices"
+					onclick={choose}
+				/>
 			</span>
 		</div>
 	</section>

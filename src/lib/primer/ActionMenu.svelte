@@ -8,6 +8,9 @@
   useAnchoredPosition.ts). Its focus and its position go through @primer/behaviors,
   as Primer's own do.
 
+  ITS BUTTON is Primer's IconButton (#lib/primer/IconButton), the kebab, named
+  by its tooltip, which stays shut while its menu is open.
+
   THE KEYS ARE PRIMER'S. Enter, Space and ArrowDown on the button open the menu on
   its first item, ArrowUp on its last. The arrows, Home, End, PageUp and PageDown
   move through it and wrap; a letter moves to the next item it starts. Escape closes
@@ -42,12 +45,15 @@
 
 <script lang="ts">
 	import { FocusKeys, focusZone, getAnchoredPosition } from '@primer/behaviors';
-	import Octicon from '../Octicon.svelte';
+	import IconButton from './IconButton.svelte';
 
 	let { label, items }: { label: string; items: ActionMenuItem[] } = $props();
 
 	const id = $props.id();
-	let anchor = $state<HTMLButtonElement>();
+	let anchor = $state<HTMLElement>();
+	const anchored = (el: HTMLElement) => {
+		anchor = el;
+	};
 	let overlay = $state<HTMLDivElement>();
 	let open = $state(false);
 	/** The item focus lands on as the menu opens: the last when ArrowUp opened it. */
@@ -178,19 +184,16 @@
 	}
 </script>
 
-<button
-	bind:this={anchor}
-	id="{id}-anchor"
-	type="button"
-	class="ib"
+<IconButton
+	icon="kebab"
+	variant="invisible"
+	{@attach anchored}
 	popovertarget="{id}-overlay"
 	aria-haspopup="true"
 	aria-expanded={open}
 	aria-label={label}
 	onkeydown={anchorKey}
->
-	<Octicon name="kebab" />
-</button>
+/>
 <div
 	bind:this={overlay}
 	id="{id}-overlay"
@@ -199,7 +202,10 @@
 	role="none"
 	ontoggle={(e) => (open = e.newState === 'open')}
 >
-	<ul class="ActionList" role="menu" aria-labelledby="{id}-anchor" onkeydown={menuKey}>
+	<!-- Named as its button is. Primer's points aria-labelledby at the button,
+	     which names nothing now its tooltip names the button: a name is not
+	     followed through a second aria-labelledby. -->
+	<ul class="ActionList" role="menu" aria-label={label} onkeydown={menuKey}>
 		{#each items as item, i (i)}
 			{#if item === 'divider'}
 				<li class="Divider" aria-hidden="true"></li>

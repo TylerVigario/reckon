@@ -1,4 +1,5 @@
 <script lang="ts">
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { untrack } from 'svelte';
 	import { refreshAll } from '$app/navigation';
@@ -155,15 +156,13 @@
 					{#if sites}<span class="kv-s">{sites}</span>{/if}
 				</span>
 				<span class="kv-end">
-					<button
-						type="button"
-						class="ib"
+					<IconButton
+						icon="pencil"
+						variant="invisible"
 						data-edit="address"
 						aria-label="Change address"
 						onclick={() => (moving = true)}
-					>
-						<Octicon name="pencil" />
-					</button>
+					/>
 				</span>
 			{/if}
 		</div>

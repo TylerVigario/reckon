@@ -38,6 +38,7 @@
 	import { onMount, tick, type Snippet } from 'svelte';
 	import { arriving } from '../arrival.ts';
 	import Octicon from '../Octicon.svelte';
+	import IconButton from './IconButton.svelte';
 	import Button from './Button.svelte';
 	import type { OcticonName } from '../octicons.ts';
 	import { announced } from './live-region.ts';
@@ -158,9 +159,13 @@
 		{/if}
 	</div>
 	{#if onDismiss}
-		<button type="button" class="ib BannerDismiss" aria-label="Dismiss banner" onclick={onDismiss}>
-			<Octicon name="x" />
-		</button>
+		<IconButton
+			icon="x"
+			variant="invisible"
+			class="BannerDismiss"
+			aria-label="Dismiss banner"
+			onclick={onDismiss}
+		/>
 	{/if}
 </section>
 
@@ -258,16 +263,16 @@
 		fill: var(--banner-icon-fgColor);
 	}
 
-	.BannerDismiss {
+	.Banner :global(.BannerDismiss) {
 		display: grid;
 		place-items: center;
 		padding: var(--base-size-8);
 		margin-inline-start: var(--base-size-4);
 	}
-	:where(.Banner)[data-has-actions] .BannerDismiss {
+	:where(.Banner)[data-has-actions] :global(.BannerDismiss) {
 		margin-block: var(--base-size-2);
 	}
-	.BannerDismiss :global(svg) {
+	.Banner :global(.BannerDismiss svg) {
 		color: var(--banner-icon-fgColor);
 	}
 

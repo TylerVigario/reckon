@@ -1,4 +1,5 @@
 <script lang="ts">
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import type { Snippet } from 'svelte';
 	import Octicon from './Octicon.svelte';
@@ -259,15 +260,13 @@
 		</span>
 		<span class="kv-end">
 			{#if editable}
-				<button
-					type="button"
-					class="ib"
+				<IconButton
+					icon="pencil"
+					variant="invisible"
 					data-edit={name}
 					aria-label="Change {label.toLowerCase()}"
 					onclick={edit}
-				>
-					<Octicon name="pencil" />
-				</button>
+				/>
 			{/if}
 		</span>
 	{/if}
