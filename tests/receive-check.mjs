@@ -59,6 +59,15 @@ const evaluate = async (/** @type {string} */ expression) =>
 	(await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result
 		?.result?.value;
 /**
+ * The button or link a screen reader hears by this name: its aria-label, or the
+ * tooltip that labels it (an IconButton's), as an expression for evaluate().
+ */
+const named = (/** @type {string} */ name, starts = false) =>
+	`[...document.querySelectorAll('button, a')].find((b) => {
+		const n = b.getAttribute('aria-label') ?? (b.getAttribute('aria-labelledby') ?? '').split(' ').map((i) => document.getElementById(i)?.textContent ?? '').join(' ');
+		return ${starts ? `n.startsWith(${JSON.stringify(name)})` : `n === ${JSON.stringify(name)}`};
+	})`;
+/**
  * Runs `fn` in the page with `args` handed to it as values. The function's
  * source is this file's own; nothing is written into it, so no value -- a
  * name, what is typed into a field -- can become code the page runs.
@@ -524,7 +533,7 @@ check(
 );
 
 // A set price a foot, from today; then back to the markup.
-await evaluate(`document.querySelector('[aria-label="Change what it sells at"]')?.click()`);
+await evaluate(`${named('Change what it sells at')}?.click()`);
 await settle(400);
 await run(() =>
 	/** @type {HTMLInputElement | null} */ (
@@ -539,7 +548,7 @@ check(
 	!(await dialogOpen()) && (await head()).includes('sells at $0.50 a ft'),
 	`a set price is given from today (${await head()})`
 );
-await evaluate(`document.querySelector('[aria-label="Change what it sells at"]')?.click()`);
+await evaluate(`${named('Change what it sells at')}?.click()`);
 await settle(400);
 await run(() =>
 	/** @type {HTMLInputElement | null} */ (
@@ -567,7 +576,7 @@ check(
 
 // Retired: not offered, said on its record and under Retired on Materials,
 // and a receipt naming it is refused.
-await evaluate(`document.querySelector('button[aria-label^="Actions for"]')?.click()`);
+await evaluate(`${named('Actions for', true)}?.click()`);
 await settle(300);
 await run(() =>
 	/** @type {HTMLButtonElement | undefined} */ (

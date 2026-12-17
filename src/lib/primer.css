@@ -530,28 +530,6 @@ select.ti {
 	color: var(--fgColor-muted);
 }
 
-.ib {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: max(var(--control-medium-size), var(--control-minTarget-auto, 0px));
-	height: max(var(--control-medium-size), var(--control-minTarget-auto, 0px));
-	padding: 0;
-	color: var(--fgColor-muted);
-	background: transparent;
-	border: 0;
-	border-radius: var(--borderRadius-medium);
-	cursor: pointer;
-}
-.ib:hover {
-	color: var(--fgColor-default);
-	background: var(--bgColor-muted);
-}
-.ib:focus-visible {
-	outline: 2px solid var(--focus-outlineColor);
-	outline-offset: -2px;
-}
-
 /* A secret shown once, beside the button that copies it. */
 .secret {
 	display: flex;
@@ -600,9 +578,5 @@ a.lk:hover {
 	/* iOS zooms into a field set smaller than this. */
 	.ti {
 		font-size: 16px;
-	}
-	.ib {
-		width: 44px;
-		height: 44px;
 	}
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import { onMount } from 'svelte';
 	import Detail from '#lib/Detail.svelte';
 	import Dialog from '#lib/Dialog.svelte';
@@ -269,9 +270,12 @@
 			</span>
 		</span>
 		<span class="end">
-			<button type="button" class="ib" aria-label="Change what it sells at" onclick={openPricing}>
-				<Octicon name="pencil" />
-			</button>
+			<IconButton
+				icon="pencil"
+				variant="invisible"
+				aria-label="Change what it sells at"
+				onclick={openPricing}
+			/>
 		</span>
 	</div>
 </section>

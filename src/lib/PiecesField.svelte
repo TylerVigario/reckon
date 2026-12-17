@@ -16,6 +16,7 @@
 
 <script lang="ts">
 	import Button from '#lib/primer/Button.svelte';
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import Octicon from '#lib/Octicon.svelte';
 	import { Decimal } from '#lib/decimal.ts';
 	import { pct } from '#lib/format.ts';
@@ -110,15 +111,14 @@
 					/>
 					<span aria-hidden="true">%</span>
 				</span>
-				<Button
-					type="button"
+				<IconButton
 					variant="invisible"
 					size="small"
-					leadingVisual="x"
+					icon="x"
 					aria-label="Take away piece {i + 1}"
 					disabled={pieces.length === 1}
 					onclick={() => drop(i)}
-				></Button>
+				/>
 			</div>
 			<div class="on">
 				<label class="fc-l sr" for="{id}-{i}-k">What piece {i + 1} falls on</label>

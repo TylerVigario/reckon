@@ -317,8 +317,8 @@ for (const tab of ['', '/paid']) {
 	const bills = pages.find((p) => p.full.includes('Gets invoices'));
 	check(
 		!!bills &&
-			bills.full.includes('aria-label="Change email"') &&
-			!bills.field.includes('aria-label="Change email"') &&
+			bills.full.includes('data-edit="email"') &&
+			!bills.field.includes('data-edit="email"') &&
 			!bills.field.includes('Gets invoices') &&
 			!bills.field.includes('invoices are sent here'),
 		'Field reads a contact, changes nothing, and is not told whose invoices go to them'

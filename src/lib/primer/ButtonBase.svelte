@@ -1,8 +1,8 @@
 <!--
   Primer's Button, ported from @primer/react 38.49.0 (MIT, see LICENSE here):
   src/Button (ButtonBase.tsx, ButtonBase.module.css), the parts reckon uses.
-  Button and LinkButton (#lib/primer/Button, #lib/primer/LinkButton) are this,
-  as a button or as a link.
+  Button, LinkButton and IconButton (#lib/primer/Button, #lib/primer/LinkButton,
+  #lib/primer/IconButton) are this, as a button, as a link, or as only an icon.
 
   Its variants are Primer's -- default, primary, danger, invisible -- in its
   medium and small sizes, with an octicon before or after its label, or the
@@ -40,12 +40,13 @@
 		loadingAnnouncement = 'Loading',
 		leadingVisual,
 		trailingVisual,
+		icon,
 		children,
 		class: className,
 		'aria-describedby': describedBy,
 		'aria-labelledby': labelledBy,
 		...rest
-	}: ButtonBaseProps & { as?: 'button' | 'a' } & (
+	}: ButtonBaseProps & { as?: 'button' | 'a'; icon?: OcticonName } & (
 			HTMLButtonAttributes | HTMLAnchorAttributes
 		) = $props();
 
@@ -96,20 +97,24 @@
 	aria-labelledby={loading ? [`${id}-label`, labelledBy].filter(Boolean).join(' ') : labelledBy}
 	onclickcapture={refuse}
 >
-	<span data-component="buttonContent" data-align="center" class="ButtonContent">
-		{#if loading && noVisuals}
-			<span data-component="loadingSpinner" class="Visual LoadingSpinner">
-				<Spinner size="small" />
-			</span>
-		{/if}
-		{#if leadingVisual}{@render visual(leadingVisual, 'leadingVisual')}{/if}
-		{#if children}
-			<span data-component="text" class="Label" id={loading ? `${id}-label` : undefined}>
-				{@render children()}
-			</span>
-		{/if}
-		{#if trailingVisual}{@render visual(trailingVisual, 'trailingVisual')}{/if}
-	</span>
+	{#if icon}
+		{#if loading}<Spinner size="small" />{:else}<Octicon name={icon} />{/if}
+	{:else}
+		<span data-component="buttonContent" data-align="center" class="ButtonContent">
+			{#if loading && noVisuals}
+				<span data-component="loadingSpinner" class="Visual LoadingSpinner">
+					<Spinner size="small" />
+				</span>
+			{/if}
+			{#if leadingVisual}{@render visual(leadingVisual, 'leadingVisual')}{/if}
+			{#if children}
+				<span data-component="text" class="Label" id={loading ? `${id}-label` : undefined}>
+					{@render children()}
+				</span>
+			{/if}
+			{#if trailingVisual}{@render visual(trailingVisual, 'trailingVisual')}{/if}
+		</span>
+	{/if}
 	{#if loading}<span class="sr-only" id="{id}-loading">{loadingAnnouncement}</span>{/if}
 </svelte:element>
 
@@ -176,6 +181,19 @@
 	.ButtonBase :where(.VisualWrap) {
 		display: flex;
 		pointer-events: none;
+	}
+
+	/* IconButton: never narrower than its touch target, as it is never shorter. */
+	.ButtonBase:where(.IconButton) {
+		display: inline-grid;
+		width: max(var(--control-medium-size), var(--control-minTarget-auto, 0px));
+		min-width: unset;
+		padding: unset;
+		place-content: center;
+		flex-shrink: 0;
+	}
+	.ButtonBase:where(.IconButton):where([data-size='small']) {
+		width: max(var(--control-small-size), var(--control-minTarget-auto, 0px));
 	}
 
 	/* LinkButton */
@@ -276,6 +294,9 @@
 	.ButtonBase:where([data-variant='default']):active {
 		background-color: var(--button-default-bgColor-active);
 		border-color: var(--button-default-borderColor-active);
+	}
+	.ButtonBase:where([data-variant='default']):where(.IconButton) {
+		color: var(--fgColor-muted);
 	}
 	.ButtonBase:where([data-variant='default']):disabled,
 	.ButtonBase:where([data-variant='default'])[aria-disabled='true']:not([data-loading='true']) {
@@ -396,6 +417,9 @@
 		box-shadow: none;
 	}
 	.ButtonBase:where([data-variant='invisible']) .Visual {
+		color: var(--button-invisible-iconColor-rest);
+	}
+	.ButtonBase:where([data-variant='invisible']):where(.IconButton) {
 		color: var(--button-invisible-iconColor-rest);
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { typesAreas } from '#lib/us-states.ts';
 	import { goto, refreshAll } from '$app/navigation';
@@ -192,15 +193,13 @@
 			</span>
 			<span class="kv-end">
 				{#if !field}
-					<button
-						type="button"
-						class="ib"
+					<IconButton
+						icon="pencil"
+						variant="invisible"
 						data-edit="address"
 						aria-label="Change address"
 						onclick={() => (moving = true)}
-					>
-						<Octicon name="pencil" />
-					</button>
+					/>
 				{/if}
 			</span>
 		{/if}
@@ -255,9 +254,13 @@
 			</span>
 			<span class="kv-end">
 				{#if !field}
-					<a class="ib" href={resolve('/settings/travel')} aria-label="Change it on Travel">
-						<Octicon name="pencil" />
-					</a>
+					<IconButton
+						as="a"
+						icon="pencil"
+						variant="invisible"
+						href={resolve('/settings/travel')}
+						aria-label="Change it on Travel"
+					/>
 				{/if}
 			</span>
 		</div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Button from '#lib/primer/Button.svelte';
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -291,14 +292,13 @@
 				</span>
 				<span class="num">{pct(total(r.pieces))}</span>
 				{#if r.removable}
-					<Button
-						type="button"
+					<IconButton
 						variant="invisible"
 						size="small"
-						leadingVisual="x"
+						icon="x"
 						aria-label="Take away the rate from {dated(r.from)}"
 						onclick={() => (dropping = r.from)}
-					></Button>
+					/>
 				{/if}
 			</div>
 		{/each}

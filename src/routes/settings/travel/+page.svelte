@@ -1,10 +1,10 @@
 <script lang="ts">
+	import IconButton from '#lib/primer/IconButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Top from '#lib/Top.svelte';
 	import Detail from '#lib/Detail.svelte';
-	import Octicon from '#lib/Octicon.svelte';
 	import Day from '#lib/Day.svelte';
 	import Dialog from '#lib/Dialog.svelte';
 	import PriceForm from '#lib/service/PriceForm.svelte';
@@ -83,9 +83,13 @@
 				<span class="kv-s">The business’s address</span>
 			</span>
 			<span class="kv-end">
-				<a class="ib" href={resolve('/settings/business')} aria-label="Change it on Business">
-					<Octicon name="pencil" />
-				</a>
+				<IconButton
+					as="a"
+					icon="pencil"
+					variant="invisible"
+					href={resolve('/settings/business')}
+					aria-label="Change it on Business"
+				/>
 			</span>
 		</div>
 	</section>

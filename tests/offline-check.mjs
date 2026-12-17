@@ -105,6 +105,15 @@ const evaluate = async (/** @type {string} */ expression) =>
 	(await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result
 		?.result?.value;
 /**
+ * The button or link a screen reader hears by this name: its aria-label, or the
+ * tooltip that labels it (an IconButton's), as an expression for evaluate().
+ */
+const named = (/** @type {string} */ name, starts = false) =>
+	`[...document.querySelectorAll('button, a')].find((b) => {
+		const n = b.getAttribute('aria-label') ?? (b.getAttribute('aria-labelledby') ?? '').split(' ').map((i) => document.getElementById(i)?.textContent ?? '').join(' ');
+		return ${starts ? `n.startsWith(${JSON.stringify(name)})` : `n === ${JSON.stringify(name)}`};
+	})`;
+/**
  * Runs `fn` in the page with `args` handed to it as values. The function's
  * source is this file's own; nothing is written into it, so no value -- what a
  * page said, read back -- can become code the page runs.
@@ -1222,7 +1231,7 @@ if (phase === 'offline') {
 		)
 	);
 	await go(`/catalogue/materials/${ap}/details`);
-	await evaluate(`document.querySelector('[aria-label="Change what it sells at"]')?.click()`);
+	await evaluate(`${named('Change what it sells at')}?.click()`);
 	await settle(400);
 	await run(() =>
 		/** @type {HTMLInputElement | null} */ (
