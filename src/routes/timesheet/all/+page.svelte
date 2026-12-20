@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import { onMount } from 'svelte';
 	import Top from '#lib/Top.svelte';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
@@ -99,12 +101,12 @@
 								.join(' · ')}
 						</span>
 						{#if mark || e.stale || e.crew === 'team' || !e.billable}
-							<span class="labs">
-								{#if e.crew === 'team'}<span class="lab">Team</span>{/if}
-								{#if !e.billable}<span class="lab">Not billable</span>{/if}
-								{#if e.stale}<span class="lab warn">Unbilled too long</span>{/if}
-								{#if mark}<span class="lab {mark.tone}">{mark.text}</span>{/if}
-							</span>
+							<LabelGroup as="span" class="labs">
+								{#if e.crew === 'team'}<Label variant="secondary">Team</Label>{/if}
+								{#if !e.billable}<Label variant="secondary">Not billable</Label>{/if}
+								{#if e.stale}<Label variant="attention">Unbilled too long</Label>{/if}
+								{#if mark}<Label variant={mark.variant}>{mark.text}</Label>{/if}
+							</LabelGroup>
 						{/if}
 					</span>
 					<span class="fig">
@@ -163,10 +165,7 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {

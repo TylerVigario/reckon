@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import { clock, datedAt } from '#lib/format.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import type { LoggedEvent } from '#lib/server/security-log.ts';
@@ -50,7 +51,7 @@
 	{#each events as e (e.id)}
 		<div class="box-row ev">
 			<div class="ev-what">
-				{#if REFUSALS.has(e.name)}<span class="lab crit">Refused</span>{/if}
+				{#if REFUSALS.has(e.name)}<Label variant="danger">Refused</Label>{/if}
 				<span class="ev-says">{e.says}</span>
 			</div>
 			{#if whom(e) || e.detail}

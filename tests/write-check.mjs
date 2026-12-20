@@ -1716,7 +1716,9 @@ console.log('\n  one save must not erase another');
 		);
 		const there = await (await fetch(`${base}/${office}`, { headers: { cookie } })).text();
 		const row = there.slice(there.indexOf(`contacts/${marcus}"`));
-		const first = /class="lab acc[^"]*">Answers first/.exec(row)?.index ?? Infinity;
+		// Svelte marks where a Label's words are rendered with comments.
+		const first =
+			/data-variant="accent"[^>]*>(?:<!--[^>]*-->)*Answers first/.exec(row)?.index ?? Infinity;
 		const next = row.indexOf('class="box-row', 1);
 		if (first < (next < 0 ? Infinity : next)) passed++;
 		else

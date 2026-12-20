@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
@@ -122,7 +123,7 @@
 <div class="pad">
 	<RecordHead label="{s.name}’s record" {tabs}>
 		{#snippet state()}
-			{#if !s.active}<span class="lab warn">Retired</span>{/if}
+			{#if !s.active}<Label variant="attention">Retired</Label>{/if}
 			<span class="muted">
 				{data.rate ? `${unitPrice(data.rate)} ${per}` : 'Not priced for every client'}{s.unit ===
 				'hour'

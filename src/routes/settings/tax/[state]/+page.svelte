@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { refreshAll } from '$app/navigation';
@@ -127,7 +128,7 @@
 					</a>
 					{#if a.stale}
 						<span class="end">
-							<span class="lab warn">Not confirmed this quarter</span>
+							<Label variant="attention">Not confirmed this quarter</Label>
 							<Button
 								type="button"
 								size="small"
@@ -139,7 +140,7 @@
 							</Button>
 						</span>
 					{:else}
-						<span class="lab">Confirmed {dated(a.confirmed_on)}</span>
+						<Label variant="secondary">Confirmed {dated(a.confirmed_on)}</Label>
 					{/if}
 				</div>
 			{:else}
@@ -194,9 +195,6 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	/* Primer's inline message: an icon and a line, in the colour of what happened. */
 	.im {

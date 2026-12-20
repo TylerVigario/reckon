@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { sumMoney } from '#lib/decimal.ts';
 	import { currencyPlaces } from '#lib/currency.ts';
@@ -141,7 +143,7 @@
 							{m.pay.last_paid ? `Last paid ${dated(m.pay.last_paid)}` : 'Nothing paid yet'}
 						</span>
 					</span>
-					{#if m.pay.unpriced}<span class="lab warn">Some unpriced</span>{/if}
+					{#if m.pay.unpriced}<Label variant="attention">Some unpriced</Label>{/if}
 					<span class="fig"><span class="v">{money(m.pay.owed)}</span></span>
 				</a>
 			{/if}
@@ -160,7 +162,7 @@
 							{w.crew === 'team' ? listed(w.crew_names) : (w.worked_by ?? '')} · {w.service}
 						</span>
 					</span>
-					{#if w.crew === 'team'}<span class="lab">Team</span>{/if}
+					{#if w.crew === 'team'}<Label variant="secondary">Team</Label>{/if}
 					<span class="fig"><span class="v">{elapsed(w.seconds, false)}</span></span>
 				</a>
 			{:else}
@@ -235,9 +237,9 @@
 						<span class="what">
 							<span class="n">{d.title}</span>
 							<span class="sub">{d.detail}</span>
-							<span class="labs">
-								<span class="lab {d.kind === 'invoice' ? 'crit' : 'warn'}">{d.chip}</span>
-							</span>
+							<LabelGroup as="span" class="labs">
+								<Label variant={d.kind === 'invoice' ? 'danger' : 'attention'}>{d.chip}</Label>
+							</LabelGroup>
 						</span>
 						{#if d.amount}<span class="fig"><span class="v">{money(d.amount)}</span></span>{/if}
 					{/snippet}
@@ -376,10 +378,7 @@
 		margin: 0;
 		font-size: inherit;
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {

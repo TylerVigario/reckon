@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -204,9 +205,9 @@
 
 	{#if data.trip.billed !== null}
 		<div class="state">
-			<span class="lab {data.trip.invoiced ? 'good' : ''}">
+			<Label variant={data.trip.invoiced ? 'success' : 'secondary'}>
 				{data.trip.invoiced ? 'Invoiced' : data.trip.on_draft ? 'On a draft' : 'Not yet billed'}
-			</span>
+			</Label>
 			<span class="muted">
 				{money(data.trip.billed)} for {miles(data.trip.miles)}{data.trip.drive?.billed
 					? `, and ${money(data.trip.drive.billed)} for ${secondsAsHours(data.trip.drive.seconds, 'allotted')} of driving${data.trip.drive.heads > 1 ? `, for ${data.trip.drive.heads}` : ''}`
@@ -235,8 +236,8 @@
 					</span>
 				{/if}
 			</span>
-			{#if data.trip.vehicle_retired_on}<span class="lab">Retired</span>{/if}
-			{#if !data.trip.vehicle}<span class="lab warn">No vehicle</span>{/if}
+			{#if data.trip.vehicle_retired_on}<Label variant="secondary">Retired</Label>{/if}
+			{#if !data.trip.vehicle}<Label variant="attention">No vehicle</Label>{/if}
 		</div>
 		<div class="box-row line">
 			<span class="what">
@@ -299,7 +300,7 @@
 						</span>
 					{/if}
 				</span>
-				{#if !l.who}<span class="lab warn">Unassigned</span>{/if}
+				{#if !l.who}<Label variant="attention">Unassigned</Label>{/if}
 				<span class="fig">
 					{#if data.offline}
 						<span class="v">{miles(l.miles)}</span>
@@ -361,7 +362,7 @@
 						</span>
 						<span class="sub">{drove(p)}</span>
 					</span>
-					{#if p.paid === null && !p.withheld}<span class="lab warn">No rule</span>{/if}
+					{#if p.paid === null && !p.withheld}<Label variant="attention">No rule</Label>{/if}
 					<span class="fig">
 						<span class="v" class:mut={p.withheld}>{p.withheld ? '—' : money(p.paid)}</span>
 					</span>
@@ -373,11 +374,11 @@
 						<span class="n">{data.trip.owner ?? 'Nobody'}, for the {data.trip.vehicle}</span>
 						<span class="sub">{how}</span>
 					</span>
-					{#if data.trip.paid === null && !data.trip.withheld && data.trip.owner}<span
-							class="lab warn"
+					{#if data.trip.paid === null && !data.trip.withheld && data.trip.owner}<Label
+							variant="attention"
 						>
 							No rule
-						</span>{/if}
+						</Label>{/if}
 					<span class="fig">
 						<span class="v" class:mut={!data.trip.owner || data.trip.withheld}>
 							{data.trip.owner && !data.trip.withheld ? money(data.trip.paid) : '—'}

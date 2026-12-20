@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -955,7 +957,7 @@
 							{d.seconds === null ? 'Time not recorded' : took(d.seconds)}{d.google !== null
 								? ` · Google’s road ${took(d.google * 60)}`
 								: ''}
-							{#if slow(d)}<span class="lab warn">Over twice Google’s</span>{/if}
+							{#if slow(d)}<Label variant="attention">Over twice Google’s</Label>{/if}
 						</span>
 					</div>
 				{/each}
@@ -997,19 +999,19 @@
 					{#if errors.odometer}
 						{@render wrong('odometer')}
 					{:else if odometer}
-						<span class="labs">
+						<LabelGroup as="span" class="labs">
 							{#if odometer.agrees}
-								<span class="lab good">
+								<Label variant="success">
 									{milesOf(String(odometer.read), 'distance')}, as the legs say
-								</span>
+								</Label>
 							{:else}
-								<span class="lab warn">
+								<Label variant="attention">
 									It says {milesOf(String(odometer.read), 'distance')}; the legs come to {driven
 										? milesOf(driven.toString())
 										: 'nothing yet'}
-								</span>
+								</Label>
 							{/if}
-						</span>
+						</LabelGroup>
 					{/if}
 				</div>
 			</section>
@@ -1069,7 +1071,7 @@
 									{/if}
 								</span>
 							</span>
-							{#if theirs && p && p.paid === null}<span class="lab warn">No rule</span>{/if}
+							{#if theirs && p && p.paid === null}<Label variant="attention">No rule</Label>{/if}
 							<span class="fig">
 								<span class="v" class:mut={!theirs}>{theirs ? money(p?.paid ?? null) : '—'}</span>
 							</span>
@@ -1103,11 +1105,11 @@
 								{/if}
 							</span>
 						</span>
-						{#if vehicle.owner && worth && worth.paid === null && !worth.withheld}<span
-								class="lab warn"
+						{#if vehicle.owner && worth && worth.paid === null && !worth.withheld}<Label
+								variant="attention"
 							>
 								No rule
-							</span>{/if}
+							</Label>{/if}
 						<span class="fig">
 							<span class="v" class:mut={!vehicle.owner || worth?.withheld}>
 								{vehicle.owner && !worth?.withheld ? money(worth?.paid ?? null) : '—'}
@@ -1257,11 +1259,6 @@
 	}
 	.mi.give {
 		grid-template-columns: 6rem minmax(0, 1fr);
-	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
 	}
 	.err {
 		margin-top: 8px;

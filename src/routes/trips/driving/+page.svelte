@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -256,7 +257,9 @@
 					{@render time(2 + 2 * i, 'Left', s.departed, d)}
 					{#if s.arrived === undefined}
 						<span class="ahead">
-							{#if next?.what === 'arrive' && next.stop === i}<span class="lab acc">Next</span>{/if}
+							{#if next?.what === 'arrive' && next.stop === i}<Label variant="accent">
+									Next
+								</Label>{/if}
 							<button
 								type="button"
 								class="lk-b"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { count, day, miles, pct } from '#lib/format.ts';
 	import type { PageProps } from './$types';
@@ -43,11 +44,11 @@
 				<span class="sub">{s.address ?? 'No address on file'}</span>
 				<span class="sub">{ask(s)}</span>
 				{#if !s.active}
-					<span class="lab">Closed</span>
+					<Label variant="secondary">Closed</Label>
 				{:else if s.collected && s.rate_pct === null}
-					<span class="lab warn">In no tax area yet</span>
+					<Label variant="attention">In no tax area yet</Label>
 				{:else if s.stale}
-					<span class="lab warn">Rate last confirmed {day(s.confirmed_on)}</span>
+					<Label variant="attention">Rate last confirmed {day(s.confirmed_on)}</Label>
 				{/if}
 			</span>
 			<span class="fig">
@@ -97,7 +98,7 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.lab {
+	.what :global([data-component='Label']) {
 		margin-top: 4px;
 	}
 	.fig {

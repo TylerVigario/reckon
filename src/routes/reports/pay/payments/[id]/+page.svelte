@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Top from '#lib/Top.svelte';
 	import { resolve } from '$app/paths';
 	import { day, dated } from '#lib/format.ts';
@@ -61,7 +62,7 @@
 						{/if}
 						<span class="sub">{i.said}</span>
 					</span>
-					{#if i.corrects_id}<span class="lab acc">Correction</span>{/if}
+					{#if i.corrects_id}<Label variant="accent">Correction</Label>{/if}
 					<span class="v">{money(i.amount)}</span>
 				</div>
 			{/each}
@@ -122,9 +123,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.v {
 		flex: 0 0 auto;

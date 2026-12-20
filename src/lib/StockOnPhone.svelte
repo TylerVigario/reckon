@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import { onMount } from 'svelte';
@@ -203,7 +204,7 @@
 					<span class="n">{waiting.length === 1 ? waiting[0] : `${waiting.length} things`}</span>
 					{#if waiting.length > 1}<span class="sub">{waiting.join(' · ')}</span>{/if}
 				</span>
-				<span class="lab acc">Waiting to send</span>
+				<Label variant="accent">Waiting to send</Label>
 			</div>
 		{/if}
 		{#each receipts.filter((q) => q.refused) as q (q.receipt.client_uuid)}
@@ -398,9 +399,6 @@
 	.acts {
 		display: flex;
 		gap: 8px;
-		flex: 0 0 auto;
-	}
-	.lab {
 		flex: 0 0 auto;
 	}
 </style>

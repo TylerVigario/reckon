@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import { refreshAll } from '$app/navigation';
@@ -92,7 +93,7 @@
 					{[p.email, p.phone].filter(Boolean).join(' · ') || 'No details yet'}
 				</span>
 			</span>
-			{#if p.is_primary}<span class="lab acc">Answers first</span>{/if}
+			{#if p.is_primary}<Label variant="accent">Answers first</Label>{/if}
 			{#if !field}
 				<ActionMenu
 					label="Actions for {p.name}"
@@ -191,9 +192,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	/* Primer's Blankslate, in the box. */
 	.blank {

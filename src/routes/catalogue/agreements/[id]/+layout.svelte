@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import ActionMenu, { type ActionMenuItem } from '#lib/primer/ActionMenu.svelte';
@@ -127,9 +128,11 @@
 <div class="pad">
 	<RecordHead label="This agreement" {tabs}>
 		{#snippet state()}
-			{#if a.ended}<span class="lab">Ended</span>{:else if data.now?.given}<span class="lab good">
+			{#if a.ended}<Label variant="secondary">Ended</Label>{:else if data.now?.given}<Label
+					variant="success"
+				>
 					This {period} given freely
-				</span>{/if}
+				</Label>{/if}
 			<span class="muted">
 				{money(a.price)} a {period}, in advance · {a.ended
 					? `ended ${dated(a.ends_on)}`

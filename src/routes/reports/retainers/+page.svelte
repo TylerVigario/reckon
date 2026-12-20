@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import { allotted, hours, percent, periodSaid } from '#lib/format.ts';
 	import { PERIOD_WORD } from '#lib/agreement-periods.ts';
 	import Top from '#lib/Top.svelte';
@@ -82,16 +84,16 @@
 						</span>
 					{/each}
 					{#if r.retainer.state === 'given' || r.retainer.state === 'uncharged' || r.services.some((m) => m.allotment === 'unlimited')}
-						<span class="labs">
+						<LabelGroup as="span" class="labs">
 							{#if r.services.some((m) => m.allotment === 'unlimited')}
-								<span class="lab acc">Unlimited</span>
+								<Label variant="accent">Unlimited</Label>
 							{/if}
 							{#if r.retainer.state === 'given'}
-								<span class="lab good">Given freely · {money(r.retainer.charge)} a {word}</span>
+								<Label variant="success">Given freely · {money(r.retainer.charge)} a {word}</Label>
 							{:else if r.retainer.state === 'uncharged'}
-								<span class="lab warn">Not charged yet</span>
+								<Label variant="attention">Not charged yet</Label>
 							{/if}
-						</span>
+						</LabelGroup>
 					{/if}
 				</span>
 				<span class="fig">
@@ -167,10 +169,7 @@
 	.sub.warn {
 		color: var(--fgColor-attention);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {

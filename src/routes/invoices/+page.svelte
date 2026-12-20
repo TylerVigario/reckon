@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -151,10 +153,10 @@
 
 	{#if !field && data.totals && data.totals.overdueCount > 0}
 		<div class="state">
-			<span class="lab crit">
+			<Label variant="danger">
 				{money(data.totals.overdue)} overdue on {data.totals.overdueCount}
 				{data.totals.overdueCount === 1 ? 'invoice' : 'invoices'}
-			</span>
+			</Label>
 		</div>
 	{/if}
 
@@ -168,7 +170,9 @@
 					<span class="sub">{named(q.line.draft)}</span>
 					<span class="sub">{l.detail} · {money(l.amount)}</span>
 					{#if !q.refused}
-						<span class="labs"><span class="lab acc">Waiting to send</span></span>
+						<LabelGroup as="span" class="labs">
+							<Label variant="accent">Waiting to send</Label>
+						</LabelGroup>
 						<p class="said">
 							It goes on {q.line.draft.who}’s next draft when it reaches the server.
 						</p>
@@ -251,15 +255,15 @@
 								? `Refused: ${q.refused.detail}`
 								: 'Takes its number when it reaches the server'}
 						</span>
-						<span class="labs">
-							<span class="lab acc">On this phone</span>
+						<LabelGroup as="span" class="labs">
+							<Label variant="accent">On this phone</Label>
 							{#if onPhone[q.draft.client_uuid]}
-								<span class="lab">
+								<Label variant="secondary">
 									{onPhone[q.draft.client_uuid]}
 									{onPhone[q.draft.client_uuid] === 1 ? 'line' : 'lines'}
-								</span>
+								</Label>
 							{/if}
-						</span>
+						</LabelGroup>
 					</span>
 				</a>
 			{/each}
@@ -269,7 +273,9 @@
 						<span class="n">{i.number} · {i.who}</span>
 						<span class="sub">{i.kinds ?? 'no lines yet'}</span>
 						{#if lines(i)}
-							<span class="labs"><span class="lab acc">{lines(i)} on this phone</span></span>
+							<LabelGroup as="span" class="labs">
+								<Label variant="accent">{lines(i)} on this phone</Label>
+							</LabelGroup>
 						{/if}
 					</span>
 					{#if i.gross !== null}<span class="v">{money(i.gross)}</span>{/if}
@@ -287,7 +293,9 @@
 						<span class="n">{i.number} · {i.who}</span>
 						<span class="sub">Sent {day(i.sent_on)}{i.terms ? ` · net ${i.terms}` : ''}</span>
 						{#if i.overdue && i.days_out}
-							<span class="labs"><span class="lab crit">Overdue · {months(i.days_out)}</span></span>
+							<LabelGroup as="span" class="labs">
+								<Label variant="danger">Overdue · {months(i.days_out)}</Label>
+							</LabelGroup>
 						{/if}
 					</span>
 					<span class="fig">
@@ -365,10 +373,7 @@
 	.sub.bad {
 		color: var(--fgColor-danger);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.box :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {
