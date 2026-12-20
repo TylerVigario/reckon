@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import RecordHead from '#lib/RecordHead.svelte';
@@ -146,7 +147,9 @@
 	<div class="pad">
 		<RecordHead label="{c.name}’s record" {tabs}>
 			{#snippet state()}
-				<span class="lab {c.active ? 'good' : ''}">{c.active ? 'Active' : 'Inactive'}</span>
+				<Label variant={c.active ? 'success' : 'secondary'}>
+					{c.active ? 'Active' : 'Inactive'}
+				</Label>
 				{#if owes}<span class="muted">{owes}</span>{/if}
 			{/snippet}
 		</RecordHead>

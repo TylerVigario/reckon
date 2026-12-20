@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import Top from '#lib/Top.svelte';
 	import Detail from '#lib/Detail.svelte';
 	import { parseContactField } from '#lib/contact-fields.ts';
@@ -83,7 +84,7 @@
 					<span class="n">{c.name}</span>
 					{#if c.sites.length}<span class="sub">At {names(c.sites)}</span>{/if}
 				</span>
-				{#if c.bills}<span class="lab">Gets invoices</span>{/if}
+				{#if c.bills}<Label variant="secondary">Gets invoices</Label>{/if}
 			</a>
 		{:else}
 			<p class="box-row muted">No client yet.</p>
@@ -111,8 +112,5 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 </style>

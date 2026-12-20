@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import { dated, day } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
@@ -38,7 +39,9 @@
 							: `From ${dated(ag.starts_on)}: ${ag.covers}`}
 				</span>
 			</span>
-			{#if ag.given}<span class="lab good">Given freely this {PERIOD_WORD[ag.interval]}</span>{/if}
+			{#if ag.given}<Label variant="success">
+					Given freely this {PERIOD_WORD[ag.interval]}
+				</Label>{/if}
 			<span class="fig">
 				<span class="v">{money(ag.price)}</span>
 				<span class="sub">a {PERIOD_WORD[ag.interval]}</span>
@@ -138,9 +141,6 @@
 	.v {
 		font-family: var(--fontStack-monospace);
 		font-weight: 600;
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.tot {
 		background: var(--bgColor-muted);

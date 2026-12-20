@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import IconButton from '#lib/primer/IconButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -236,7 +237,7 @@
 	{#if p.changing}
 		{@const c = p.changing}
 		<span class="change">
-			<span class="lab {c.lapsed ? 'crit' : 'warn'}">{c.lapsed ? 'Expired' : 'Pending'}</span>
+			<Label variant={c.lapsed ? 'danger' : 'attention'}>{c.lapsed ? 'Expired' : 'Pending'}</Label>
 			<span>{c.to}</span>
 		</span>
 		<span class="sub">

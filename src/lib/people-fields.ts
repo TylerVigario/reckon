@@ -30,6 +30,7 @@ import { pickLocale } from './locales.ts';
 import { ACCESS } from './access.ts';
 import { everyWord } from './every-word.ts';
 import type { HourCycle, PaysAs } from './server/db/database.ts';
+import type { LabelVariant } from './primer/label.ts';
 
 /** As the database has them, and PAID_AS_WORDS says them. */
 export const PAYS_AS = everyWord<PaysAs>()(['guaranteed_payment', 'wages', 'fee']);
@@ -121,12 +122,12 @@ export type Changing = {
  * link -- added by hand, or brought in -- is Not invited.
  */
 export const STANDING = {
-	active: { label: 'Active', tone: 'good' },
-	invited: { label: 'Invited', tone: 'warn' },
-	expired: { label: 'Invitation expired', tone: 'crit' },
-	uninvited: { label: 'Not invited', tone: 'warn' },
-	deactivated: { label: 'Deactivated', tone: '' }
-} as const;
+	active: { label: 'Active', variant: 'success' },
+	invited: { label: 'Invited', variant: 'attention' },
+	expired: { label: 'Invitation expired', variant: 'danger' },
+	uninvited: { label: 'Not invited', variant: 'attention' },
+	deactivated: { label: 'Deactivated', variant: 'secondary' }
+} as const satisfies Record<string, { label: string; variant: LabelVariant }>;
 
 export function standing(p: {
 	active: boolean;

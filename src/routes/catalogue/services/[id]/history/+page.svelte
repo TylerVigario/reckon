@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import { clock, dated, datedAt, increment, todayIn } from '#lib/format.ts';
 	import { personalZone } from '#lib/zone.svelte.ts';
 	import UnderlinePanels from '#lib/UnderlinePanels.svelte';
@@ -40,9 +41,9 @@
 
 	const per = (u: string) => (u === 'mile' ? 'a mile' : u === 'hour' ? 'an hour' : 'each');
 	const STATE = {
-		scheduled: { label: 'Scheduled', tone: 'acc' },
-		current: { label: 'In force', tone: 'good' },
-		superseded: { label: 'Superseded', tone: '' }
+		scheduled: { label: 'Scheduled', variant: 'accent' },
+		current: { label: 'In force', variant: 'success' },
+		superseded: { label: 'Superseded', variant: 'secondary' }
 	} as const;
 
 	/** The period a row was, is, or will be in force. */
@@ -87,7 +88,7 @@
 							: ''}
 					</span>
 				</span>
-				{#if st}<span class="lab {st.tone}">{st.label}</span>{/if}
+				{#if st}<Label variant={st.variant}>{st.label}</Label>{/if}
 				<span class="end-fig">
 					<span class="v">{unitPrice(p.rate)}</span>
 					<span class="sub">{per(data.service.unit)}</span>
@@ -116,7 +117,7 @@
 					<span class="n">{r.payee} · {PAYS_FOR[r.pays_for]}</span>
 					<span class="sub">{r.client ?? 'Every client'} · {span(r)}</span>
 				</span>
-				{#if st}<span class="lab {st.tone}">{st.label}</span>{/if}
+				{#if st}<Label variant={st.variant}>{st.label}</Label>{/if}
 				<span class="end-fig">
 					<span class="v" class:muted={r.method === 'nothing'}>{w.v}</span>
 					{#if w.x}<span class="sub">{w.x}</span>{/if}
@@ -216,9 +217,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.end-fig {
 		flex: 0 0 auto;

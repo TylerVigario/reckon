@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
@@ -175,9 +177,9 @@
 			<div class="box-h">
 				<h2 class="box-t" id="bill-h">To bill, oldest first</h2>
 				{#if data.overdue}
-					<span class="lab warn">{data.overdue} past {count(data.alertDays, 'day')}</span>
+					<Label variant="attention">{data.overdue} past {count(data.alertDays, 'day')}</Label>
 				{:else}
-					<span class="lab">Nothing past {count(data.alertDays, 'day')}</span>
+					<Label variant="secondary">Nothing past {count(data.alertDays, 'day')}</Label>
 				{/if}
 			</div>
 			{#each rows as r (r.key)}
@@ -190,9 +192,9 @@
 							<span class="sub">{r.detail}</span>
 							{#if r.state}<span class="sub why">{waits[r.key] ?? r.state}</span>{/if}
 							{#if r.days > data.alertDays}
-								<span class="labs">
-									<span class="lab warn">Past {count(data.alertDays, 'day')}</span>
-								</span>
+								<LabelGroup as="span" class="labs">
+									<Label variant="attention">Past {count(data.alertDays, 'day')}</Label>
+								</LabelGroup>
 							{/if}
 						</span>
 						<span class="fig">
@@ -298,10 +300,7 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {

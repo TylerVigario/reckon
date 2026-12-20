@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import LinkButton from '#lib/primer/LinkButton.svelte';
 	import Button from '#lib/primer/Button.svelte';
 	import Banner from '#lib/primer/Banner.svelte';
@@ -244,7 +245,7 @@
 	<OfflineBanner asOf={data.as_of} {waiting} />
 	<RecordHead label="{m.name}’s record" {tabs}>
 		{#snippet state()}
-			{#if !m.active}<span class="lab warn">Retired</span>{/if}
+			{#if !m.active}<Label variant="attention">Retired</Label>{/if}
 			<span class="muted">
 				{[
 					`${quantity(m.on_hand)} ${m.unit} on hand`,

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
+	import LabelGroup from '#lib/primer/LabelGroup.svelte';
 	import Top from '#lib/Top.svelte';
 	import { day, daysAgo, pct } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
@@ -50,13 +52,13 @@
 					<span class="n">{d.number} · {d.who}</span>
 					{#each lines(d) as l, i (i)}<span class="sub">{l}</span>{/each}
 					{#if d.aged}
-						<span class="labs">
-							<span class="lab warn">
+						<LabelGroup as="span" class="labs">
+							<Label variant="attention">
 								Waiting since {day(d.oldest_worked_on)}{d.days_waiting === null
 									? ''
 									: `, ${daysAgo(d.days_waiting)}`}
-							</span>
-						</span>
+							</Label>
+						</LabelGroup>
 					{/if}
 				</span>
 				<span class="fig">
@@ -107,10 +109,7 @@
 		font-size: 12px;
 		color: var(--fgColor-muted);
 	}
-	.labs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.what :global(.labs) {
 		margin-top: 4px;
 	}
 	.fig {

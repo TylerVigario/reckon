@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Label from '#lib/primer/Label.svelte';
 	import { dated, quantity } from '#lib/format.ts';
 	import { money } from '#lib/money.svelte.ts';
 	import type { PageProps } from './$types';
@@ -41,7 +42,7 @@
 						: ''}
 				</span>
 			</span>
-			{#if !l.receipt_id}<span class="lab acc">Found</span>{/if}
+			{#if !l.receipt_id}<Label variant="accent">Found</Label>{/if}
 			<span class="fig">
 				<span class="v">{quantity(l.qty_remaining)}</span>
 				<span class="sub">{m.unit} left</span>
@@ -77,9 +78,6 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fgColor-muted);
-	}
-	.lab {
-		flex: 0 0 auto;
 	}
 	.fig {
 		flex: 0 0 auto;
