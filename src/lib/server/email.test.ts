@@ -1,4 +1,6 @@
+import nodemailer from 'nodemailer';
 import { describe, expect, it, vi } from 'vitest';
+import { isEmailAddress } from '#lib/field-rules.ts';
 
 vi.mock('$app/env/private', () => ({ SMTP_SECURITY: 'starttls' }));
 vi.mock('./db/index.ts', () => ({ db: {}, pool: {} }));
@@ -94,5 +96,37 @@ describe('this machine', () => {
 describe('a message the relay put off', () => {
 	it('is tried later each time, then hourly', () => {
 		expect([1, 2, 3, 4, 5, 20].map(againAfter)).toEqual([60, 300, 900, 3600, 3600, 3600]);
+	});
+});
+
+describe('an address reckon takes', () => {
+	// Every character a name may hold before the @, and every way the rule lets
+	// a domain be written.
+	const taken = [
+		"!#$%&'*+-/=?^_`{|}~@example.com",
+		'sam.lee+jobs@example.co.uk',
+		'Sam.Lee@Example.COM',
+		'1099@2024.example.com',
+		'a@0x1.example',
+		'sam@xn--80ak6aa92e.xn--p1ai',
+		`${'a'.repeat(64)}@${'b'.repeat(63)}.com`
+	];
+
+	it('is the one mailbox nodemailer sends to, its domain in any case', async () => {
+		const transport = nodemailer.createTransport({ jsonTransport: true });
+		for (const to of taken) {
+			expect(isEmailAddress(to), to).toBe(true);
+			const at = to.lastIndexOf('@');
+			const mailbox = to.slice(0, at + 1) + to.slice(at + 1).toLowerCase();
+			const { envelope, message } = await transport.sendMail({
+				from: 'reckon@example.com',
+				to,
+				replyTo: to,
+				text: 'x'
+			});
+			expect(envelope.to, to).toEqual([mailbox]);
+			const { replyTo } = JSON.parse(String(message)) as { replyTo: unknown };
+			expect(replyTo, to).toEqual([{ address: mailbox, name: '' }]);
+		}
 	});
 });

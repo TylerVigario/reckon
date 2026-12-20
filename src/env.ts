@@ -1,5 +1,6 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 import { building } from '$app/env';
+import { isEmailAddress } from '#lib/field-rules.ts';
 import { readSecretFile } from '#lib/server/secret-file.ts';
 
 /**
@@ -234,7 +235,7 @@ export const variables = defineEnvVars({
 			"The address reckon's email comes from, one the relay may send as: reckon@example.com, say. Needed with SMTP_HOST. It is sent under the business's trading name, and replies go to the business's own email.",
 		schema: (value) => {
 			const from = optional(value);
-			if (from !== undefined && !/^[^\s@<>",]+@[^\s@<>",]+\.[^\s@<>",]+$/.test(from))
+			if (from !== undefined && !isEmailAddress(from))
 				throw new Error(`SMTP_FROM is an address alone, reckon@example.com, not '${from}'.`);
 			return from;
 		}

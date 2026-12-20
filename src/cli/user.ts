@@ -32,6 +32,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import pg from 'pg';
+import { isEmailAddress } from '#lib/field-rules.ts';
 import { mailableLogo } from '#lib/server/email-layout.js';
 import { EMAIL_CHANNEL, NOTICE_SENDS_FOR, passkeysEnded } from '#lib/server/notices.js';
 import { Failed, operands, Usage, type Command } from './command.ts';
@@ -250,7 +251,7 @@ async function add(
 ) {
 	const { q } = people;
 	const [email, name] = [typedEmail.trim().toLowerCase(), typedName.trim()];
-	if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Failed(`${typedEmail} is not an email address.`);
+	if (!isEmailAddress(email)) throw new Failed(`${typedEmail} is not an email address.`);
 	if (!name) throw new Failed('A name is needed.');
 	siteUrl();
 	let role: { id: string; name: string } | null = null;

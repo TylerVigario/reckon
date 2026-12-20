@@ -66,3 +66,27 @@ describe('SITE_URL', () => {
 		expect(() => siteUrl('ftp://reckon.example.com')).toThrow(/must be https/);
 	});
 });
+
+describe('SMTP_FROM', () => {
+	// Kit holds each setting's rule as a Standard Schema, which says why it
+	// refuses a value rather than throwing.
+	const from = (value: string | undefined) =>
+		variables.SMTP_FROM.schema['~standard'].validate(value) as {
+			value?: unknown;
+			issues?: { message: string }[];
+		};
+
+	it('is an address alone', () => {
+		expect(from('reckon@example.com')).toEqual({ value: 'reckon@example.com' });
+		expect(from(undefined)).toEqual({ value: undefined });
+	});
+
+	it('refuses a name with it, two of them, or one no relay sends from', () => {
+		for (const value of [
+			'reckon <reckon@example.com>',
+			'a@example.com,b@example.com',
+			'reckon@example'
+		])
+			expect(from(value).issues?.[0]?.message, value).toMatch(/an address alone/);
+	});
+});

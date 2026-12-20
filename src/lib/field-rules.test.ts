@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+	anEmail,
 	anId,
 	cap,
 	decimal,
 	flag,
+	isEmailAddress,
 	isoDate,
 	money,
 	oneOf,
@@ -170,6 +172,66 @@ describe('phone', () => {
 
 	it('refuses letters in the number itself', () => {
 		expect(phone('916-EAT-FOOD').ok).toBe(false);
+	});
+});
+
+describe('an email address', () => {
+	it('takes the addresses people have', () => {
+		for (const v of [
+			'sam@example.com',
+			'sam.lee+jobs@example.co.uk',
+			"o'brien@example.com",
+			'accounts-payable@sub.example-co.com',
+			'Sam@Example.COM',
+			'1099@2024.example.com',
+			'sam@xn--exmple-cua.com',
+			`${'a'.repeat(64)}@example.com`
+		])
+			expect(isEmailAddress(v), v).toBe(true);
+	});
+
+	it('refuses one a mail program could read as another mailbox', () => {
+		for (const v of [
+			'sam@evil.example @example.com',
+			'victim . attacker@example.com',
+			'victim.(x)attacker@example.com',
+			'evil<victim@example.com>',
+			'<victim@example.com>',
+			'"victim"@example.com',
+			'a,victim@example.com',
+			'a;victim@example.com',
+			'group:victim@example.com;',
+			'victim@example.com(x)',
+			'victim@example.com,'
+		])
+			expect(isEmailAddress(v), v).toBe(false);
+	});
+
+	it('refuses one no mail program sends', () => {
+		for (const v of [
+			'.sam@example.com',
+			'sam.@example.com',
+			'sam..lee@example.com',
+			`${'a'.repeat(65)}@example.com`,
+			'sam@example',
+			'sam@example..com',
+			'sam@-example.com',
+			`sam@${'a'.repeat(64)}.com`,
+			'sam@9.9',
+			'sam@1.2.3.4',
+			'sam@example.0x1f',
+			'josé@example.com',
+			'sam@exämple.com',
+			'sam@',
+			'@example.com',
+			'sam'
+		])
+			expect(isEmailAddress(v), v).toBe(false);
+	});
+
+	it('is lowercased as signing in reads it', () => {
+		expect(anEmail('Sam@Example.COM')).toEqual({ ok: true, value: 'sam@example.com' });
+		expect(anEmail('evil<sam@example.com>').ok).toBe(false);
 	});
 });
 
