@@ -36,6 +36,7 @@ import {
 	cap,
 	decimal,
 	flag,
+	isEmailAddress,
 	no,
 	ok,
 	oneOf,
@@ -80,9 +81,7 @@ export const FIELDS: Record<string, Parse> = {
 	),
 
 	email: optional(
-		cap(254, (v) =>
-			/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? ok(v) : no('That is not an email address.')
-		)
+		cap(254, (v) => (isEmailAddress(v) ? ok(v) : no('That is not an email address.')))
 	),
 	phone: optional(cap(40, phone)),
 	accent_colour: optional(

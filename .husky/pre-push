@@ -2,8 +2,9 @@
 #
 # Reads stdin per the git pre-push protocol: one line per ref, as
 # `<local_ref> <local_sha> <remote_ref> <remote_sha>`. Only refs actually
-# being pushed are checked, deletes are skipped, and main is skipped because
-# the release workflow writes it.
+# being pushed are checked, deletes are skipped, main is skipped because the
+# release workflow writes it, and Dependabot's branches because Dependabot
+# names them.
 #
 # Bypass once with --no-verify. Not as a habit.
 
@@ -18,6 +19,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     *) continue ;;
   esac
   [ "$branch" = "main" ] && continue
+  case "$branch" in
+    dependabot/*) continue ;;
+  esac
 
   if ! echo "$branch" | grep -Eq "$valid"; then
     echo "error: branch name '$branch' does not match the convention." >&2

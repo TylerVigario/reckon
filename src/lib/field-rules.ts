@@ -145,9 +145,36 @@ export const money: Parse = (v) => {
 	return no(`At most ${MONEY_WHOLE} digits before the decimal point.`);
 };
 
-/** An email as signing in reads it: one @, a dot after it, lowercased. */
+const ATEXT = String.raw`[A-Za-z0-9!#$%&'*+/=?^_\x60{|}~-]`;
+const LABEL = String.raw`[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`;
+const TOP_LABEL = String.raw`[A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`;
+const EMAIL_ADDRESS = new RegExp(
+	String.raw`^(?=[^@]{1,64}@)${ATEXT}+(?:\.${ATEXT}+)*@(?:${LABEL}\.)+${TOP_LABEL}$`
+);
+
+/**
+ * An email address alone, in the one form every program that reads it reads
+ * the same way: nodemailer sends to exactly this mailbox, and nothing that
+ * checks it reads another.
+ *
+ * Before the @, RFC 5322's dot-atom (section 3.2.3): letters, digits and
+ * !#$%&'*+/=?^_`{|}~- in runs joined by single dots, at most 64 of them (RFC
+ * 5321 section 4.5.3.1.1). After it, the labels the HTML Standard's
+ * `<input type="email">` takes, at least two, the last starting with a
+ * letter: "the highest-level component label will be alphabetic" (RFC 1123
+ * section 2.1), and a domain ending in a number is read as an IP address.
+ *
+ * Not the comments, quoted strings, angle brackets, groups or spaces RFC 5322
+ * also allows, which the HTML Standard leaves out as "unfamiliar to most
+ * users": with them, a mail program and a person can read one address as two
+ * different mailboxes (nodemailer's GHSA-2rr7-3r8j-j22f and
+ * GHSA-7j7x-qp4q-rwj3).
+ */
+export const isEmailAddress = (v: string) => EMAIL_ADDRESS.test(v);
+
+/** An email as signing in reads it: an address alone, lowercased. */
 export const anEmail: Parse = (v) =>
-	/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+	isEmailAddress(v)
 		? ok(v.toLowerCase())
 		: no('Enter an email address in the correct format, like name@example.com.');
 
