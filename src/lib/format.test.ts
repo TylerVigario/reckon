@@ -440,13 +440,13 @@ describe('workedTimes', () => {
 	it('is the clock where the work was done', () => {
 		expect(
 			workedTimes(NINE_CHICAGO, '2026-10-04T16:40:00Z', 'America/Chicago', 'America/Chicago')
-		).toBe('9:00\u2009–\u200911:40\u202fAM');
+		).toBe('9:00\u2009–\u200911:40 AM');
 	});
 
 	it('names that zone to a reader in another', () => {
 		expect(
 			workedTimes(NINE_CHICAGO, '2026-10-04T16:40:00Z', 'America/Chicago', 'America/Los_Angeles')
-		).toBe('9:00\u2009–\u200911:40\u202fAM, Central Time');
+		).toBe('9:00\u2009–\u200911:40 AM, Central Time');
 	});
 
 	it('says when it ran past midnight, without a date in numbers', () => {

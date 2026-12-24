@@ -820,7 +820,8 @@ is recorded — worked on, issued, due — is the string `2026-09-17` end to end
 same day to everyone. Dates are worked with through Temporal: a browser or a Node
 that has it uses its own, and one that does not gets `temporal-polyfill` first —
 on a phone only where it is missing, kept by the service worker for offline, and
-on the server until Node 26.
+on the server because not every build of Node has it: nodejs.org's Node 26 does,
+and Fedora's is built without it.
 
 **Every figure is written in the reader's locale, from its exact value.**
 `#lib/format` is the one place that writes a date, a time, an amount or a quantity

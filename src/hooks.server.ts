@@ -1,7 +1,8 @@
-// Temporal, before anything that uses it: the server's Node does not have it
-// until Node 26, and the polyfill steps aside for a runtime that does
-// (hooks.client.ts does the same in the browser). Nothing that bin/reckon
-// imports may need it -- that runs under plain Node, without this file.
+// Temporal, before anything that uses it: not every build of Node has it
+// (nodejs.org's Node 26 does, Fedora's is built without it), and the polyfill
+// steps aside for one that does (hooks.client.ts does the same in the
+// browser). Nothing that bin/reckon imports may need it -- that runs under
+// plain Node, without this file.
 import 'temporal-polyfill/global';
 import { redirect, error } from '@sveltejs/kit';
 import {
