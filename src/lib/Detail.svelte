@@ -173,11 +173,9 @@
 	 * by the content security policy, and a colour typed a character at a time
 	 * cannot be a class. One that is not a colour yet is simply not applied.
 	 */
-	function paint(node: HTMLElement, colour: string) {
-		const set = (c: string) => node.style.setProperty('background', c || 'transparent');
-		set(colour);
-		return { update: set };
-	}
+	const paint = (colour: string) => (node: HTMLElement) => {
+		node.style.setProperty('background', colour || 'transparent');
+	};
 	const focus = (node: HTMLElement) => {
 		node.focus();
 		if (node instanceof HTMLInputElement) node.select();
@@ -199,7 +197,7 @@
 						aria-invalid={error ? 'true' : undefined}
 						aria-describedby={about}
 						onkeydown={keys}
-						use:focus
+						{@attach focus}
 					>
 						{#each options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
 					</select>
@@ -217,12 +215,12 @@
 							aria-invalid={error ? 'true' : undefined}
 							aria-describedby={about}
 							onkeydown={keys}
-							use:focus
+							{@attach focus}
 						/>
 					{/snippet}
 					{#if swatch}
 						<span class="grow swatched">
-							<i class="sw" aria-hidden="true" use:paint={draft}></i>{@render field()}
+							<i class="sw" aria-hidden="true" {@attach paint(draft)}></i>{@render field()}
 						</span>
 					{:else}
 						{@render field()}
@@ -252,7 +250,7 @@
 		<span class="kv-l">{label}</span>
 		<span class="kv-v">
 			<span>
-				{#if swatch && value}<i class="sw" aria-hidden="true" use:paint={value}></i>{/if}
+				{#if swatch && value}<i class="sw" aria-hidden="true" {@attach paint(value)}></i>{/if}
 				{#if reads}{reads}{:else}<span class="muted">None</span>{/if}
 				{#if saved}<span class="kv-saved" role="status"><Octicon name="check" />Saved</span>{/if}
 			</span>

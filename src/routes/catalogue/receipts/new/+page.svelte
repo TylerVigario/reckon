@@ -449,8 +449,8 @@
 					{/if}
 				</div>
 				{#each items as it, i (it.key)}
-					{@const shelf = shelfOf(it)}
-					{@const bad = wrongWith(i)}
+					{const shelf = $derived(shelfOf(it))}
+					{const bad = $derived(wrongWith(i))}
 					<div class="box-row line" data-item={i}>
 						<span class="what">
 							<span class="n">{nameOf(it)}</span>
@@ -508,8 +508,8 @@
 	onclose={() => (draft = null)}
 >
 	{#if draft}
-		{@const m = materialOf(draft)}
-		{@const shelf = shelfOf(draft)}
+		{const m = $derived(materialOf(draft))}
+		{const shelf = $derived(shelfOf(draft))}
 		<div class="fc">
 			<label class="fc-l" for="d-item">What</label>
 			<select id="d-item" class="ti" bind:value={draft.materialId}>

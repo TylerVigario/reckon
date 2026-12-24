@@ -328,7 +328,7 @@
 				<h2 class="box-t" id="back-h">Taken off while this phone was offline</h2>
 			</div>
 			{#each putBack as q (q.change.line_id)}
-				{@const gone = q.refused?.conflict}
+				{const gone = $derived(q.refused?.conflict)}
 				<div class="box-row held">
 					<span class="n">{q.change.shown.description}</span>
 					<p class="refusal">
@@ -351,7 +351,7 @@
 		<section class="box" aria-labelledby="kept-h">
 			<div class="box-h"><h2 class="box-t" id="kept-h">Not added</h2></div>
 			{#each kept as q (q.line.client_uuid)}
-				{@const l = q.line.shown}
+				{const l = $derived(q.line.shown)}
 				<div class="box-row held">
 					<span class="n">{l.description}</span>
 					<span class="sub">{l.detail} · {money(l.amount)}</span>
@@ -431,7 +431,7 @@
 					</span>
 				</a>
 			{:else if BY_HAND.includes(l.kind)}
-				{@const c = changeOf.get(l.id)}
+				{const c = $derived(changeOf.get(l.id))}
 				<!-- Added by hand: its own screen has its receipt, what it billed,
 				     its history, and -- on a draft -- changing it or taking it off. -->
 				<a
@@ -485,7 +485,7 @@
 		{/each}
 
 		{#each pending as q (q.line.client_uuid)}
-			{@const l = q.line.shown}
+			{const l = $derived(q.line.shown)}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">{l.description}</span>
@@ -596,7 +596,7 @@
 							{day(n.issued_on)}{n.voided_on ? ` · voided ${day(n.voided_on)}` : ''}
 						</span>
 					</span>
-					<span class="v" class:muted={n.voided_on}>{money(n.total)}</span>
+					<span class={['v', { muted: n.voided_on }]}>{money(n.total)}</span>
 				</a>
 			{:else}
 				<p class="box-row muted">None written against it.</p>

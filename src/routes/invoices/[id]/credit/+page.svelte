@@ -136,7 +136,7 @@
 				<Label variant="secondary">Sent {day(i.issued_on)}</Label>
 			</div>
 			{#each shown as l (l.id)}
-				{@const key = creditOn(l.id)}
+				{const key = $derived(creditOn(l.id))}
 				<div class="box-row place">
 					<label class="what" for="c-{l.id}">
 						<span class="n">{l.description}</span>

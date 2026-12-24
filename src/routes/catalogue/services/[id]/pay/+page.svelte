@@ -64,7 +64,7 @@
 		</Button>
 	</div>
 	{#each data.rules as r (r.id)}
-		{@const w = paysWhat(r, { money, unitPrice })}
+		{const w = $derived(paysWhat(r, { money, unitPrice }))}
 		<div class="box-row line">
 			<span class="what">
 				<span class="n">{r.payee} · {PAYS_FOR[r.pays_for]}</span>
@@ -106,7 +106,7 @@
 						<tr>
 							<td>{h.crew === 'team' ? 'The team' : h.who}</td>
 							<td>{money(h.billed)}</td>
-							<td class:muted={h.unpaid}>{h.unpaid ? 'no rule' : money(h.paid)}</td>
+							<td class={{ muted: h.unpaid }}>{h.unpaid ? 'no rule' : money(h.paid)}</td>
 							<td class="kept">{money(h.kept)}</td>
 						</tr>
 					{/each}

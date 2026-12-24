@@ -263,7 +263,7 @@
 					</span>
 				</li>
 				{#each data.stops as s (s.seq)}
-					{@const who = forWhom(s)}
+					{const who = $derived(forWhom(s))}
 					<li class="tl-i">
 						<span class="tl-b" aria-hidden="true"></span>
 						<span class="tl-m">
@@ -305,7 +305,7 @@
 					{#if data.offline}
 						<span class="v">{miles(l.miles)}</span>
 					{:else}
-						<span class="v" class:mut={!l.who}>
+						<span class={['v', { mut: !l.who }]}>
 							{l.who
 								? money(
 										l.value === null || (l.seconds !== null && l.timeValue === null)
@@ -364,7 +364,7 @@
 					</span>
 					{#if p.paid === null && !p.withheld}<Label variant="attention">No rule</Label>{/if}
 					<span class="fig">
-						<span class="v" class:mut={p.withheld}>{p.withheld ? '—' : money(p.paid)}</span>
+						<span class={['v', { mut: p.withheld }]}>{p.withheld ? '—' : money(p.paid)}</span>
 					</span>
 				</div>
 			{/each}
@@ -380,7 +380,7 @@
 							No rule
 						</Label>{/if}
 					<span class="fig">
-						<span class="v" class:mut={!data.trip.owner || data.trip.withheld}>
+						<span class={['v', { mut: !data.trip.owner || data.trip.withheld }]}>
 							{data.trip.owner && !data.trip.withheld ? money(data.trip.paid) : '—'}
 						</span>
 					</span>

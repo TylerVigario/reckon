@@ -116,13 +116,13 @@
 					: 'Nothing running'}
 			</span>
 		</span>
-		<span class="fig"><span class="v" class:mut={!live}>{live ? clock(live) : '—'}</span></span>
+		<span class="fig"><span class={['v', { mut: !live }]}>{live ? clock(live) : '—'}</span></span>
 	</a>
 {/snippet}
 
 <div class="pad">
 	{#if data.mine}
-		{@const m = data.mine}
+		{const m = $derived(data.mine)}
 		<!-- Someone with Field, or anyone with no signal: their own day, and
 		     nothing of the business's figures. -->
 		<section class="box" aria-label="At a glance">
@@ -305,7 +305,7 @@
 				<a class="lk" href={resolve('/invoices/ready')}>Drafts</a>
 			</div>
 			{#each AGES as b (b.key)}
-				{@const row = byBucket[b.key]}
+				{const row = $derived(byBucket[b.key])}
 				<div class="box-row line">
 					<span class="what">
 						<span class="n">{dayRange(b.from, b.to)}</span>

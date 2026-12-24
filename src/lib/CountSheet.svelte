@@ -147,15 +147,15 @@
 </script>
 
 {#snippet sheetRow(m: Row)}
-	{@const line = lineOf(m)}
-	{@const refused = heldOf.get(m.id)?.refused}
-	{@const moves = line && !Decimal.from(line.on_hand).eq(m.on_hand)}
+	{const line = $derived(lineOf(m))}
+	{const refused = $derived(heldOf.get(m.id)?.refused)}
+	{const moves = $derived(line && !Decimal.from(line.on_hand).eq(m.on_hand))}
 	<div class="box-row cl">
 		<span class="what">
 			<label class="n" for="c-{m.id}">{m.name}</label>
 			<span class="sub">
 				{#if line}
-					{@const d = found(line)}
+					{const d = $derived(found(line))}
 					{d.isZero()
 						? 'Matches'
 						: `${d.lt(0) ? '−' : '+'}${quantity((d.lt(0) ? d.neg() : d).toString())} ${m.unit}`}

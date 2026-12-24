@@ -137,7 +137,7 @@
 		<section class="box" aria-labelledby="lines-h">
 			<div class="box-h"><h2 class="box-t" id="lines-h">Lines</h2></div>
 			{#each lines as q (q.line.client_uuid)}
-				{@const l = q.line.shown}
+				{const l = $derived(q.line.shown)}
 				<div class="box-row line">
 					<span class="what">
 						<span class="n">{l.description}</span>

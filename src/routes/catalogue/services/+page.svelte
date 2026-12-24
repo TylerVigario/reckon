@@ -107,8 +107,8 @@
 					<span class="count">{group.list.length}</span>
 				</div>
 				{#each group.list as s (s.id)}
-					{@const p = priceOf(s)}
-					{@const said = s.active ? notes(s) : []}
+					{const p = $derived(priceOf(s))}
+					{const said = $derived(s.active ? notes(s) : [])}
 					<a class="box-row" href={resolve('/catalogue/services/[id]', { id: s.id })}>
 						<span class="what">
 							<span class="n">{s.name}</span>
@@ -127,7 +127,7 @@
 							<Label variant="attention">Not priced</Label>
 						{/if}
 						<span class="fig">
-							<span class="v" class:muted={!p}>{p ? unitPrice(p.rate) : '—'}</span>
+							<span class={['v', { muted: !p }]}>{p ? unitPrice(p.rate) : '—'}</span>
 							{#if p}<span class="sub">{per(s.unit)}</span>{/if}
 						</span>
 					</a>

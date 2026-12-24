@@ -61,7 +61,7 @@
 			<span class="sub">charged · paid out</span>
 		</div>
 		{#each data.rows as r (r.agreement_id)}
-			{@const word = PERIOD_WORD[r.interval]}
+			{const word = $derived(PERIOD_WORD[r.interval])}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">{r.client} · {r.site ?? 'the whole client'}</span>
@@ -73,7 +73,7 @@
 					{/each}
 					{#each r.responders as who (who.person)}
 						<!-- Pay not known says why: a rule to add, or the period to charge. -->
-						<span class="sub" class:warn={who.waits_on === 'rule'}>
+						<span class={['sub', { warn: who.waits_on === 'rule' }]}>
 							{who.person} · {hours(who.hours, 'allotted')}, {percent(who.share)} of the covered time
 							·
 							{who.waits_on === 'rule'
@@ -97,8 +97,8 @@
 					{/if}
 				</span>
 				<span class="fig">
-					<span class="v" class:muted={Number(r.charged) === 0}>{money(r.charged)}</span>
-					<span class="sub" class:warn={r.waits_on === 'rule'}>
+					<span class={['v', { muted: Number(r.charged) === 0 }]}>{money(r.charged)}</span>
+					<span class={['sub', { warn: r.waits_on === 'rule' }]}>
 						{#if r.waits_on === 'rule'}
 							no rule pays some
 						{:else if r.paid === null}
@@ -124,7 +124,7 @@
 					<span class="n">Retainers</span>
 					<!-- Why what is kept is not known, as Pay's total says it: beside the name. -->
 					{#if data.kept === null}
-						<span class="sub" class:warn={data.waits_on === 'rule'}>
+						<span class={['sub', { warn: data.waits_on === 'rule' }]}>
 							{data.waits_on === 'rule'
 								? 'No rule pays some of it, so what is kept is not known'
 								: 'Some pay waits on a period being charged, so what is kept is not known yet'}

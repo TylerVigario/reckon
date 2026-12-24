@@ -214,7 +214,7 @@
 				</a>
 			{/if}
 			{#each s.periods as p (p.start + p.end)}
-				{@const o = owing(p)}
+				{const o = $derived(owing(p))}
 				<div class="box-row line period">
 					<span class="what">
 						<span class="n">{periodSaid(p)}</span>

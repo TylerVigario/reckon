@@ -40,7 +40,7 @@
 				{#if c.open}
 					<Label variant="accent">Open</Label>
 				{:else}
-					<span class="v" class:off={Number(c.net) < 0}>{money(c.net)}</span>
+					<span class={['v', { off: Number(c.net) < 0 }]}>{money(c.net)}</span>
 				{/if}
 			</a>
 		{:else}

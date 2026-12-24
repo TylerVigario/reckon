@@ -95,13 +95,13 @@
 			<span class="fig"><span class="v">{money(n.left)}</span></span>
 		</a>
 	{/each}
-	<div class="box-row" class:tot={data.credits.length + data.notesLeft.length > 0}>
+	<div class={['box-row', { tot: data.credits.length + data.notesLeft.length > 0 }]}>
 		<span class="what">
 			<span class="n">Unapplied credit</span>
 			<span class="sub">Goes on their next invoice as it’s sent</span>
 		</span>
 		<span class="fig">
-			<span class="v" class:muted={Number(data.credit) === 0}>{money(data.credit)}</span>
+			<span class={['v', { muted: Number(data.credit) === 0 }]}>{money(data.credit)}</span>
 		</span>
 	</div>
 </section>

@@ -70,7 +70,7 @@
 		<span class="count">{data.periods.length}</span>
 	</div>
 	{#each data.periods as p (p.id)}
-		{@const said = periodSaid({ start: p.periodStart, end: p.periodEnd })}
+		{const said = $derived(periodSaid({ start: p.periodStart, end: p.periodEnd }))}
 		<div class="box-row charge">
 			<div class="line">
 				<span class="what">
@@ -90,7 +90,7 @@
 					</span>
 				</span>
 				{#if p.given}<Label variant="success">Given</Label>{/if}
-				<span class="v" class:muted={p.given}>{money(p.amount)}</span>
+				<span class={['v', { muted: p.given }]}>{money(p.amount)}</span>
 			</div>
 			{#if !p.line?.sent}
 				<div class="acts">

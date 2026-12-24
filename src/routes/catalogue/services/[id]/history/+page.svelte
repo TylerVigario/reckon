@@ -78,8 +78,8 @@
 			<span class="count">{data.prices.length}</span>
 		</div>
 		{#each data.prices as p (p.id)}
-			{@const st = STATE[p.state]}
-			<div class="box-row line" class:past={p.state === 'superseded'}>
+			{const st = $derived(STATE[p.state])}
+			<div class={['box-row line', { past: p.state === 'superseded' }]}>
 				<span class="what">
 					<span class="n">{p.client ?? 'Every client'}</span>
 					<span class="sub">
@@ -110,16 +110,16 @@
 			<span class="count">{data.rules.length}</span>
 		</div>
 		{#each data.rules as r (r.id)}
-			{@const w = paysWhat(r, { money, unitPrice })}
-			{@const st = STATE[r.state]}
-			<div class="box-row line" class:past={r.state === 'superseded'}>
+			{const w = $derived(paysWhat(r, { money, unitPrice }))}
+			{const st = $derived(STATE[r.state])}
+			<div class={['box-row line', { past: r.state === 'superseded' }]}>
 				<span class="what">
 					<span class="n">{r.payee} · {PAYS_FOR[r.pays_for]}</span>
 					<span class="sub">{r.client ?? 'Every client'} · {span(r)}</span>
 				</span>
 				{#if st}<Label variant={st.variant}>{st.label}</Label>{/if}
 				<span class="end-fig">
-					<span class="v" class:muted={r.method === 'nothing'}>{w.v}</span>
+					<span class={['v', { muted: r.method === 'nothing' }]}>{w.v}</span>
 					{#if w.x}<span class="sub">{w.x}</span>{/if}
 				</span>
 			</div>

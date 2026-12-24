@@ -195,7 +195,7 @@
 	<fieldset class="fc">
 		<legend class="fc-l">How</legend>
 		{#each HOW as h (h.v)}
-			<label class="rad" class:off={!allowed(h.v)}>
+			<label class={['rad', { off: !allowed(h.v) }]}>
 				<input type="radio" name="r-how" value={h.v} bind:group={method} disabled={!allowed(h.v)} />
 				<span><span class="rad-t">{h.l}</span><span class="rad-c">{h.c}</span></span>
 			</label>

@@ -149,7 +149,9 @@
 			</LabelGroup>
 		{/if}
 	</span>
-	<span class="v" class:muted={i.amount === null}>{i.amount === null ? '—' : money(i.amount)}</span>
+	<span class={['v', { muted: i.amount === null }]}>
+		{i.amount === null ? '—' : money(i.amount)}
+	</span>
 {/snippet}
 
 {#each groups as as (as)}
@@ -159,7 +161,7 @@
 			{#if headingSub(as)}<span class="sub">{headingSub(as)}</span>{/if}
 		</div>
 		{#each data.items.filter((i) => i.paidAs === as) as i (i.kind + i.id)}
-			{@const key = `${i.kind}:${i.id}`}
+			{const key = $derived(`${i.kind}:${i.id}`)}
 			{#if field || !payable(i)}
 				<div class="box-row line">{@render item(i)}</div>
 			{:else}

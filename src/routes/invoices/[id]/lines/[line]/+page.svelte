@@ -411,7 +411,9 @@
 	{/if}
 
 	{#if l.receipt_type}
-		{@const href = resolve('/invoices/[id]/lines/[line]/receipt', { id: l.invoice_id, line: l.id })}
+		{const href = $derived(
+			resolve('/invoices/[id]/lines/[line]/receipt', { id: l.invoice_id, line: l.id })
+		)}
 		<section class="box" aria-labelledby="receipt-h">
 			<div class="box-h"><h2 class="box-t" id="receipt-h">Receipt</h2></div>
 			<div class="box-row receipt">

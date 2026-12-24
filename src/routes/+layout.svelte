@@ -285,7 +285,7 @@
 			<nav aria-label="Sections">
 				<ul class="navlist">
 					{#each railShown as r (r.href)}
-						{@const n = r.count()}
+						{const n = $derived(r.count())}
 						<li>
 							<a
 								href={resolve(r.href)}

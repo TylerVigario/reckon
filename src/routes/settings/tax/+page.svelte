@@ -137,7 +137,7 @@
 
 <div class="pad">
 	{#each data.registrations as r (r.state)}
-		{@const endpoint = `/api/settings/tax/${r.state}`}
+		{const endpoint = $derived(`/api/settings/tax/${r.state}`)}
 		<section class="box" aria-labelledby="reg-{r.state}-h">
 			<div class="box-h">
 				<h2 class="box-t" id="reg-{r.state}-h">{stateName(r.state)}</h2>
@@ -263,7 +263,7 @@
 							until it is said.
 						</p>
 						{#each data.kinds as k (k.id)}
-							{@const e = wrong[`taxed.${k.id}`]}
+							{const e = $derived(wrong[`taxed.${k.id}`])}
 							<div class="answer">
 								<label class="fc-l" for="ans-{k.id}">
 									{k.name}{#if !k.active}<span class="kv-s"> · retired</span>{/if}

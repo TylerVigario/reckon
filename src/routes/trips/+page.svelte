@@ -150,7 +150,7 @@
 				<span class="count">{onPhone.length}</span>
 			</div>
 			{#each onPhone as q (q.trip.key)}
-				<div class="box-row line" class:held={q.refused}>
+				<div class={['box-row line', { held: q.refused }]}>
 					<span class="what">
 						<span class="n">{q.trip.shown.label || 'A trip'}</span>
 						<span class="sub">{shown(q)}</span>

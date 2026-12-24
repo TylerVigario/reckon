@@ -164,7 +164,7 @@
 		<section class="box" aria-labelledby="kept-h">
 			<div class="box-h"><h2 class="box-t" id="kept-h">Not added</h2></div>
 			{#each strayLines as q (q.line.client_uuid)}
-				{@const l = q.line.shown}
+				{const l = $derived(q.line.shown)}
 				<div class="box-row held">
 					<span class="n">{l.description}</span>
 					<span class="sub">{named(q.line.draft)}</span>
@@ -208,7 +208,7 @@
 				</div>
 			{/each}
 			{#each strayChanges as q (q.change.line_id)}
-				{@const gone = q.refused?.conflict}
+				{const gone = $derived(q.refused?.conflict)}
 				<div class="box-row held">
 					<span class="n">{q.change.shown.description}</span>
 					<span class="sub">{named(q.change.draft)}</span>
@@ -250,7 +250,7 @@
 				>
 					<span class="what">
 						<span class="n">New draft · {q.draft.who}</span>
-						<span class="sub" class:bad={q.refused}>
+						<span class={['sub', { bad: q.refused }]}>
 							{q.refused
 								? `Refused: ${q.refused.detail}`
 								: 'Takes its number when it reaches the server'}

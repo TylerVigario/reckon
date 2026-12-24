@@ -319,7 +319,7 @@
 						New link sent at {at(p.waiting.sent_at)} · works until {at(p.waiting.until)}
 					</span>
 				{:else if p.active && !p.has_passkey}
-					{@const lapsed = p.waiting?.purpose === 'reset'}
+					{const lapsed = $derived(p.waiting?.purpose === 'reset')}
 					<span class="muted">
 						{lapsed
 							? 'Has no passkey: their new link lapsed unused'
