@@ -1,18 +1,25 @@
 name: Setup CI environment
 description: >-
-  Install Node at the version .nvmrc pins, cache npm, and install the
-  dependencies.
+  Install Node, cache npm, and install the dependencies. Node is the version
+  .nvmrc pins, unless the job is one that runs on each Node reckon supports
+  and names its own.
 
   The caller runs actions/checkout first: a local-path action reference needs
   this file already on disk.
+
+inputs:
+  node-version:
+    description: Another Node than the one .nvmrc pins.
+    default: ''
 
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
-        # .nvmrc IS the pin. An input here would be a second place to drift.
-        node-version-file: .nvmrc
+        # .nvmrc IS the pin, and given both, setup-node warns.
+        node-version: ${{ inputs.node-version }}
+        node-version-file: ${{ inputs.node-version == '' && '.nvmrc' || '' }}
 
     - name: Compute npm cache key
       # Hashes the manifest's dependency fields rather than the lockfile: a
@@ -22,7 +29,7 @@ runs:
       id: cache-key
       shell: bash
       run: |
-        NODE_MAJOR=$(sed -E 's/^[^0-9]*([0-9]+).*/\1/' .nvmrc)
+        NODE_MAJOR=$(node -p 'process.versions.node.split(".")[0]')
         HASH=$(jq -S '{dependencies,devDependencies}' package.json \
           | sha256sum | cut -c1-16)
         echo "key=npm-${{ runner.os }}-node${NODE_MAJOR}-${HASH}" >> "$GITHUB_OUTPUT"

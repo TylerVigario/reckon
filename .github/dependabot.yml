@@ -11,8 +11,9 @@
 # Three majors are refused here rather than one pull request at a time,
 # because each waits on something outside this repository:
 #
-# - @types/node describes the Node the host runs, which .nvmrc pins. It moves
-#   with .nvmrc when the host moves to Node 26 (#13), never ahead of it.
+# - @types/node describes the oldest Node reckon runs on, so the typecheck
+#   refuses what that one lacks. It moves when Node stops supporting that line
+#   and package.json's engines drops it, never ahead of it.
 # - typescript 7 ships its compiler without the API that svelte-check,
 #   typescript-eslint and SvelteKit are built on, and none of the three
 #   accepts it yet (#88). This comes off when they do.

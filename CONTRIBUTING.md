@@ -124,9 +124,14 @@ and will not start while a migration is waiting: after pulling one, or
 writing your own, `bin/reckon migrate` applies it. `bin/reckon --help` says
 what else it does.
 
-Node is pinned in [`.nvmrc`](.nvmrc). Postgres 18 or newer — every id defaults
-to `uuidv7()`, which does not predate it. CI runs 18, which is what the guards
-are proved against.
+Node is pinned in [`.nvmrc`](.nvmrc) for working on reckon and building it.
+reckon itself runs on every line [Node still supports](https://nodejs.org/en/about/previous-releases),
+as `engines` in `package.json` lists them, and CI runs the unit tests and the
+behaviour checks on each. `@types/node` is the oldest one's, so the typecheck
+refuses what that one lacks.
+
+Postgres 18 or newer — every id defaults to `uuidv7()`, which does not predate
+it. CI runs 18, which is what the guards are proved against.
 
 ## Before you open a pull request
 

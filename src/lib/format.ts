@@ -288,7 +288,7 @@ export function elapsed(seconds: number, withSeconds = true): string {
 				})
 		).format(withSeconds ? { hours: h, minutes: m, seconds: s % 60 } : { hours: h, minutes: m });
 	}
-	// A browser too old for DurationFormat still has a clock to show.
+	// A browser too old for DurationFormat, or Node 22, still has a clock to show.
 	const two = (n: number) => String(n).padStart(2, '0');
 	return withSeconds ? `${h}:${two(m)}:${two(s % 60)}` : `${h}:${two(m)}`;
 }
@@ -298,14 +298,14 @@ export function took(seconds: number): string {
 	const minutes = Math.round(Math.max(0, seconds) / 60);
 	const h = Math.floor(minutes / 60);
 	const m = minutes % 60;
-	if ('DurationFormat' in Intl) {
-		const locale = localeOf();
-		return once(
-			`took ${locale}`,
-			() => new Intl.DurationFormat(locale, { style: 'short', minutesDisplay: 'always' })
-		).format(h ? { hours: h, minutes: m } : { minutes: m });
-	}
-	return h ? `${h} hr, ${m} min` : `${m} min`;
+	const said = (n: number, unit: 'hour' | 'minute') =>
+		numbers({ style: 'unit', unit, unitDisplay: 'short' }).format(n);
+	// What Intl.DurationFormat writes, made as it makes it: Node 22 lacks it.
+	const locale = localeOf();
+	return once(
+		`took ${locale}`,
+		() => new Intl.ListFormat(locale, { style: 'short', type: 'unit' })
+	).format(h ? [said(h, 'hour'), said(m, 'minute')] : [said(m, 'minute')]);
 }
 
 /**
