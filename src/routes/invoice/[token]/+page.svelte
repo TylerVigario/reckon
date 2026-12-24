@@ -47,7 +47,7 @@
 			description="Nothing is owed on it."
 		/>
 	{:else}
-		{@const b = data.totals}
+		{const b = $derived(data.totals)}
 		<section class="box" aria-label="What it is for">
 			{#each data.lines as l, k (k)}
 				<div class="box-row line">
@@ -91,7 +91,7 @@
 			{/if}
 			<div class="box-row line tot">
 				<span class="what"><span class="n">{owes ? 'Balance due' : 'Paid in full'}</span></span>
-				<span class="v" class:good={!owes}>{money(b.owed)}</span>
+				<span class={['v', { good: !owes }]}>{money(b.owed)}</span>
 			</div>
 		</section>
 
@@ -103,7 +103,7 @@
 							<span class="n">Credit note {c.number}</span>
 							<span class="sub">{dated(c.issued_on)}{c.voided ? ' · voided' : ''}</span>
 						</span>
-						<span class="v" class:muted={c.voided}>{money(c.total)}</span>
+						<span class={['v', { muted: c.voided }]}>{money(c.total)}</span>
 					</a>
 				{/each}
 			</section>

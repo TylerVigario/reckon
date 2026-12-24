@@ -95,7 +95,7 @@
 </script>
 
 {#snippet row(m: (typeof data.materials)[number])}
-	{@const out = m.active && Number(m.on_hand) <= 0}
+	{const out = $derived(m.active && Number(m.on_hand) <= 0)}
 	<a class="box-row" href={resolve('/catalogue/materials/[id]', { id: m.id })}>
 		<span class="what">
 			<span class="n">{m.name}</span>
@@ -140,7 +140,7 @@
 	<StockOnPhone today={data.today} kinds={data.kinds} />
 
 	{#if data.open}
-		{@const open = data.open}
+		{const open = $derived(data.open)}
 		<Banner title="A count is open">
 			{#snippet description()}
 				{open.counted} counted so far.

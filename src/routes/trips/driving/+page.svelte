@@ -235,7 +235,7 @@
 {/snippet}
 
 {#snippet timeline(d: Driving)}
-	{@const last = momentsOf(d).length - 1}
+	{const last = $derived(momentsOf(d).length - 1)}
 	<ol class="tl" aria-label="Where, in order">
 		<li class="tl-i">
 			<span class="tl-b" aria-hidden="true"></span>

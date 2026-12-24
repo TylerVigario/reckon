@@ -775,7 +775,7 @@
 									</span>
 								{/if}
 								{#if st.visits.length === 2}
-									{@const second = st.visits[1]}
+									{const second = $derived(st.visits[1])}
 									<fieldset class="fc asked">
 										<legend class="fc-l">Did both ask before it left?</legend>
 										<label class="rad">
@@ -909,10 +909,10 @@
 			<section class="box" aria-labelledby="legs-h">
 				<div class="box-h"><h2 class="box-t" id="legs-h">Legs, to whoever caused them</h2></div>
 				{#each drives as d, i (d.key + i)}
-					{@const w = toWhom(i)}
-					{@const billed = billedFor(i)}
-					{@const free = freeFor(i)}
-					{@const bad = !!errors.miles && !milesOk(d.miles)}
+					{const w = $derived(toWhom(i))}
+					{const billed = $derived(billedFor(i))}
+					{const free = $derived(freeFor(i))}
+					{const bad = $derived(!!errors.miles && !milesOk(d.miles))}
 					<div class="box-row leg">
 						<span class="line">
 							<span class="what">
@@ -923,10 +923,10 @@
 									</span>{/if}
 							</span>
 							<span class="fig">
-								<span class="v" class:mut={billed === null}>{money(billed)}</span>
+								<span class={['v', { mut: billed === null }]}>{money(billed)}</span>
 							</span>
 						</span>
-						<span class="mi" class:give={clients.length > 0}>
+						<span class={['mi', { give: clients.length > 0 }]}>
 							<input
 								class="ti"
 								inputmode="decimal"
@@ -1050,8 +1050,8 @@
 						<span class="fig"><span class="v">{money(worth?.time?.billed ?? null)}</span></span>
 					</div>
 					{#each [driver, ...riders] as id, k (id)}
-						{@const p = worth?.time?.people[k]?.id === id ? worth.time.people[k] : null}
-						{@const theirs = !data.field || id === data.me}
+						{const p = $derived(worth?.time?.people[k]?.id === id ? worth.time.people[k] : null)}
+						{const theirs = $derived(!data.field || id === data.me)}
 						<div class="box-row line">
 							<span class="what">
 								<span class="n">
@@ -1061,7 +1061,7 @@
 									{#if !theirs}
 										What it pays them is theirs to see
 									{:else if p?.rule}
-										{@const r = paysWhat(p.rule, { money, unitPrice })}
+										{const r = $derived(paysWhat(p.rule, { money, unitPrice }))}
 										{r.v}
 										{r.x}
 									{:else if p && p.paid === null}
@@ -1073,7 +1073,7 @@
 							</span>
 							{#if theirs && p && p.paid === null}<Label variant="attention">No rule</Label>{/if}
 							<span class="fig">
-								<span class="v" class:mut={!theirs}>{theirs ? money(p?.paid ?? null) : '—'}</span>
+								<span class={['v', { mut: !theirs }]}>{theirs ? money(p?.paid ?? null) : '—'}</span>
 							</span>
 						</div>
 					{/each}
@@ -1095,7 +1095,7 @@
 								{:else if worth?.withheld}
 									What it pays them is theirs to see
 								{:else if worth?.rule}
-									{@const r = paysWhat(worth.rule, { money, unitPrice })}
+									{const r = $derived(paysWhat(worth.rule, { money, unitPrice }))}
 									{r.v}
 									{r.x}, each leg
 								{:else if worth && worth.paid === null}
@@ -1111,7 +1111,7 @@
 								No rule
 							</Label>{/if}
 						<span class="fig">
-							<span class="v" class:mut={!vehicle.owner || worth?.withheld}>
+							<span class={['v', { mut: !vehicle.owner || worth?.withheld }]}>
 								{vehicle.owner && !worth?.withheld ? money(worth?.paid ?? null) : '—'}
 							</span>
 						</span>

@@ -93,7 +93,7 @@
 					<legend class="fc-l">Taxed where the business collects</legend>
 					<p class="fc-c">From each state’s own rules. Nothing is assumed.</p>
 					{#each data.states as s (s)}
-						{@const e = show(`taxed.${s}`)}
+						{const e = $derived(show(`taxed.${s}`))}
 						<div class="fc">
 							<label class="fc-l" for="k-{s}">{stateName(s)}</label>
 							<select

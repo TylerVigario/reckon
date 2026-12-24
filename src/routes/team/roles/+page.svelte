@@ -215,7 +215,7 @@
 					{:else}
 						<tr>
 							<td data-label="Role" class="name">{r.name}</td>
-							<td data-label="Paid as" class:muted={!r.pays_as}>{heading(r.pays_as)}</td>
+							<td data-label="Paid as" class={{ muted: !r.pays_as }}>{heading(r.pays_as)}</td>
 							<td data-label="Held by" class="muted">{people(r.holders)}</td>
 							<td class="act">
 								{#if editing === null}

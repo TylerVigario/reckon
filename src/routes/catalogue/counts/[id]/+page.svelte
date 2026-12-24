@@ -154,8 +154,8 @@
 				<span class="count">{data.lines.length}</span>
 			</div>
 			{#each counted as m (m.id)}
-				{@const line = lineOf.get(m.id)!}
-				{@const a = adjustedOf.get(m.id)}
+				{const line = $derived(lineOf.get(m.id)!)}
+				{const a = $derived(adjustedOf.get(m.id))}
 				<div class="box-row done">
 					<span class="what">
 						<span class="n">{m.name}</span>
@@ -167,7 +167,7 @@
 					</span>
 					<span class="fig">
 						{#if a}
-							<span class="v" class:off={a.way === 'off'}>
+							<span class={['v', { off: a.way === 'off' }]}>
 								{a.way === 'off' ? '−' : '+'}{quantity(a.qty)}
 								{m.unit}
 							</span>

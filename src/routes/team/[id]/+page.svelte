@@ -235,7 +235,7 @@
 
 {#snippet changeWaiting()}
 	{#if p.changing}
-		{@const c = p.changing}
+		{const c = $derived(p.changing)}
 		<span class="change">
 			<Label variant={c.lapsed ? 'danger' : 'attention'}>{c.lapsed ? 'Expired' : 'Pending'}</Label>
 			<span>{c.to}</span>
@@ -285,7 +285,7 @@
 						aria-invalid={error ? 'true' : undefined}
 						aria-describedby={error || caption ? `about-${key}` : undefined}
 						onkeydown={keys}
-						use:focus
+						{@attach focus}
 					/>
 					<Button
 						type="button"

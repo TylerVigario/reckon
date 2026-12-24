@@ -243,8 +243,8 @@
 				<span class="count">{notSaved.length + stuck.length}</span>
 			</div>
 			{#each stuck as q (q.change.entry_id)}
-				{@const s = q.change.shown}
-				{@const c = q.refused?.conflict}
+				{const s = $derived(q.change.shown)}
+				{const c = $derived(q.refused?.conflict)}
 				<div class="box-row held">
 					<span class="what">
 						<span class="n">{s.site ?? s.entity ?? 'No client'} · {s.service}</span>
@@ -291,7 +291,7 @@
 				</div>
 			{/each}
 			{#each notSaved as q (q.entry.client_uuid)}
-				{@const e = q.entry}
+				{const e = $derived(q.entry)}
 				<div class="box-row held">
 					<span class="what">
 						<span class="n">
@@ -362,7 +362,7 @@
 	{/snippet}
 
 	{#if live}
-		{@const c = clock(live)}
+		{const c = $derived(clock(live))}
 		<section class="box" aria-labelledby="run-h">
 			<div class="box-h">
 				<h2 class="box-t" id="run-h">Running</h2>
@@ -430,7 +430,7 @@
 		</div>
 		<!-- The first timer is the one above; any others run here. -->
 		{#each timers.slice(1) as t (t.id)}
-			{@const c = clock(t)}
+			{const c = $derived(clock(t))}
 			<div class="box-row line">
 				<span class="what">
 					<span class="n">
@@ -459,12 +459,11 @@
 		{/each}
 
 		{#each data.entries as row (row.id)}
-			{@const q = changes.get(row.id)}
-			{@const e = asChanged(row, q)}
-			{@const mark = q ? markOf(q) : null}
+			{const q = $derived(changes.get(row.id))}
+			{const e = $derived(asChanged(row, q))}
+			{const mark = $derived(q ? markOf(q) : null)}
 			<a
-				class="box-row line"
-				class:gone={!e.billable || q?.change.act === 'remove'}
+				class={['box-row line', { gone: !e.billable || q?.change.act === 'remove' }]}
 				href={resolve('/timesheet/[id]', { id: e.id })}
 			>
 				<span class="what">

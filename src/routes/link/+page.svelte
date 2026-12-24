@@ -150,7 +150,7 @@
 		</noscript>
 	</Authentication>
 {:else if view.at === 'make'}
-	{@const other = otherHere(view.email)}
+	{const other = $derived(otherHere(view.email))}
 	<Authentication
 		title={view.purpose === 'invite' ? `Welcome to ${business}` : 'Make a new passkey'}
 	>
@@ -211,7 +211,7 @@
 		</LinkButton>
 	</Authentication>
 {:else if view.at === 'change'}
-	{@const who = view.name}
+	{const who = $derived(view.name)}
 	<Authentication title="Confirm your new email">
 		<form onsubmit={change}>
 			<p>For {view.name}. You’ll sign in to {business} as {view.email} from now on.</p>

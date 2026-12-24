@@ -208,8 +208,8 @@
 			</div>
 		{/if}
 		{#each receipts.filter((q) => q.refused) as q (q.receipt.client_uuid)}
-			{@const r = q.receipt.shown}
-			<div class="box-row held" class:bad={q.refused}>
+			{const r = $derived(q.receipt.shown)}
+			<div class={['box-row held', { bad: q.refused }]}>
 				<span class="what">
 					<span class="n">
 						Received{r.supplier ? ` from ${r.supplier}` : ''} · {r.items.length}
@@ -237,8 +237,8 @@
 			</div>
 		{/each}
 		{#each adjusts.filter((q) => q.refused) as q (q.adjust.client_uuid)}
-			{@const a = q.adjust.shown}
-			<div class="box-row held" class:bad={q.refused}>
+			{const a = $derived(q.adjust.shown)}
+			<div class={['box-row held', { bad: q.refused }]}>
 				<span class="what">
 					<span class="n">
 						{a.way === 'off' ? 'Take' : 'Put'}
@@ -275,7 +275,7 @@
 			</div>
 		{/each}
 		{#each changes.filter((q) => q.refused) as q (q.change.key)}
-			{@const c = q.refused?.conflict}
+			{const c = $derived(q.refused?.conflict)}
 			<div class="box-row held bad">
 				<span class="what">
 					<span class="n">{changeWords(q)} of {q.change.shown.name}</span>

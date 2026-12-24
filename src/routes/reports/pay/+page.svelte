@@ -138,7 +138,7 @@
 					{#if g.as}<span class="sub">{PAID_AS_WORDS[g.as].money}</span>{/if}
 				</div>
 				{#each g.people as p (p.id)}
-					{@const also = split(p)}
+					{const also = $derived(split(p))}
 					<a class="box-row line" href={resolve('/reports/pay/[person]', { person: p.id })}>
 						<span class="what">
 							<span class="n">{p.name}</span>

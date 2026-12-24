@@ -68,7 +68,7 @@
 </script>
 
 <div class="top">
-	<div class="bar" class:bare={upToMore && !actions}>
+	<div class={['bar', { bare: upToMore && !actions }]}>
 		{#if path.length > 1}
 			<nav class="crumbs" aria-label="Breadcrumbs">
 				<ol>

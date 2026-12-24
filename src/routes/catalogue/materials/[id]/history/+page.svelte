@@ -44,7 +44,7 @@
 	{#each events as e, i (i)}
 		<div class="box-row ev">
 			{#if e.added}
-				{@const unit = text(e.added.unit_id)}
+				{const unit = $derived(text(e.added.unit_id))}
 				<span class="t">Added</span>
 				<span class="sub">
 					{[

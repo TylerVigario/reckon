@@ -27,7 +27,7 @@
 			<span class="sub">{dated(a.made_on)} · {a.by}{a.note ? ` · ${a.note}` : ''}</span>
 		</span>
 		<span class="fig">
-			<span class="v" class:off={a.way === 'off'}>
+			<span class={['v', { off: a.way === 'off' }]}>
 				{a.way === 'off' ? '−' : '+'}{quantity(a.qty)}
 				{m.unit}
 			</span>

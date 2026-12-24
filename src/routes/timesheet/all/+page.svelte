@@ -78,12 +78,11 @@
 		<section class="box" aria-labelledby="w-{w.week}">
 			<div class="box-h"><h2 class="box-t" id="w-{w.week}">Week of {day(w.week)}</h2></div>
 			{#each w.rows as row (row.id)}
-				{@const q = changes.get(row.id)}
-				{@const e = asChanged(row, q)}
-				{@const mark = q ? markOf(q) : null}
+				{const q = $derived(changes.get(row.id))}
+				{const e = $derived(asChanged(row, q))}
+				{const mark = $derived(q ? markOf(q) : null)}
 				<a
-					class="box-row line"
-					class:gone={!e.billable || q?.change.act === 'remove'}
+					class={['box-row line', { gone: !e.billable || q?.change.act === 'remove' }]}
 					href={resolve('/timesheet/[id]', { id: e.id })}
 				>
 					<span class="what">

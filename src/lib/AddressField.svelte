@@ -244,7 +244,7 @@
 				<li
 					role="option"
 					aria-selected={i === active}
-					class:active={i === active}
+					class={{ active: i === active }}
 					onpointerdown={(e) => {
 						e.preventDefault();
 						void choose(s);

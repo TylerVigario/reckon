@@ -53,8 +53,9 @@
 						<span class="what">
 							<span class="n">{a.who} · {a.site ?? 'the whole client'}</span>
 							{#each a.covers as c (c.service)}
-								{@const of =
-									c.allotment === 'unlimited' ? 'unlimited' : allotted(c.included, c.unit)}
+								{const of = $derived(
+									c.allotment === 'unlimited' ? 'unlimited' : allotted(c.included, c.unit)
+								)}
 								<span class="sub">
 									{c.service} ·
 									{c.meter === null

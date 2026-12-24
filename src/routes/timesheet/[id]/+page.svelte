@@ -335,7 +335,7 @@
 	{#if why}<Banner variant="critical" title={why} />{/if}
 
 	{#if data.onDraft && !data.paidTo.length}
-		{@const onDraft = data.onDraft}
+		{const onDraft = $derived(data.onDraft)}
 		<Banner>
 			{#snippet title()}
 				On draft
@@ -352,7 +352,7 @@
 	{/if}
 
 	{#if data.used}
-		{@const used = data.used}
+		{const used = $derived(data.used)}
 		<Banner>
 			{#snippet title()}
 				This hour is on invoice
@@ -383,7 +383,7 @@
 			}${collided.collided.length === 1 ? 'one needs a choice' : `${collided.collided.length} need a choice`}. Until it is made, your change waits on this phone.`}
 		/>
 		{#each Object.entries(collided.from) as [p, side] (p)}
-			{@const part = p as EntryPart}
+			{const part = $derived(p as EntryPart)}
 			<section class="box" aria-label={PART[part]}>
 				<div class="box-h">
 					<h2 class="box-t">{PART[part]}</h2>
