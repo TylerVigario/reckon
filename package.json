@@ -52,7 +52,7 @@
 		"@sveltejs/adapter-node": "^6.0.7",
 		"@sveltejs/kit": "^3.5.3",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
-		"@tylervigario/commitlint-config": "github:TylerVigario/commitlint-config#semver:^0.4.0",
+		"@tylervigario/commitlint-config": "^0.4.1",
 		"@types/google.maps": "^3.67.1",
 		"@types/node": "^22.20.8",
 		"@types/pg": "^8.23.1",
