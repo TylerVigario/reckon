@@ -639,7 +639,8 @@ whatever ships it.
 A release is one tarball, built by `npm run release` and published with its
 provenance attested: the part of this repository that runs, at the same paths it
 has here, with every package it uses bundled in, so a host needs Node and
-nothing else.
+nothing else: any line [Node still supports](https://nodejs.org/en/about/previous-releases),
+as `engines` in `package.json` lists them.
 
 |                   |                                                                                                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -820,8 +821,7 @@ is recorded — worked on, issued, due — is the string `2026-09-17` end to end
 same day to everyone. Dates are worked with through Temporal: a browser or a Node
 that has it uses its own, and one that does not gets `temporal-polyfill` first —
 on a phone only where it is missing, kept by the service worker for offline, and
-on the server because not every build of Node has it: nodejs.org's Node 26 does,
-and Fedora's is built without it.
+on the server because not every Node reckon runs on has it.
 
 **Every figure is written in the reader's locale, from its exact value.**
 `#lib/format` is the one place that writes a date, a time, an amount or a quantity

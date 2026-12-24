@@ -6,6 +6,11 @@ name: CI
 # the branch until the ruleset is edited too, which is what makes coverage hard
 # to lose quietly.
 #
+# UNIT AND BEHAVIOUR RUN ON EVERY NODE RECKON SUPPORTS, as package.json's
+# engines lists them, since a host runs whichever it has. Each has a job per
+# Node, and one more under the required name that passes when all of those did,
+# so the ruleset names no version. Everything else runs on .nvmrc's.
+#
 # THE COMMIT STAGE runs before a push as well. Every assertion here that needs
 # no running server, browser or outside service -- Format, Lint, Typecheck,
 # Unit, the migrations half of Schema and the build half of Build -- is in
@@ -14,7 +19,7 @@ name: CI
 # and the page Build serves -- stays here. `ci` runs the guard suite too,
 # against the machine's own Postgres, beyond that floor. A check added to a job
 # and not to `ci` leaves the hook passing having run less, and nothing says so,
-# so the two change in the same commit.
+# so the two change in the same commit. The hook has one Node, the machine's.
 
 on:
   pull_request:
@@ -105,12 +110,19 @@ jobs:
       # loses its type information reports nothing and passes.
       - run: npm run lint
 
-  unit:
-    name: Unit
+  unit-node:
+    name: Unit on Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest engines admits, then the latest of each line.
+        node: ['22.18.0', '22', '24', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
       - name: The rules, the formatters and the CDTFA contract
         run: npm run test
       # The date helpers parse at noon so that no timezone can move a date onto
@@ -120,9 +132,23 @@ jobs:
       - name: And again at both ends of the date line
         run: npm run test:tz
 
-  behaviour:
-    name: Behaviour
+  unit:
+    name: Unit
+    needs: unit-node
+    # Whatever happened: skipped, a required check counts as passed.
+    if: always()
     runs-on: ubuntu-latest
+    steps:
+      - name: Every Node passed
+        run: test "${{ needs.unit-node.result }}" = success
+
+  behaviour-node:
+    name: Behaviour on Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24', '26']
 
     # THE JOB THAT SIGNS IN. Build proves a page renders to a signed-out
     # visitor; every other assertion this repository makes about the running
@@ -175,6 +201,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
       - run: npm run build
 
       - name: bin/reckon tax refresh starts, outside SvelteKit
@@ -463,6 +491,15 @@ jobs:
         run: |
           cat /tmp/reckon.log
           node tests/log-check.mjs /tmp/reckon.log
+
+  behaviour:
+    name: Behaviour
+    needs: behaviour-node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every Node passed
+        run: test "${{ needs.behaviour-node.result }}" = success
 
   build:
     name: Build

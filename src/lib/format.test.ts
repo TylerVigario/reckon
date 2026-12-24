@@ -49,6 +49,11 @@ import {
 
 const ABSENT = '—';
 const inLocale = (tag: string) => beforeEach(() => readLocaleFrom(() => tag));
+/**
+ * A range, spaced one way. Whether Intl sets spaces at its dash, and which
+ * space it sets anywhere in it, differs between the Nodes reckon runs on.
+ */
+const spaced = (range: string) => range.replace(/\s*–\s*/g, ' – ').replace(/\s/g, ' ');
 inLocale('en-US');
 
 describe('formatMoney', () => {
@@ -290,9 +295,8 @@ describe('the dates, in British English', () => {
 	});
 
 	it('spans two days, with the year on both ends only when they differ', () => {
-		// A range's dash sits between thin spaces, as Intl writes one.
-		expect(span('2026-10-01', '2026-10-04')).toBe('1\u2009–\u20094 Oct 2026');
-		expect(span('2025-07-01', '2026-06-30')).toBe('1 Jul 2025\u2009–\u200930 Jun 2026');
+		expect(spaced(span('2026-10-01', '2026-10-04'))).toBe('1 – 4 Oct 2026');
+		expect(spaced(span('2025-07-01', '2026-06-30'))).toBe('1 Jul 2025 – 30 Jun 2026');
 	});
 
 	it('says a run of days by its month where it is one, and otherwise by its days', () => {
@@ -439,14 +443,18 @@ describe('workedTimes', () => {
 	const NINE_CHICAGO = '2026-10-04T14:00:00Z';
 	it('is the clock where the work was done', () => {
 		expect(
-			workedTimes(NINE_CHICAGO, '2026-10-04T16:40:00Z', 'America/Chicago', 'America/Chicago')
-		).toBe('9:00\u2009–\u200911:40 AM');
+			spaced(
+				workedTimes(NINE_CHICAGO, '2026-10-04T16:40:00Z', 'America/Chicago', 'America/Chicago')
+			)
+		).toBe('9:00 – 11:40 AM');
 	});
 
 	it('names that zone to a reader in another', () => {
 		expect(
-			workedTimes(NINE_CHICAGO, '2026-10-04T16:40:00Z', 'America/Chicago', 'America/Los_Angeles')
-		).toBe('9:00\u2009–\u200911:40 AM, Central Time');
+			spaced(
+				workedTimes(NINE_CHICAGO, '2026-10-04T16:40:00Z', 'America/Chicago', 'America/Los_Angeles')
+			)
+		).toBe('9:00 – 11:40 AM, Central Time');
 	});
 
 	it('says when it ran past midnight, without a date in numbers', () => {
@@ -473,5 +481,12 @@ describe('how long a drive took', () => {
 		expect(took(34 * 60 + 20)).toBe('34 min');
 		expect(took(65 * 60)).toBe('1 hr, 5 min');
 		expect(took(20)).toBe('0 min');
+	});
+
+	describe('in German', () => {
+		inLocale('de-DE');
+		it('is said in German', () => {
+			expect(took(65 * 60)).toBe('1 Std., 5 Min.');
+		});
 	});
 });
