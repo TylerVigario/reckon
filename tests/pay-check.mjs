@@ -8,14 +8,16 @@
  * report groups people by it, and a payment keeps wages apart from what it paid
  * back for the vehicle. And that last month by job counts every piece of work a
  * rule pays, the business's own among it, and says the month's pay is not known
- * once a piece of it is, rather than counting it as nothing.
+ * once a piece of it is, rather than counting it as nothing: because no rule
+ * pays it, or because a trip names no vehicle, which the trip can put right.
  *
  *   node tests/pay-check.mjs <base-url> <email>
  *
  * Pays Sam on the demo: everything Sam is owed, the trip in the Corolla among
  * it, and the ride beside Avery to Woodland. Runs after offline-check, which
  * changes that trip with no signal. Enters internal work for Jordan last month,
- * which no rule pays a contractor for. On a first, last month also holds what
+ * which no rule pays a contractor for; and, before it, a trip with no vehicle,
+ * which it then names and removes. On a first, last month also holds what
  * the checks before it entered the day before, some of which no rule pays.
  *
  * Uses the browser on 9222, as console-check does.
@@ -165,17 +167,19 @@ check(
 
 // Last month by job: every piece of work a rule pays, the business's own among
 // it, and pay nobody can say read as not known, never as nothing.
-/** The month's rows and its total, each as it reads: its name, its text, paid and kept. */
+/** The month's rows and its total, each as it reads: its name, its text, its labels, paid and kept, and where it links. */
 const byJob = async () => {
 	await go('/reports/pay?by=job');
-	return /** @type {{ month: string, rows: { n: string, text: string, v: string, kept: string }[] }} */ (
+	return /** @type {{ month: string, rows: { n: string, text: string, labels: string[], v: string, kept: string, href: string }[] }} */ (
 		await run(() => {
 			const box = document.querySelector('section[aria-labelledby="month-h"]');
 			const read = (/** @type {Element} */ r) => ({
 				n: r.querySelector('.n')?.textContent?.trim() ?? '',
 				text: r.textContent?.replace(/\s+/g, ' ') ?? '',
+				labels: [...r.querySelectorAll('.labs > *')].map((l) => l.textContent?.trim() ?? ''),
 				v: r.querySelector('.fig .v')?.textContent?.trim() ?? '',
-				kept: r.querySelector('.fig .sub')?.textContent?.trim() ?? ''
+				kept: r.querySelector('.fig .sub')?.textContent?.trim() ?? '',
+				href: r.querySelector('a')?.getAttribute('href') ?? ''
 			});
 			return {
 				month: box?.querySelector('#month-h')?.textContent?.trim() ?? '',
@@ -193,19 +197,32 @@ const cents = (/** @type {string} */ s) => Math.round(Number(s.replace(/[^0-9.-]
  */
 const unpaid = (work) => work.filter((r) => r.text.includes('No rule pays it'));
 /**
+ * The month's trips that name no vehicle.
+ * @template {{ labels: string[] }} Row
+ * @param {Row[]} work
+ */
+const unnamed = (work) => work.filter((r) => r.labels.includes('No vehicle'));
+/**
  * Whether the month's pay due reads as its work does: what it paid, added up;
- * or, where no rule pays some of it, not known, saying how many.
+ * or, where no rule pays some of it or a trip names no vehicle, not known,
+ * saying how many of each.
  */
 const dueReads = (
 	/** @type {{ text: string, v: string, kept: string }} */ due,
-	/** @type {{ text: string, v: string }[]} */ work
+	/** @type {{ text: string, labels: string[], v: string }[]} */ work
 ) => {
 	const n = unpaid(work).length;
-	return n === 0
+	const m = unnamed(work).length;
+	const why = [
+		n ? `No rule pays ${n} of these` : null,
+		m ? `${m} of these ${m === 1 ? 'names' : 'name'} no vehicle` : null
+	].filter((x) => x !== null);
+	return why.length === 0
 		? cents(due.v) === work.reduce((sum, r) => sum + cents(r.v), 0)
 		: due.v === '—' &&
 				due.kept === 'kept —' &&
-				due.text.includes(`No rule pays ${n} of these, so it is not known`);
+				due.text.includes(`${why[0]}, so it is not known yet`) &&
+				why.every((x) => due.text.includes(x));
 };
 {
 	const { month, rows } = await byJob();
@@ -235,6 +252,94 @@ const dueReads = (
 		`its pay due is what its jobs and trips paid, added up, or not known where no rule pays some (${total?.text})`
 	);
 
+	// A trip for a client that does not say what it was driven in: its miles pay
+	// back whoever owns the vehicle, so nobody can say what until it is named.
+	const inMonth = new Date(`${name} 15, ${year} 12:00 UTC`).toISOString().slice(0, 10);
+	const api = (
+		/** @type {string} */ method,
+		/** @type {string} */ path,
+		/** @type {Record<string, unknown> | undefined} */ payload = undefined
+	) =>
+		/** @type {Promise<{ status: number, id: string | null }>} */ (
+			run(
+				async (
+					/** @type {string} */ m,
+					/** @type {string} */ to,
+					/** @type {Record<string, unknown> | undefined} */ body
+				) => {
+					const r = await fetch(to, {
+						method: m,
+						headers: { 'content-type': 'application/json' },
+						body: body ? JSON.stringify(body) : undefined
+					});
+					const answer = await r.json().catch(() => null);
+					return { status: r.status, id: answer?.id ?? null };
+				},
+				method,
+				path,
+				payload
+			)
+		);
+	const AVERY = 'c41b2fab-5b71-4954-bb86-1bc803daf7ee';
+	const COROLLA = '019a0001-0000-7000-8000-000000000003';
+	const drove = (/** @type {string | null} */ vehicle) => ({
+		client_uuid: crypto.randomUUID(),
+		travelled_on: inMonth,
+		driven_by: AVERY,
+		vehicle_id: vehicle,
+		stops: [
+			{
+				address: 'pay-check yard',
+				clients: [{ entity_id: 'adaf8510-48a7-4ce1-a78f-6f7eab7ea29e', asked_there: false }]
+			}
+		],
+		drives: [{ miles: '10.4' }, { miles: '10.4' }]
+	});
+	const trip = await api('POST', '/api/trips', drove(null));
+	const read = async () => {
+		const { rows } = await byJob();
+		const due = rows.find((r) => r.n === 'Pay due');
+		return { due, work: rows.filter((r) => r !== due) };
+	};
+	const without = await read();
+	const its = without.work.find((r) => r.href.endsWith(`/trips/${trip.id}`));
+	check(
+		trip.status === 201 &&
+			!!its &&
+			its.labels.join() === 'No vehicle' &&
+			its.v === '—' &&
+			its.text.includes('Name its vehicle on the trip'),
+		`a trip that names no vehicle says so, and links to the trip that can (${trip.status}: ${its?.text})`
+	);
+	check(
+		!!without.due &&
+			unpaid(without.work).length === before.length &&
+			unnamed(without.work).length === unnamed(work).length + 1 &&
+			dueReads(without.due, without.work),
+		`and the month's pay due is not known for that, not for want of a rule (${without.due?.text})`
+	);
+	await go(`/trips/${trip.id}`);
+	const tripReads = await page();
+	check(
+		tripReads.includes('Its miles pay back whoever owns it, once it is named'),
+		'the trip says whom its miles pay back, once its vehicle is named'
+	);
+	const named = await api('PUT', `/api/trips/${trip.id}`, drove(COROLLA));
+	const withIt = await read();
+	const theirs = withIt.work.find((r) => r.text.includes('20.8 mi'));
+	check(
+		named.status === 200 &&
+			!!theirs &&
+			!theirs.labels.length &&
+			cents(theirs.v) > 0 &&
+			unnamed(withIt.work).length === unnamed(work).length &&
+			!!withIt.due &&
+			dueReads(withIt.due, withIt.work),
+		`naming the vehicle is what makes it known (${named.status}: ${theirs?.text}; ${withIt.due?.text})`
+	);
+	const gone = await api('DELETE', `/api/trips/${trip.id}`);
+	check(gone.status === 200, `the trip is removed again (${gone.status})`);
+
 	// Jordan, a contractor, paid for field work alone, on the business's own.
 	const jordan = (await go('/reports/pay'), await linkTo('Jordan Pike'))?.split('/').pop();
 	await go('/timesheet/manual');
@@ -255,7 +360,7 @@ const dueReads = (
 			).status,
 		{
 			client_uuid: crypto.randomUUID(),
-			worked_on: new Date(`${name} 15, ${year} 12:00 UTC`).toISOString().slice(0, 10),
+			worked_on: inMonth,
 			minutes: 30,
 			crew: 'one',
 			worked_by: jordan,

@@ -65,6 +65,25 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
+	// What a job's or a trip's pay waits on, where it is not known.
+	const WAITS_ON = {
+		rule: 'No rule pays it',
+		vehicle: 'No vehicle',
+		charge: 'Retainer not charged'
+	} as const;
+	// Why the month's pay due is not known, each reason with how many it is of.
+	const dueUnknown = $derived.by(() => {
+		const { rule, vehicle, charge } = data.unknown;
+		return [
+			rule ? `No rule pays ${rule} of these` : null,
+			vehicle ? `${vehicle} of these ${vehicle === 1 ? 'names' : 'name'} no vehicle` : null,
+			charge
+				? `${charge} of these ${charge === 1 ? 'waits' : 'wait'} on a retainer’s period being charged`
+				: null
+		]
+			.filter((why) => why !== null)
+			.map((why, i) => (i === 0 ? `${why}, so it is not known yet` : why));
+	});
 	// What a person was last paid, or that they have not been.
 	const lastOf = (p: { last: { paid_on: string; total: string; how: string } | null }) =>
 		[
@@ -192,16 +211,19 @@
 							</span>
 						{:else}
 							<span class="sub">{drove(r)}</span>
+							{#if r.waits_on === 'vehicle'}
+								<span class="sub">
+									Name its vehicle on <a href={resolve('/trips/[id]', { id: r.trip_id })}>
+										the trip
+									</a>.
+								</span>
+							{/if}
 						{/if}
 						<!-- Under the name, with what else is said of it, so none crowds it. -->
-						{#if r.paid === null || (r.kind === 'job' && !r.billable) || r.paid_by.length}
+						{#if r.waits_on || (r.kind === 'job' && !r.billable) || r.paid_by.length}
 							<LabelGroup as="span" class="labs">
-								{#if r.paid === null}
-									<Label variant="attention">
-										{r.kind === 'job' && r.waits_on === 'charge'
-											? 'Retainer not charged'
-											: 'No rule pays it'}
-									</Label>
+								{#if r.waits_on}
+									<Label variant="attention">{WAITS_ON[r.waits_on]}</Label>
 								{/if}
 								{#if r.kind === 'job' && !r.billable}<Label variant="secondary">
 										Not billable
@@ -224,17 +246,7 @@
 				<div class="box-row line tot">
 					<span class="what">
 						<span class="n">Pay due</span>
-						{#if data.unknown.rule > 0}
-							<span class="sub warn">
-								No rule pays {data.unknown.rule} of these, so it is not known
-							</span>
-						{/if}
-						{#if data.unknown.charge > 0}
-							<span class="sub warn">
-								{data.unknown.charge} of these {data.unknown.charge === 1 ? 'waits' : 'wait'} on a retainer’s
-								period being charged{data.unknown.rule > 0 ? '' : ', so it is not known yet'}
-							</span>
-						{/if}
+						{#each dueUnknown as why (why)}<span class="sub warn">{why}</span>{/each}
 						{#if dueSaid}<span class="sub">{dueSaid}</span>{/if}
 					</span>
 					<span class="fig">

@@ -231,9 +231,7 @@
 					<span class="sub">{[whose, odometer].filter(Boolean).join(' · ')}</span>
 				{:else}
 					<span class="n">Not recorded</span>
-					<span class="sub">
-						Recorded before trips named their vehicle, so its miles pay nobody
-					</span>
+					<span class="sub">Its miles pay back whoever owns it, once it is named</span>
 				{/if}
 			</span>
 			{#if data.trip.vehicle_retired_on}<Label variant="secondary">Retired</Label>{/if}
@@ -389,7 +387,12 @@
 			<!-- What the business kept is Full's to see (#lib/access). -->
 			{#if data.user?.access === 'full'}
 				<div class="box-row line tot">
-					<span class="what"><span class="n">Kept</span></span>
+					<span class="what">
+						<span class="n">Kept</span>
+						{#if !data.trip.vehicle && data.trip.paid === null}
+							<span class="sub">Not known until its vehicle is named</span>
+						{/if}
+					</span>
 					<span class="fig"><span class="v">{money(data.trip.kept)}</span></span>
 				</div>
 			{/if}

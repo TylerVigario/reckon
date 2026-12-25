@@ -36,10 +36,10 @@ export function legWorth(
 /**
  * What one trip leg pays for the vehicle it was driven in (0024): its owner's
  * vehicle rule for the leg's service and client on the day, of what the leg
- * billed. The business's own vehicle pays nothing, whoever drove it, and so
- * does a leg nobody caused, which bills nothing. Null where the trip does not
- * say what it was driven in, or no rule reaches the owner, or the leg's own
- * worth is not known.
+ * billed. A leg nobody caused bills nothing and so pays nothing, whatever it
+ * was driven in, and nor does the business's own vehicle, whoever drove it.
+ * Null where the trip does not say what it was driven in, or no rule reaches
+ * the owner, or the leg's own worth is not known.
  */
 export function legVehiclePay(
 	leg: { serviceId: string | null; entityId: string | null } & LegQuantity,
@@ -49,11 +49,11 @@ export function legVehiclePay(
 	rules: readonly PayRule[],
 	places: number
 ): Decimal | null {
-	if (!vehicle) return null;
 	const nothing = Decimal.ZERO.round(places);
 	// A leg of time pays everyone in the vehicle (legTimePay), not the vehicle.
-	if (leg.miles === null) return nothing;
-	if (!vehicle.owner || !leg.entityId) return nothing;
+	if (leg.miles === null || !leg.entityId) return nothing;
+	if (!vehicle) return null;
+	if (!vehicle.owner) return nothing;
 	if (!leg.serviceId) return null;
 	const rule = ruleOn(rules, leg.serviceId, vehicle.owner, leg.entityId, 'vehicle', travelledOn);
 	return vehiclePay(rule, billed, places);

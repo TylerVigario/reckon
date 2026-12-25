@@ -213,7 +213,7 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 	// said when one rule paid every leg the owner was paid for.
 	const billed = sum(mileRows.map((l) => worth.get(l.id)?.billed ?? null));
 	const pays = mileRows.map((l) => worth.get(l.id)?.paid ?? null);
-	const paid = found.vehicle_id && pays.every((x) => x !== null) ? sum(pays) : null;
+	const paid = pays.every((x) => x !== null) ? sum(pays) : null;
 	const payee = found.owner_id && {
 		id: found.owner_id,
 		roleId: people.find((p) => p.id === found.owner_id)?.roleId ?? null
@@ -284,9 +284,8 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				})
 			}
 		: null;
-	// What it pays out: the vehicle, where it names one, and everyone in it.
-	const vehiclePaid = found.vehicle_id ? paid : Decimal.ZERO;
-	const paidOut = vehiclePaid && timePaid ? vehiclePaid.add(timePaid) : null;
+	// What it pays out: the vehicle, not known until it is named, and everyone in it.
+	const paidOut = paid && timePaid ? paid.add(timePaid) : null;
 
 	// Another person's vehicle pay is theirs, not Field's to see.
 	const withheld = field && found.owner_id !== null && found.owner_id !== me;
