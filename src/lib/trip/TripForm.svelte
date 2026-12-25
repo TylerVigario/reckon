@@ -1120,7 +1120,12 @@
 				<!-- What the business keeps is Full's to see (#lib/access). -->
 				{#if !data.field}
 					<div class="box-row line tot">
-						<span class="what"><span class="n">Kept</span></span>
+						<span class="what">
+							<span class="n">Kept</span>
+							{#if !vehicle && worth?.paid === null}
+								<span class="sub">Not known until its vehicle is named</span>
+							{/if}
+						</span>
 						<span class="fig"><span class="v">{money(worth?.kept ?? null)}</span></span>
 					</div>
 				{/if}

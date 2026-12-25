@@ -1251,6 +1251,10 @@ describe("a leg pays its vehicle's owner, not its driver", () => {
 		expect(pay(null)).toBeNull();
 	});
 
+	it('knows a leg nobody caused pays nothing, whatever it was driven in', () => {
+		expect(money(pay(null, nobody))).toBe('0.00');
+	});
+
 	it('does not know what an owner no rule reaches is paid', () => {
 		expect(pay({ owner: VISITOR })).toBeNull();
 	});

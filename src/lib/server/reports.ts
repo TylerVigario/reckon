@@ -433,6 +433,12 @@ export type PayTrip = {
 	 * payment recorded it, or as their role says. None where no time was recorded.
 	 */
 	drive: { paid: string | null; paid_as: PaidAs | null }[];
+	/**
+	 * What `paid` waits on where it is not known: a rule that reaches whoever it
+	 * pays, or, once none is missing, its vehicle named, which says whom its
+	 * miles pay back. No retainer covers miles or drive time, so no charge.
+	 */
+	waits_on: 'rule' | 'vehicle' | null;
 	kept: string | null;
 	recorded: string | null;
 	paid_by: PaidBy[];
@@ -451,7 +457,7 @@ export type PayOwed = {
 	/** Null when any job's or trip's is not known. */
 	kept: string | null;
 	/** How many jobs and trips are owed at a figure nobody can say yet, by what they wait on. */
-	unknown: Record<PayWaitsOn, number>;
+	unknown: Record<PayWaitsOn | 'vehicle', number>;
 	rates: HourNow[];
 };
 
@@ -491,7 +497,8 @@ const waitsFirst = (xs: readonly (PayWaitsOn | null)[]): PayWaitsOn | null =>
  * subtracting it gives what the business keeps.
  *
  * Pay nobody can say is not known, never $0.00: a job where anyone on it has
- * no rule, and the month's pay due and what it kept once any job or trip is.
+ * no rule, a trip that names no vehicle, and the month's pay due and what it
+ * kept once any job or trip is.
  */
 export async function payOwed(p: Period): Promise<PayOwed> {
 	const places = await moneyPlaces();
@@ -616,13 +623,10 @@ export async function payOwed(p: Period): Promise<PayOwed> {
 						.sort(([a], [b]) => orderOf(a) - orderOf(b))
 						.map(([paid_as, v]) => ({ paid_as, amount: v.toFixed(places) })),
 		kept: kept?.toFixed(places) ?? null,
-		// A trip not known is counted as it is shown: as no rule paying it. No
-		// retainer covers miles or drive time, so none waits on a charge.
 		unknown: {
-			rule:
-				jobs.filter((j) => j.waits_on === 'rule').length +
-				trips.filter((t) => t.paid === null).length,
-			charge: jobs.filter((j) => j.waits_on === 'charge').length
+			rule: all.filter((j) => j.waits_on === 'rule').length,
+			vehicle: all.filter((j) => j.waits_on === 'vehicle').length,
+			charge: all.filter((j) => j.waits_on === 'charge').length
 		},
 		rates: await anHourNow()
 	};
@@ -707,12 +711,10 @@ async function tripsPaid(
 			mine.map((l) => (l.entityId ? (worth.get(l.id)?.billed ?? null) : Decimal.ZERO))
 		);
 		// Each as a payment recorded it, or as it works out now.
-		const live = (ls: typeof mine) => {
-			const pays = ls.map((l) => worth.get(l.id)?.paid ?? null);
-			return pays.length && pays.every((x) => x !== null) ? sum(pays) : null;
-		};
 		const vehicleKept = f.owner_id ? recorded.get(`${f.owner_id}:${f.id}`) : undefined;
-		const vehiclePaid = vehicleKept ? vehicleKept.amount : live(miled);
+		const vehiclePaid = vehicleKept
+			? vehicleKept.amount
+			: sumAll(miled.map((l) => worth.get(l.id)?.paid ?? null));
 		// Its time, to each of them: as a payment recorded it, or as it works out now.
 		const drive = timed.length
 			? [f.driven_by, ...f.rider_ids].map((u) => {
@@ -729,6 +731,7 @@ async function tripsPaid(
 			: [];
 		const drivePaid = drive.every((d) => d.paid !== null) ? sum(drive.map((d) => d.paid)) : null;
 		const paid = vehiclePaid && drivePaid ? vehiclePaid.add(drivePaid) : null;
+		const noRule = drivePaid === null || (vehiclePaid === null && f.vehicle_id !== null);
 		const kept = [vehicleKept, ...drive.map((d) => d.was)].filter((k) => k !== undefined);
 		return {
 			trip_id: f.id,
@@ -745,6 +748,7 @@ async function tripsPaid(
 			vehicle_paid: vehiclePaid?.toFixed(places) ?? null,
 			drive_paid: timed.length ? (drivePaid?.toFixed(places) ?? null) : null,
 			drive: drive.map((d) => ({ paid: d.paid?.toFixed(places) ?? null, paid_as: d.paid_as })),
+			waits_on: noRule ? 'rule' : vehiclePaid === null ? 'vehicle' : null,
 			kept: earned !== null && paid !== null ? earned.sub(paid).toFixed(places) : null,
 			recorded: kept.length ? sum(kept.map((k) => k.amount)).toFixed(places) : null,
 			paid_by: paidBy(kept, first)

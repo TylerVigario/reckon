@@ -174,7 +174,7 @@ export async function tripWorth(input: {
 	const rates = [...new Set(billedLegs.map((l) => l.rate))];
 	const used = [...new Set(billedLegs.map((l) => l.rule))];
 	const billed = legs.every((l) => l.billed !== null) ? sum(legs.map((l) => l.billed)) : null;
-	const paid = vehicle && legs.every((l) => l.paid !== null) ? sum(legs.map((l) => l.paid)) : null;
+	const paid = legs.every((l) => l.paid !== null) ? sum(legs.map((l) => l.paid)) : null;
 
 	// Its time: billed as Drive time to whoever caused each drive, at the head
 	// count, and paid to everyone in the vehicle -- whoever drove, then each
@@ -220,11 +220,10 @@ export async function tripWorth(input: {
 					: null
 		};
 	});
-	// What is kept: all it bills, less what it pays the vehicle -- nothing where
-	// none is recorded -- and everyone in it. Not known while any of it is not.
+	// What is kept: all it bills, less what it pays the vehicle and everyone in
+	// it. Not known while any of it is not, as the vehicle's is until it is named.
 	const allBilled = billed && timeBilled ? billed.add(timeBilled) : null;
-	const vehiclePaid = vehicle ? paid : Decimal.ZERO;
-	const allPaid = vehiclePaid && timePaid ? vehiclePaid.add(timePaid) : null;
+	const allPaid = paid && timePaid ? paid.add(timePaid) : null;
 	return {
 		legs: legs.map((l) => ({ billed: l.billed, paid: l.paid, free: l.free })),
 		rate: rates.length === 1 ? rates[0] : null,
