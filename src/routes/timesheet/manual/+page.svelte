@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Top from '#lib/Top.svelte';
+	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import EntryForm from '#lib/EntryForm.svelte';
 	import type { EntryFields, EntrySeed } from '#lib/entry-form.ts';
 	import {
@@ -104,6 +105,7 @@
 	back={resolve('/timesheet')}
 	backLabel="Time"
 />
+<OfflineBanner asOf={data.as_of} />
 
 <div class="pad">
 	<!-- Drawn at once from the server's choices; drawn again with any service
