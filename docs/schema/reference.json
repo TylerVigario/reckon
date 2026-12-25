@@ -1192,6 +1192,11 @@
       ],
       [
        "",
+       "kept_off",
+       "bool · taken off a draft, waits"
+      ],
+      [
+       "",
        "note",
        "text"
       ],
@@ -1549,6 +1554,11 @@
        "FK",
        "to_stop_id",
        "uuid · null = the way back"
+      ],
+      [
+       "",
+       "kept_off",
+       "bool · taken off a draft, waits"
       ]
      ]
     },
@@ -1574,7 +1584,7 @@
     }
    ],
    "notes": [
-    "started_at and ended_at are when the work was done and zone is where, so it is shown as it was worked; seconds is worked out from them by the server, and worked_on is the day it started there. An entry recorded before it kept its times has its length alone. version is its saves, 1 when made: a change says which it began from, so one made meanwhile is told.  worked_by is who worked the hour, and crew says whether it bills at one person's rate or the team's; created_by is who entered it, which is how the row is explained later.  client_uuid is made on the phone: the offline queue retries, and without it a retry that timed out enters the hour twice.  Work done by the whole crew is one row with crew = team, so its billable quantity is recorded, not worked out. Anyone who carries on alone afterwards gets a row of their own at crew = one.  A team row has no worked_by. It names its crew in time_entry_crew, ticked when the timer starts, and is priced at that head count and pays each of them; created_by is whoever ran the timer, and user.role_id is what decides pay. A team row recorded before crews were named was given everyone who held a role when they began to be.  A leg bills one quantity as one service: its share of a drive's miles, as one charged by the mile -- its vehicle's, unless the trip names another -- or of its time, in seconds, as Drive time.  trip_rider is who rode in a trip beside whoever drove it, as time_entry_crew is a team's: its time bills at that head count and pays each of them by their own rule. Whoever drove is not a rider too, and who rode stands once the trip's time is billed or paid.  free_radius is how far from the base travel is free, in miles one way, from a day, dated as a price is. On the day a trip is driven, a site whose round trip is at most twice the radius then bills nothing the trip drove for it, its miles or its time; what it pays follows its rule. A row with no miles says there is none from that day.  departed_at and arrived_at, on the trip and on each stop, are when it was driven, read in trip.zone. A drive takes from leaving one place to reaching the next; one with an end not recorded takes no time.  trip.vehicle_id is what it was driven in. The vehicle's owner is who its miles pay, by the service's vehicle rule, whoever drove; the business's own pays nobody. Whose a vehicle is never changes: one that changes hands is retired and added again. mile_service_id is the service its miles bill as: one of the business's own charged by the mile and offered, which stays so while a vehicle names it; none is Mileage.  A trip starts and ends at the base -- start_address and end_address say otherwise -- and its stops are places in order, a site or an address. trip_stop_client says who each was for: two clients' sites at one address are one stop, and one who asked once the driver was there pays for none of the drive. The app gives each leg to whoever caused it, by the rule in Settings → Travel; rule = chosen where somebody gave it by hand. to_stop_id is where a leg went, so the same drive later starts from its miles. note and the odometer are the trip's own, as a mileage log asks."
+    "started_at and ended_at are when the work was done and zone is where, so it is shown as it was worked; seconds is worked out from them by the server, and worked_on is the day it started there. An entry recorded before it kept its times has its length alone. version is its saves, 1 when made: a change says which it began from, so one made meanwhile is told.  worked_by is who worked the hour, and crew says whether it bills at one person's rate or the team's; created_by is who entered it, which is how the row is explained later.  Billable work goes on the client's oldest draft as it is saved, a line drawn from it that follows it until the invoice goes out. kept_off is work taken off a draft by hand: it waits on Unbilled until someone puts it on a draft. An hour or a leg on a draft changes; gone out, it stays.  client_uuid is made on the phone: the offline queue retries, and without it a retry that timed out enters the hour twice.  Work done by the whole crew is one row with crew = team, so its billable quantity is recorded, not worked out. Anyone who carries on alone afterwards gets a row of their own at crew = one.  A team row has no worked_by. It names its crew in time_entry_crew, ticked when the timer starts, and is priced at that head count and pays each of them; created_by is whoever ran the timer, and user.role_id is what decides pay. A team row recorded before crews were named was given everyone who held a role when they began to be.  A leg bills one quantity as one service: its share of a drive's miles, as one charged by the mile -- its vehicle's, unless the trip names another -- or of its time, in seconds, as Drive time.  trip_rider is who rode in a trip beside whoever drove it, as time_entry_crew is a team's: its time bills at that head count and pays each of them by their own rule. Whoever drove is not a rider too, and who rode stands once the trip's time is billed or paid.  free_radius is how far from the base travel is free, in miles one way, from a day, dated as a price is. On the day a trip is driven, a site whose round trip is at most twice the radius then bills nothing the trip drove for it, its miles or its time; what it pays follows its rule. A row with no miles says there is none from that day.  departed_at and arrived_at, on the trip and on each stop, are when it was driven, read in trip.zone. A drive takes from leaving one place to reaching the next; one with an end not recorded takes no time.  trip.vehicle_id is what it was driven in. The vehicle's owner is who its miles pay, by the service's vehicle rule, whoever drove; the business's own pays nobody. Whose a vehicle is never changes: one that changes hands is retired and added again. A trip can name its vehicle, or put it right, after its invoice has gone out, until its miles are in a payment to its owner. mile_service_id is the service its miles bill as: one of the business's own charged by the mile and offered, which stays so while a vehicle names it; none is Mileage.  A trip starts and ends at the base -- start_address and end_address say otherwise -- and its stops are places in order, a site or an address. trip_stop_client says who each was for: two clients' sites at one address are one stop, and one who asked once the driver was there pays for none of the drive. The app gives each leg to whoever caused it, by the rule in Settings → Travel; rule = chosen where somebody gave it by hand. to_stop_id is where a leg went, so the same drive later starts from its miles. note and the odometer are the trip's own, as a mileage log asks."
    ]
   },
   {
@@ -1622,6 +1632,16 @@
        "",
        "price",
        "numeric · a period"
+      ],
+      [
+       "FK",
+       "sale_kind_id",
+       "uuid · what kind of sale its charge is"
+      ],
+      [
+       "FK",
+       "taxed_at_site_id",
+       "uuid · the whole client's, where its kind is taxed"
       ],
       [
        "",
@@ -1717,7 +1737,7 @@
     }
    ],
    "notes": [
-    "With site_id empty the agreement is the client's; with it set, it is that site's and comes first for work there. A client may hold one of its own, one per site, or both. Of two for the same place, the one that started later covers an hour, so a renewal takes over from its first day; two starting the same day may not cover the same service, which would leave nothing to choose between them.  No allotment is assumed: each agreement states its own, and what it includes is shared by every site the agreement reaches, so the meter belongs to the agreement.  Past the allotment an hour bills at the going rate, to the service's increment, or is not charged, or is refused.  A retainer meters the billable work it covers, and an unlimited one shows no cap. Work not billable draws nothing and is metered apart.  A period is charged when it begins, and can be given: covered, charged nothing, on purpose.  agreement_service lists what an agreement covers, service by service, each with its own allotment. Any service charged by the hour or each can be put on a retainer, and one the agreement does not list bills as usual. A trip's own cannot: a retainer covers time entered, and a trip bills its own.  A capped pool is counted as its service is charged: hours, or how many of one charged each, every entry one and covered or billed whole. It is drawn in the order the work was done, within an agreement_period — a charged period. What it leaves unused lapses when the period ends, or carries over for so many periods after it, drawn before or after a period's own as carried_first says; what is carried lapses when the agreement ends. What it covers bills nothing and is paid as a share of the charge of the period the work was done in."
+    "With site_id empty the agreement is the client's; with it set, it is that site's and comes first for work there. A client may hold one of its own, one per site, or both. Of two for the same place, the one that started later covers an hour, so a renewal takes over from its first day; two starting the same day may not cover the same service, which would leave nothing to choose between them.  No allotment is assumed: each agreement states its own, and what it includes is shared by every site the agreement reaches, so the meter belongs to the agreement.  Past the allotment an hour bills at the going rate, to the service's increment, or is not charged, or is refused.  A retainer meters the billable work it covers, and an unlimited one shows no cap. Work not billable draws nothing and is metered apart.  A period is charged when it begins, and can be given: covered, charged nothing, on purpose. Its charge is a line of the kind of sale the agreement names, taxed at its site; one for the whole client names, where its kind is taxed somewhere the business collects, the site its charge is taxed at.  agreement_service lists what an agreement covers, service by service, each with its own allotment. Any service charged by the hour or each can be put on a retainer, and one the agreement does not list bills as usual. A trip's own cannot: a retainer covers time entered, and a trip bills its own.  A capped pool is counted as its service is charged: hours, or how many of one charged each, every entry one and covered or billed whole. It is drawn in the order the work was done, within an agreement_period — a charged period. What it leaves unused lapses when the period ends, or carries over for so many periods after it, drawn before or after a period's own as carried_first says; what is carried lapses when the agreement ends. What it covers bills nothing and is paid as a share of the charge of the period the work was done in."
    ]
   },
   {

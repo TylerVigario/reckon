@@ -286,6 +286,23 @@ export async function settled(tx: Reader, tripId: string): Promise<'billed' | 'p
 	return row.billed ? 'billed' : row.paid ? 'paid' : null;
 }
 
+/**
+ * Whether a trip's miles are in a payment, to whoever owns what it was driven
+ * in: then its vehicle stands with them. Until then it can be named or put
+ * right, though the trip is otherwise settled, since it says whom its miles
+ * pay back and nothing of what they billed.
+ */
+export const milesPaid = async (tx: Reader, tripId: string): Promise<boolean> =>
+	!!(await tx
+		.selectFrom('person_payment_item')
+		.select('id')
+		.where('trip_id', '=', tripId)
+		.limit(1)
+		.executeTakeFirst());
+
+/** What a trip whose miles are paid says when somebody tries to change its vehicle. */
+export const MILES_PAID = 'Its miles are in a payment, so its vehicle stays as it was paid.';
+
 /** What a settled trip says when somebody tries to change or remove it. */
 export const SETTLED = {
 	billed: 'It is on an invoice, so it stays as it was billed.',

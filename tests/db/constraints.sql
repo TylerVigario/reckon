@@ -2847,11 +2847,12 @@ $$, 'a vehicle paid by the hour');
 
 SELECT must_pass($$
   INSERT INTO trip (id, travelled_on, driven_by, created_by, client_uuid, note,
-                    odometer_start, odometer_end, end_address)
+                    odometer_start, odometer_end, end_address, vehicle_id)
   VALUES ('88888888-0000-4000-8000-000000000045','2026-09-02',
           'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
           'ffffffff-0000-4000-8000-000000000045','Survey, then home by the yard',
-          48213, 48270.5, '1 Yard Rd, Auburn')
+          48213, 48270.5, '1 Yard Rd, Auburn',
+          'eeeeeeee-0000-4000-8000-000000000001')
 $$, 'a trip with what it was for, its odometer, and where it ended');
 
 SELECT must_fail($$
@@ -4584,9 +4585,10 @@ SELECT refused_by($q$
 $q$, 'no_agreement_covers_a_trip', 'an agreement covering Drive time');
 DELETE FROM agreement WHERE id = 'bbbbbbbb-0000-4000-8000-000000000f02';
 
-INSERT INTO trip (id, travelled_on, driven_by, created_by) VALUES
+INSERT INTO trip (id, travelled_on, driven_by, created_by, vehicle_id) VALUES
   ('88888888-0000-4000-8000-000000000062','2026-10-06',
-   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1');
+   'a0a0a0a0-0000-4000-8000-0000000000a1','a0a0a0a0-0000-4000-8000-0000000000a1',
+   'eeeeeeee-0000-4000-8000-000000000001');
 INSERT INTO trip_stop (id, trip_id, seq, address) VALUES
   ('88888888-0000-4000-8000-0000000000a2','88888888-0000-4000-8000-000000000062', 1, '9 Elm St');
 SELECT refused_by($q$
@@ -5593,5 +5595,49 @@ SELECT refused_by($q$
   INSERT INTO trip_rider (trip_id, user_id)
   VALUES ('88888888-0000-4000-8000-000000000071','a0a0a0a0-0000-4000-8000-0000000000a2')
 $q$, 'who_rode_stands', 'a rider added to a trip whose time has gone out');
+
+\echo ''
+\echo '=== 72. a paid trip keeps its vehicle, and its miles pay its owner ==='
+-- What a trip was driven in says whom its miles pay back, and nothing of what
+-- they billed: it is named or put right after the invoice has gone out, or its
+-- time is paid, until its miles are. Trip 71's time and miles went out above.
+INSERT INTO person_payment (id, user_id, paid_on, how, client_uuid, created_by) VALUES
+  ('f0f0f0f0-0000-4000-8000-000000000072','a0a0a0a0-0000-4000-8000-0000000000a1','2026-12-20',
+   'Bank transfer','f1f1f1f1-0000-4000-8000-000000000072','a0a0a0a0-0000-4000-8000-0000000000a1'),
+  ('f0f0f0f0-0000-4000-8000-000000000073','a0a0a0a0-0000-4000-8000-0000000000a2','2026-12-20',
+   'Bank transfer','f1f1f1f1-0000-4000-8000-000000000073','a0a0a0a0-0000-4000-8000-0000000000a1');
+SELECT must_pass($q$
+  UPDATE trip SET vehicle_id = 'eeeeeeee-0000-4000-8000-000000000002'
+   WHERE id = '88888888-0000-4000-8000-000000000071'
+$q$, 'a billed trip names its vehicle');
+SELECT refused_by($q$
+  INSERT INTO person_payment_item (payment_id, user_id, trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000072','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '88888888-0000-4000-8000-000000000071', 7.13, 'Trip', 'reimbursement')
+$q$, 'a_trips_miles_pay_its_owner', 'the miles of a trip in the business''s own, paid to whoever drove');
+SELECT must_pass($q$
+  UPDATE trip SET vehicle_id = 'eeeeeeee-0000-4000-8000-000000000001'
+   WHERE id = '88888888-0000-4000-8000-000000000071'
+$q$, 'its vehicle put right');
+SELECT refused_by($q$
+  INSERT INTO person_payment_item (payment_id, user_id, trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000073','a0a0a0a0-0000-4000-8000-0000000000a2',
+          '88888888-0000-4000-8000-000000000071', 7.13, 'Trip', 'reimbursement')
+$q$, 'a_trips_miles_pay_its_owner', 'its miles paid to somebody who does not own it');
+SELECT must_pass($q$
+  INSERT INTO person_payment_item (payment_id, user_id, trip_id, amount, said, paid_as)
+  VALUES ('f0f0f0f0-0000-4000-8000-000000000072','a0a0a0a0-0000-4000-8000-0000000000a1',
+          '88888888-0000-4000-8000-000000000071', 7.13, 'Trip in the Tacoma', 'reimbursement')
+$q$, 'its miles paid to whoever owns it');
+SELECT refused_by($q$
+  UPDATE trip SET vehicle_id = 'eeeeeeee-0000-4000-8000-000000000002'
+   WHERE id = '88888888-0000-4000-8000-000000000071'
+$q$, 'a_paid_trip_keeps_its_vehicle', 'its vehicle changed once its miles are paid');
+SELECT refused_by($q$
+  UPDATE trip SET vehicle_id = NULL WHERE id = '88888888-0000-4000-8000-000000000071'
+$q$, 'a_paid_trip_keeps_its_vehicle', 'its vehicle taken off once its miles are paid');
+SELECT must_pass($q$
+  UPDATE trip SET note = 'The switch' WHERE id = '88888888-0000-4000-8000-000000000071'
+$q$, 'and the rest of it saved with the vehicle as it is');
 
 \echo 'All guards hold.'

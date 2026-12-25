@@ -52,7 +52,7 @@
 		if (open && !el.open) {
 			el.showModal();
 			const first =
-				el.querySelector<HTMLElement>('.body input:checked, .body input') ??
+				el.querySelector<HTMLElement>('.body :is(input:checked, input, select)') ??
 				el.querySelector<HTMLElement>(tone === 'danger' ? '[data-cancel]' : '[data-go]');
 			first?.focus();
 		} else if (!open && el.open) el.close();
@@ -140,7 +140,7 @@
 		footer > :global([data-component='Button']) {
 			flex: 1 1 0;
 		}
-		dialog[open]:has(.body :global(input)) {
+		dialog[open]:has(.body :global(:is(input, select))) {
 			display: flex;
 			flex-direction: column;
 			height: 100%;
@@ -149,7 +149,7 @@
 			border: 0;
 			border-radius: 0;
 		}
-		dialog:has(.body :global(input)) .body {
+		dialog:has(.body :global(:is(input, select))) .body {
 			flex: 1 1 auto;
 			overflow-y: auto;
 		}

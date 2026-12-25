@@ -487,10 +487,85 @@ if (corolla) {
 	const trip = await page();
 	check(
 		trip.includes('It is in a payment, so it stays as it was paid') &&
-			!trip.includes('Change this trip'),
-		'the trip the payment covered stays as it was paid'
+			!trip.includes('Change vehicle'),
+		'the trip the payment covered stays as it was paid, its vehicle with it'
 	);
 } else failures.push('could not find the Corolla trip on /trips');
+
+// A trip whose drive time is paid, and that names no vehicle: nothing else
+// about it changes, and its vehicle is named on its page. An errand for nobody,
+// in the business's own van, so nobody is owed for its miles.
+{
+	const day = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+	const post = (/** @type {string} */ path, /** @type {Record<string, unknown>} */ payload) =>
+		/** @type {Promise<{ status: number, id: string | null }>} */ (
+			run(
+				async (/** @type {string} */ to, /** @type {Record<string, unknown>} */ body) => {
+					const r = await fetch(to, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify(body)
+					});
+					return { status: r.status, id: (await r.json().catch(() => null))?.id ?? null };
+				},
+				path,
+				payload
+			)
+		);
+	const AVERY = 'c41b2fab-5b71-4954-bb86-1bc803daf7ee';
+	const errand = await post('/api/trips', {
+		client_uuid: crypto.randomUUID(),
+		travelled_on: day,
+		driven_by: AVERY,
+		vehicle_id: null,
+		zone: 'America/Los_Angeles',
+		departed_at: `${day}T17:00:00Z`,
+		arrived_at: `${day}T18:00:00Z`,
+		stops: [
+			{
+				address: 'pay-check errand',
+				clients: [],
+				arrived_at: `${day}T17:20:00Z`,
+				departed_at: `${day}T17:40:00Z`
+			}
+		],
+		drives: [{ miles: '8' }, { miles: '8' }]
+	});
+	const paid = await post('/api/pay', {
+		client_uuid: crypto.randomUUID(),
+		user_id: AVERY,
+		paid_on: day,
+		how: 'Cash',
+		entries: [],
+		trips: [],
+		drives: [errand.id],
+		correction: null
+	});
+	await go(`/trips/${errand.id}`);
+	const before = await page();
+	await tap('Name vehicle');
+	await settle(500);
+	const focused = await run(() => document.activeElement?.id ?? '');
+	await run(() => {
+		const f = /** @type {HTMLSelectElement} */ (document.querySelector('#t-vehicle'));
+		f.value = [...f.options].find((o) => o.textContent?.includes('Transit van'))?.value ?? '';
+		f.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+	await confirm();
+	await settle(1500);
+	const after = await page();
+	check(
+		errand.status === 201 &&
+			paid.status === 201 &&
+			before.includes('Its vehicle can change until its miles are paid') &&
+			focused === 't-vehicle' &&
+			after.includes('Transit van') &&
+			after.includes("The business's") &&
+			after.includes('Change vehicle') &&
+			!(await run(() => !!document.querySelector('dialog[open]'))),
+		`a trip already paid for its time names its vehicle on its page (${errand.status}, ${paid.status}, ${focused})`
+	);
+}
 
 // A correction to it goes on the next payment.
 await go(sams ?? '/reports/pay');

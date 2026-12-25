@@ -42,6 +42,21 @@ export async function vehicleTerms(people: readonly { id: string }[]) {
 }
 
 /**
+ * Every vehicle a trip already driven could have been driven in, one retired
+ * since among them, A to Z, those in use first: what its vehicle is named from
+ * once the trip is billed (#routes/trips/[id]).
+ */
+export const everyVehicle = () =>
+	db
+		.selectFrom('vehicle')
+		.leftJoin('user', 'user.id', 'vehicle.owner_id')
+		.select(['vehicle.id', 'vehicle.name', 'vehicle.retired_on', 'user.name as owner'])
+		.orderBy((eb) => eb('vehicle.retired_on', 'is not', null))
+		.orderBy('vehicle.name')
+		.orderBy('vehicle.id')
+		.execute();
+
+/**
  * Why the database would not have a vehicle's miles bill as the service asked,
  * in words; null where it refused something else.
  */
