@@ -5,6 +5,7 @@
 	import Banner from '#lib/primer/Banner.svelte';
 	import Top from '#lib/Top.svelte';
 	import Dialog from '#lib/Dialog.svelte';
+	import Octicon from '#lib/Octicon.svelte';
 	import {
 		clock,
 		dated,
@@ -16,7 +17,7 @@
 		took
 	} from '#lib/format.ts';
 	import { readProblem } from '#lib/json.ts';
-	import { goto } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import { findTrip, waitingCount, type QueuedTrip } from '#lib/queue.ts';
 	import { onMount } from 'svelte';
@@ -124,6 +125,37 @@
 		await goto(resolve('/trips'));
 	}
 
+	// What it was driven in, named or put right once the rest of it stands: the
+	// server gives the vehicles only while it can be.
+	let naming = $state(false);
+	let vehicle = $state('');
+	let why = $state('');
+	function name() {
+		vehicle = data.trip.vehicle_id ?? '';
+		why = '';
+		naming = true;
+	}
+	async function saveVehicle() {
+		if (!vehicle) return void (why = 'Choose what it was driven in.');
+		why = '';
+		working = true;
+		const r = await fetch(`/api/trips/${data.trip.id}`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ fields: { vehicle_id: vehicle } })
+		}).catch(() => null);
+		if (r?.ok) {
+			await refreshAll();
+			naming = false;
+		} else {
+			const p = r ? await readProblem(r) : null;
+			why = p
+				? (Object.values(p.errors ?? {})[0] ?? p.detail ?? 'Not saved.')
+				: 'Not saved — no connection.';
+		}
+		working = false;
+	}
+
 	// Each time as the clock read it where the trip was driven.
 	const at = (t: Date | string | null) => (t ? clock(t, data.trip.zone ?? 'UTC') : null);
 	const stay = (s: StopRow) =>
@@ -154,6 +186,10 @@
 		const w = paysWhat(t.rule, { money, unitPrice });
 		return `${w.v} ${w.x}, each leg`;
 	});
+	// What can still be said of a trip that otherwise stays as it was.
+	const butVehicle = $derived(
+		data.vehicles?.length ? ' Its vehicle can change until its miles are paid.' : ''
+	);
 	const sub = $derived(
 		[
 			dated(data.trip.travelled_on),
@@ -223,7 +259,14 @@
 	{/if}
 
 	<section class="box" aria-labelledby="in-h">
-		<div class="box-h"><h2 class="box-t" id="in-h">Driven in</h2></div>
+		<div class="box-h">
+			<h2 class="box-t" id="in-h">Driven in</h2>
+			{#if data.vehicles?.length}
+				<Button type="button" size="small" onclick={name}>
+					{data.trip.vehicle ? 'Change vehicle' : 'Name vehicle'}
+				</Button>
+			{/if}
+		</div>
 		<div class="box-row line">
 			<span class="what">
 				{#if data.trip.vehicle}
@@ -232,6 +275,15 @@
 				{:else}
 					<span class="n">Not recorded</span>
 					<span class="sub">Its miles pay back whoever owns it, once it is named</span>
+					{#if data.vehicles?.length === 0}
+						<span class="sub">
+							{#if data.user?.access === 'full'}
+								No vehicles yet. <a href={resolve('/settings/vehicles/new')}>Add one</a> to name it.
+							{:else}
+								No vehicles yet. Someone with Full adds one in Settings, under Vehicles.
+							{/if}
+						</span>
+					{/if}
 				{/if}
 			</span>
 			{#if data.trip.vehicle_retired_on}<Label variant="secondary">Retired</Label>{/if}
@@ -410,9 +462,9 @@
 		<p class="note">What it bills, and what it pays, needs a connection.</p>
 	{/if}
 	{#if data.trip.invoiced}
-		<p class="note">It is on an invoice, so it stays as it was billed.</p>
+		<p class="note">It is on an invoice, so it stays as it was billed.{butVehicle}</p>
 	{:else if data.trip.paid_for}
-		<p class="note">It is in a payment, so it stays as it was paid.</p>
+		<p class="note">It is in a payment, so it stays as it was paid.{butVehicle}</p>
 	{:else if !data.trip.changeable}
 		<p class="note">Someone else recorded it, so it is theirs to change.</p>
 	{:else if !data.offline}
@@ -440,6 +492,38 @@
 			? ` It takes with it ${goesWith.join(' and ')}.`
 			: ''} This cannot be undone.
 	</p>
+</Dialog>
+
+<Dialog
+	open={naming}
+	title={data.trip.vehicle ? 'Change its vehicle' : 'Name its vehicle'}
+	go="Save"
+	going="Saving…"
+	{working}
+	ongo={saveVehicle}
+	onclose={() => (naming = false)}
+>
+	<div class="fc">
+		<label class="fc-l" for="t-vehicle">Driven in</label>
+		<select
+			id="t-vehicle"
+			class="ti"
+			bind:value={vehicle}
+			aria-invalid={why ? 'true' : undefined}
+			aria-describedby={why ? 't-vehicle-e t-vehicle-c' : 't-vehicle-c'}
+		>
+			{#if !data.trip.vehicle}<option value="">Not recorded</option>{/if}
+			{#each data.vehicles ?? [] as v (v.id)}
+				<option value={v.id}>
+					{v.name} · {v.owner ? `${v.owner}’s` : 'the business’s'}{v.retired_on ? ' (retired)' : ''}
+				</option>
+			{/each}
+		</select>
+		{#if why}<p class="fc-e" id="t-vehicle-e"><Octicon name="alert" />{why}</p>{/if}
+		<p class="fc-c" id="t-vehicle-c">
+			Its miles pay back whoever owns it. What the client was billed stays as it is.
+		</p>
+	</div>
 </Dialog>
 
 <style>

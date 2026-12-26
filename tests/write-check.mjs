@@ -5490,6 +5490,97 @@ console.log('\n  work — on its client’s draft as it is saved, following it u
 			!(await row(`select 1 from invoice_line where id = any($1::uuid[])`, [lines]))
 		);
 	}
+
+	// Billed, a trip stays as it was but for what it was driven in, which says
+	// whom its miles pay back: named, and put right, until they are paid (#282).
+	// A client of its own, so no other check's draft goes out with it.
+	const TACOMA = '019a0001-0000-7000-8000-000000000002';
+	const COROLLA = '019a0001-0000-7000-8000-000000000003';
+	const client = (
+		await call('POST', '/api/clients', {
+			fields: { name: `Write Check Driven ${Date.now().toString(36)}` }
+		})
+	).body?.id;
+	const out = {
+		travelled_on: today,
+		driven_by: me,
+		vehicle_id: null,
+		stops: [{ address: 'Write check yard', clients: [{ entity_id: client, asked_there: false }] }],
+		drives: [{ miles: '10.4' }, { miles: '10.4' }]
+	};
+	const driven = (
+		await check(
+			'a trip that names no vehicle is recorded',
+			'POST',
+			'/api/trips',
+			{ ...out, client_uuid: crypto.randomUUID() },
+			201
+		)
+	).body?.id;
+	const bill = await oldest(client);
+	if (driven && bill) {
+		const at = `/api/trips/${driven}`;
+		const name = (/** @type {unknown} */ vehicle) => ({ fields: { vehicle_id: vehicle } });
+		const billed = async () =>
+			JSON.stringify(
+				(
+					await db.query(
+						`select il.id, il.qty::text, il.unit_price::text, il.amount::text, tl.service_id
+						   from invoice_line il join trip_leg tl on tl.id = il.trip_leg_id
+						  where il.invoice_id = $1 order by il.seq`,
+						[bill]
+					)
+				).rows
+			);
+		await check('its invoice is sent', 'POST', `/api/invoices/${bill}/send`, {}, 201);
+		const before = await billed();
+		await check(
+			'the trip itself stays as it was billed',
+			'PUT',
+			at,
+			{ ...out, client_uuid: crypto.randomUUID(), vehicle_id: COROLLA },
+			409
+		);
+		await check('its vehicle is not named as nothing', 'PATCH', at, name(''), 400);
+		await check(
+			'nor as one nobody has',
+			'PATCH',
+			at,
+			name(crypto.randomUUID()),
+			(r) => r.status === 400 && !!r.body?.errors?.vehicle_id
+		);
+		await check(
+			'nor with anything else changed beside it',
+			'PATCH',
+			at,
+			{ fields: { vehicle_id: COROLLA, note: 'And this' } },
+			400
+		);
+		await check('its vehicle is named', 'PATCH', at, name(COROLLA), 200);
+		await check('and put right', 'PATCH', at, name(TACOMA), 200);
+		holds(
+			'it keeps the vehicle put right, and its lines stay as they were billed',
+			(await row(`select vehicle_id from trip where id = $1`, [driven]))?.vehicle_id === TACOMA &&
+				(await billed()) === before,
+			await billed()
+		);
+		await check(
+			'its miles are paid to whoever owns it',
+			'POST',
+			'/api/pay',
+			{
+				client_uuid: crypto.randomUUID(),
+				user_id: me,
+				paid_on: today,
+				how: 'Cash',
+				entries: [],
+				trips: [driven],
+				correction: null
+			},
+			201
+		);
+		await check('its vehicle then stands', 'PATCH', at, name(COROLLA), 409);
+	} else failures.push(`could not bill a trip with no vehicle: ${driven} ${bill}`);
 	await db.end();
 }
 

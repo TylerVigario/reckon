@@ -7,6 +7,8 @@ import { asReckon } from '#lib/server/db/index.ts';
 import {
 	clientsOf,
 	legsFor,
+	MILES_PAID,
+	milesPaid,
 	refuseTrip,
 	settled,
 	SETTLED,
@@ -16,7 +18,7 @@ import {
 } from '#lib/server/trip-write.ts';
 import { keptService } from '#lib/server/trip-worth.ts';
 import { UUID } from '#lib/field-rules.ts';
-import { readBody } from '#lib/json.ts';
+import { readBody, readFields } from '#lib/json.ts';
 import { problem } from '#lib/server/problem.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import type { RequestHandler } from './$types';
@@ -27,7 +29,8 @@ import type { RequestHandler } from './$types';
  * riders replaced -- a leg still there keeping its row, so the line drawn from
  * it on a draft follows it (#lib/server/work). Its miles keep the service they
  * bill as, though retired since. Not once any of its legs are on an invoice
- * gone out: then it is as billed, and a correction goes through the invoice. Someone with Field changes only a
+ * gone out: then it is as billed, a correction goes through the invoice, and
+ * only its vehicle can still be said (PATCH). Someone with Field changes only a
  * trip they drove and recorded, and it stays theirs (#lib/access).
  */
 export const PUT: RequestHandler = async ({ params, request, locals }) => {
@@ -67,6 +70,55 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 		if (outcome === 'notYours')
 			return problem('notYours', 'Whoever recorded it, or someone with Full, changes it.');
 		if (outcome !== 'changed') return problem('notAsThingsStand', SETTLED[outcome]);
+		return Response.json({ id: params.id });
+	} catch (err) {
+		const refused = refuseTrip(err);
+		if (refused) return refused;
+		throw err;
+	}
+};
+
+/**
+ * Names what a trip was driven in, or puts it right, `{ fields: { vehicle_id } }`,
+ * and changes nothing else about it: it says whom the trip's miles pay back, so
+ * it can be said after its invoice has gone out, or its drive time is paid,
+ * until its miles are paid too. What they billed stays, and the service they
+ * billed as, whatever the vehicle's own is. Someone with Field names it on a
+ * trip they drove and recorded.
+ */
+export const PATCH: RequestHandler = async ({ params, request, locals }) => {
+	if (!UUID.test(params.id)) return problem('notFound', 'No trip with that id.');
+	const fields = await readFields(request);
+	if (!fields || Object.keys(fields).join() !== 'vehicle_id')
+		return problem('malformed', 'Expected { fields: { vehicle_id: value } }.');
+	const vehicle = fields.vehicle_id;
+	if (typeof vehicle !== 'string' || !UUID.test(vehicle))
+		return refuse({ vehicle_id: 'Choose what it was driven in.' });
+	const field = fieldOnly(locals);
+	const me = locals.user!.id;
+	try {
+		const outcome = await asUser(me, async (tx) => {
+			// Held while it changes, so its miles cannot be paid in between.
+			const held = await tx
+				.selectFrom('trip')
+				.select(['driven_by as drivenBy', 'created_by as createdBy'])
+				.where('id', '=', params.id)
+				.forUpdate()
+				.executeTakeFirst();
+			if (!held || (field && held.drivenBy !== me)) return 'gone' as const;
+			if (field && held.createdBy !== me) return 'notYours' as const;
+			if (await milesPaid(tx, params.id)) return 'paid' as const;
+			await tx
+				.updateTable('trip')
+				.set({ vehicle_id: vehicle })
+				.where('id', '=', params.id)
+				.execute();
+			return 'named' as const;
+		});
+		if (outcome === 'gone') return problem('notFound', 'No trip with that id.');
+		if (outcome === 'notYours')
+			return problem('notYours', 'Whoever recorded it, or someone with Full, changes it.');
+		if (outcome === 'paid') return problem('notAsThingsStand', MILES_PAID);
 		return Response.json({ id: params.id });
 	} catch (err) {
 		const refused = refuseTrip(err);

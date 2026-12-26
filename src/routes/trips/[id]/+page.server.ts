@@ -7,6 +7,7 @@ import { loadCatalogue, valueLegs } from '#lib/server/valuation/load.ts';
 import { billedAmount, jobRate, priceOn } from '#lib/server/valuation/pricing.ts';
 import { ruleOn } from '#lib/server/valuation/pay.ts';
 import { moneyPlaces } from '#lib/server/business.ts';
+import { everyVehicle } from '#lib/server/vehicles.ts';
 import { UUID } from '#lib/field-rules.ts';
 import { fieldOnly } from '#lib/server/mine.ts';
 import { refusedForAccess } from '#lib/server/refused.ts';
@@ -95,6 +96,16 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 				)
 				.$castTo<boolean>()
 				.as('paid_for'),
+			// Its miles paid to whoever owns the vehicle, which then stands with them.
+			eb
+				.exists(
+					eb
+						.selectFrom('person_payment_item as i')
+						.select(eb.lit(1).as('one'))
+						.whereRef('i.trip_id', '=', 'trip.id')
+				)
+				.$castTo<boolean>()
+				.as('miles_paid'),
 			'trip.vehicle_id',
 			'vehicle.name as vehicle',
 			'vehicle.retired_on as vehicle_retired_on',
@@ -361,8 +372,13 @@ export const load: PageServerLoad = async ({ params, locals, route, request, url
 			},
 			stops,
 			legs: legs.map((l) => ({ ...l, value: null, timeValue: null, free: null })),
+			vehicles: null,
 			offline: true,
 			as_of: new Date().toISOString()
 		};
-	return { trip, stops, legs, offline: false, as_of: new Date().toISOString() };
+	// Billed or paid, the trip stays as it was, but for what it was driven in:
+	// that can be named, or put right, until its miles are paid.
+	const settled = found.invoiced || found.paid_for;
+	const vehicles = settled && trip.changeable && !found.miles_paid ? await everyVehicle() : null;
+	return { trip, stops, legs, vehicles, offline: false, as_of: new Date().toISOString() };
 };

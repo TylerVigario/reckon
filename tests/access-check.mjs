@@ -262,6 +262,21 @@ for (const tab of ['', '/paid']) {
 		'a trip they were not in does not open for Field',
 		opened.map((r) => r.status).join(', ')
 	);
+	// Nor say what it was driven in, which can be said when nothing else can (#282).
+	const named = await Promise.all(
+		notTheirs.map((id) =>
+			asField(`/api/trips/${id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ fields: { vehicle_id: '019a0001-0000-7000-8000-000000000003' } })
+			})
+		)
+	);
+	check(
+		named.every((r) => r.status === 404),
+		'nor does Field name its vehicle',
+		named.map((r) => r.status).join(', ')
+	);
 }
 
 // A client, without what it owes.

@@ -186,6 +186,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			return refuse({ correction: 'That payment paid nothing of that kind to correct.' });
 		return Response.json({ id: made.id }, { status: made.repeat ? 200 : 201 });
 	} catch (err) {
+		// A trip's vehicle put right meanwhile: its miles pay somebody else.
+		if (pgError(err).constraint === 'a_trips_miles_pay_its_owner')
+			return problem(
+				'changedMeanwhile',
+				'A trip it covers was driven in another vehicle, somebody said just now. Open the page again.'
+			);
 		// Two people recording the same work at once: the second finds it paid.
 		if (pgError(err).code === '23505')
 			return problem(
