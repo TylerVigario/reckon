@@ -79,11 +79,10 @@
 					method="POST"
 					action="?/rename"
 					class="fc rename"
-					use:enhance={() =>
-						async ({ update }) => {
-							renaming = null;
-							await update();
-						}}
+					{@attach enhance(() => async ({ update }) => {
+						renaming = null;
+						await update();
+					})}
 				>
 					<input type="hidden" name="id" value={p.id} />
 					<label class="fc-l" for="name-{p.id}">Name</label>
@@ -120,7 +119,7 @@
 				</span>
 				<div class="acts">
 					<Button type="button" size="small" onclick={() => (renaming = p.id)}>Rename</Button>
-					<form method="POST" action="?/remove" use:enhance>
+					<form method="POST" action="?/remove" {@attach enhance()}>
 						<input type="hidden" name="id" value={p.id} />
 						<Button type="submit" size="small" variant="danger">Remove</Button>
 					</form>
