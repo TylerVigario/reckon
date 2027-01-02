@@ -320,9 +320,9 @@
 	back={resolve('/catalogue/receipts')}
 	backLabel="Receipts"
 />
+<OfflineBanner asOf={data.as_of} />
 
 <div class="pad">
-	<OfflineBanner asOf={data.as_of} />
 	{#if why}
 		<Banner variant="critical" title={why} />
 	{/if}

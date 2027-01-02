@@ -107,9 +107,9 @@
 	back={resolve('/catalogue/services')}
 	backLabel="Services"
 />
+<OfflineBanner asOf={data.as_of} />
 
 <div class="pad">
-	<OfflineBanner asOf={data.as_of} />
 	{#if waiting}
 		<Banner title="{name} is on this phone, waiting to send">
 			{#snippet description()}
