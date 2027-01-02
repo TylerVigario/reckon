@@ -192,7 +192,7 @@
 		</span>
 		<span class="kv-end">
 			{#if !me.email_verified && !form?.confirmed && !changingNow}
-				<form method="POST" action="?/confirm" use:enhance>
+				<form method="POST" action="?/confirm" {@attach enhance()}>
 					<Button type="submit" size="small">
 						{form?.sent || data.confirmation ? 'Send again' : 'Confirm email'}
 					</Button>

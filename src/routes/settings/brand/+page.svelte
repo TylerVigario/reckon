@@ -47,13 +47,13 @@
 			method="POST"
 			action="?/logo"
 			enctype="multipart/form-data"
-			use:enhance={() => {
+			{@attach enhance(() => {
 				uploading = true;
 				return async ({ update }) => {
 					await update();
 					uploading = false;
 				};
-			}}
+			})}
 		>
 			<div class="fc">
 				<label class="fc-l" for="logo-file">{o?.has_logo ? 'A new one' : 'Upload one'}</label>
@@ -103,14 +103,14 @@
 	action="?/clearLogo"
 	hidden
 	bind:this={clearForm}
-	use:enhance={() => {
+	{@attach enhance(() => {
 		working = true;
 		return async ({ update }) => {
 			await update();
 			working = false;
 			removing = false;
 		};
-	}}
+	})}
 ></form>
 
 <Dialog

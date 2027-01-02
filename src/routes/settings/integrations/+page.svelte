@@ -51,13 +51,13 @@
 						class="test"
 						method="POST"
 						action="?/test"
-						use:enhance={() => {
+						{@attach enhance(() => {
 							testing = true;
 							return async ({ update }) => {
 								await update();
 								testing = false;
 							};
-						}}
+						})}
 					>
 						<Button
 							size="small"
