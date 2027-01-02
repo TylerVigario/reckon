@@ -18,5 +18,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 		timedServices(),
 		pricesToday()
 	]);
-	return { today: day, me: locals.user!.id, people, entities, services, prices };
+	return {
+		today: day,
+		me: locals.user!.id,
+		people,
+		entities,
+		services,
+		prices,
+		as_of: new Date().toISOString()
+	};
 };

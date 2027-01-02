@@ -579,7 +579,11 @@ if (phase === 'offline') {
 	for (const path of OFFLINE) {
 		await go(path);
 		const h = await heading();
-		check(h !== '' && h !== 'No connection', `${path} opens with no server, as "${h}"`);
+		const says = await banner();
+		check(
+			h !== '' && h !== 'No connection' && /^Offline · as of \S/.test(says),
+			`${path} opens with no server, as "${h}", and says how old it is ("${says}")`
+		);
 	}
 	await go(SENT);
 	check(
