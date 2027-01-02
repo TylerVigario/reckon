@@ -6,6 +6,7 @@
 	import { pricesAdded, servicesAdded } from '#lib/services-held.ts';
 	import { goto } from '$app/navigation';
 	import Top from '#lib/Top.svelte';
+	import OfflineBanner from '#lib/OfflineBanner.svelte';
 	import WorkFields from '#lib/WorkFields.svelte';
 	import { focusFirstInvalid, workErrors } from '#lib/work-fields.ts';
 	import { start } from '#lib/timers.ts';
@@ -113,6 +114,7 @@
 	back={resolve('/timesheet')}
 	backLabel="Time"
 />
+<OfflineBanner asOf={data.as_of} />
 
 <div class="pad">
 	<form class="box form" novalidate onsubmit={go} bind:this={form}>
